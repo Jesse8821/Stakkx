@@ -1,0 +1,147 @@
+"use strict";
+/* =====================================================================
+   Migraties — draait een oude database (versie 1) bij naar de nieuwste
+   vorm en controleert dat er onderweg niets verdwijnt.
+
+   De SQL hieronder is het schema zoals het er bij de allereerste versie
+   uitzag. Dat blijft expres staan: elke nieuwe migratie wordt zo altijd
+   getest vanaf het echte beginpunt.
+   ===================================================================== */
+
+const fs   = require("node:fs");
+const os   = require("node:os");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
+const { test, eis, eisGelijk, eisFout, rapport } = require("./hulp.js");
+const db = require("../db.js");
+
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "stakkx-mig-"));
+const pad = n => path.join(map, n);
+
+const SCHEMA_V1 = `
+  CREATE TABLE artikelen (
+    id TEXT PRIMARY KEY, sku TEXT NOT NULL, naam TEXT NOT NULL DEFAULT '',
+    barcode TEXT NOT NULL DEFAULT '', magazijn TEXT NOT NULL DEFAULT '',
+    stelling TEXT NOT NULL DEFAULT '', vak TEXT NOT NULL DEFAULT '',
+    aantal INTEGER NOT NULL DEFAULT 0, "min" INTEGER NOT NULL DEFAULT 0,
+    eenheid TEXT NOT NULL DEFAULT 'stuks', leverancier TEXT NOT NULL DEFAULT '',
+    bestelaantal INTEGER NOT NULL DEFAULT 0, inkoop REAL, verkoop REAL,
+    btw INTEGER NOT NULL DEFAULT 21, aangemaakt TEXT NOT NULL DEFAULT '',
+    besteld_tijd TEXT, besteld_door TEXT, besteld_notitie TEXT,
+    foto_versie INTEGER NOT NULL DEFAULT 0);
+  CREATE UNIQUE INDEX ux_art_sku ON artikelen(lower(sku));
+  CREATE INDEX ix_art_barcode ON artikelen(barcode);
+  CREATE INDEX ix_art_magazijn ON artikelen(magazijn);
+  CREATE TABLE fotos (
+    artikel_id TEXT PRIMARY KEY REFERENCES artikelen(id) ON DELETE CASCADE,
+    mime TEXT NOT NULL DEFAULT 'image/jpeg', data BLOB NOT NULL);
+  CREATE TABLE mutaties (
+    id TEXT PRIMARY KEY, artikel_id TEXT, sku TEXT NOT NULL DEFAULT '',
+    naam TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT 'in',
+    aantal INTEGER NOT NULL DEFAULT 0, van INTEGER NOT NULL DEFAULT 0,
+    naar INTEGER NOT NULL DEFAULT 0, door TEXT NOT NULL DEFAULT '',
+    notitie TEXT NOT NULL DEFAULT '', tijd TEXT NOT NULL DEFAULT '');
+  CREATE INDEX ix_mut_tijd ON mutaties(tijd DESC);
+  CREATE INDEX ix_mut_art ON mutaties(artikel_id);
+  CREATE INDEX ix_mut_door ON mutaties(door);
+  CREATE TABLE gebruikers (naam TEXT PRIMARY KEY);
+  CREATE TABLE meta (sleutel TEXT PRIMARY KEY, waarde TEXT NOT NULL);
+`;
+
+/* Een database zoals hij op de magazijncomputer stond voor de verbouwing. */
+function maakOudeDatabase(bestand){
+  const d = new DatabaseSync(bestand);
+  d.exec(SCHEMA_V1);
+  d.exec(`
+    INSERT INTO artikelen (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,
+      leverancier,bestelaantal,inkoop,verkoop,btw,aangemaakt)
+    VALUES ('a1','SF-1001','Kartonnen doos 40x30x30','8712345678904','A','12','3',250,50,'stuks',
+            'Verpakking BV',500,0.85,1.95,21,'2026-08-17T09:00:00.000Z'),
+           ('a2','SF-1002','Tape transparant 50mm','8712345678911','A','12','4',69,24,'rollen',
+            'Verpakking BV',72,1.2,2.75,21,'2026-08-17T09:01:00.000Z'),
+           ('a3','SF-1003','Pallet europallet','','B','1','1',64,20,'stuks',
+            'Houthandel Jansen',40,12.5,24.95,21,'2026-08-17T09:02:00.000Z');
+    INSERT INTO mutaties (id,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd)
+    VALUES ('m1','a1','SF-1001','Kartonnen doos 40x30x30','in',250,0,250,'jesse','Beginvoorraad','2026-08-17T09:00:00.000Z'),
+           ('m2','a2','SF-1002','Tape transparant 50mm','in',69,0,69,'jesse','Beginvoorraad','2026-08-17T09:01:00.000Z');
+    INSERT INTO gebruikers (naam) VALUES ('jesse'),('anke'),('ingo');
+    INSERT INTO meta (sleutel,waarde) VALUES ('versie','30'),('volgnr','7'),
+      ('inst','{"bedrijf":"Stakkx","thema":"donker","accent":"#3b9eff","skuPrefix":"SF-","skuStart":1001}');
+  `);
+  d.close();
+}
+
+async function draai(){
+  await test("een verse database staat meteen op de nieuwste schemaversie", () => {
+    db.open(pad("vers.db"));
+    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie van een nieuwe database");
+    db.sluit();
+  });
+
+  await test("een oude database (versie 1) wordt bijgewerkt", () => {
+    maakOudeDatabase(pad("oud.db"));
+    db.open(pad("oud.db"));
+    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie na bijwerken");
+    db.sluit();
+  });
+
+  await test("bij het bijwerken gaan er geen gegevens verloren", () => {
+    db.open(pad("oud.db"));
+    const arts = db.artikelen();
+    eisGelijk(arts.length, 3, "aantal artikelen");
+    const doos = arts.find(a => a.sku === "SF-1001");
+    eisGelijk(doos.aantal, 250, "voorraad van de doos");
+    eisGelijk(doos.naam, "Kartonnen doos 40x30x30", "naam van de doos");
+    eisGelijk(doos.leverancier, "Verpakking BV", "leverancier");
+    eisGelijk(db.mutatiesTotaal(), 2, "aantal mutaties");
+    eisGelijk(db.gebruikers().length, 3, "aantal gebruikers");
+    eisGelijk(db.inst().skuPrefix, "SF-", "instellingen blijven staan");
+    db.sluit();
+  });
+
+  await test("nog een keer openen verandert niets meer", () => {
+    db.open(pad("oud.db"));
+    const gedaan = db.migreer(true);
+    eisGelijk(gedaan.length, 0, "aantal migraties bij de tweede keer");
+    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie blijft gelijk");
+    db.sluit();
+  });
+
+  await test("een verse en een bijgewerkte database hebben dezelfde vorm", () => {
+    /* Kolommen en indexen vergelijken, niet de letterlijke SQL-tekst: die
+       verschilt in spaties zonder dat de vorm anders is. */
+    const vorm = bestand => {
+      const d = new DatabaseSync(bestand);
+      const tabellen = d.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+      ).all().map(r => r.name);
+      const uit = {};
+      for(const t of tabellen){
+        uit[t] = d.prepare(`PRAGMA table_info(${t})`).all()
+          .map(k => `${k.name} ${k.type} ${k.notnull} ${k.dflt_value === null ? "" : k.dflt_value}`)
+          .sort();
+      }
+      uit["(indexen)"] = d.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+      ).all().map(r => r.name);
+      d.close();
+      return uit;
+    };
+    eisGelijk(vorm(pad("oud.db")), vorm(pad("vers.db")), "vorm van de database");
+  });
+
+  await test("gegevens van een nieuwere Stakkx geven een duidelijke melding", async () => {
+    const d = new DatabaseSync(pad("toekomst.db"));
+    d.exec(SCHEMA_V1);
+    d.exec(`INSERT INTO meta (sleutel,waarde) VALUES ('schemaversie','9999'),('versie','1'),('volgnr','1')`);
+    d.close();
+    await eisFout(() => db.open(pad("toekomst.db")), "nieuwere versie");
+    try{ db.sluit(); }catch(e){}
+  });
+
+  const goed = await rapport("Migraties");
+  fs.rmSync(map, { recursive: true, force: true });
+  return goed;
+}
+
+draai();

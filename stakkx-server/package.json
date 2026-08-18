@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/test-db.js && node test/test-api.js",
+    "test": "node test/test-migratie.js && node test/test-db.js && node test/test-api.js",
     "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs",
     "test:schaal": "node test/test-schaal.mjs"
   },

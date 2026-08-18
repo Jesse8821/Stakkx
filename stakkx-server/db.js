@@ -109,6 +109,66 @@ function schema(){
   if(meta("versie") === null) zetMeta("versie", "1");
   if(meta("volgnr") === null) zetMeta("volgnr", "1");
   if(meta("inst")   === null) zetMeta("inst", JSON.stringify(STD_INST));
+  /* Een database die nog geen schemaversie kent, is de allereerste opzet.
+     Ook een gloednieuwe database begint op 1 en loopt daarna alle migraties
+     langs, zodat een verse installatie er precies zo uitziet als een
+     bijgewerkte. */
+  if(meta("schemaversie") === null) zetMeta("schemaversie", "1");
+  migreer();
+}
+
+/* ---------------- Migraties ----------------
+   Verandert het datamodel, dan komt er hieronder een stap bij met een hoger
+   nummer. Elke stap draait één keer, in een eigen transactie: gaat er iets
+   mis, dan blijft de database staan zoals hij was. Zo kan een bestaande
+   installatie altijd bijwerken zonder dat er gegevens verloren gaan. */
+
+function kolommen(tabel){
+  return db.prepare(`PRAGMA table_info(${tabel})`).all().map(r => r.name);
+}
+/* Kolom erbij zetten als hij er nog niet is (een tweede keer draaien mag). */
+function kolomErbij(tabel, naam, definitie){
+  if(kolommen(tabel).includes(naam)) return false;
+  db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${definitie}`);
+  return true;
+}
+function tabelBestaat(naam){
+  return !!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(naam);
+}
+
+const MIGRATIES = [
+  {
+    v: 2,
+    naam: "sneller zoeken in de historie van één artikel",
+    doe(){
+      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_art_tijd ON mutaties(artikel_id, tijd DESC)");
+    }
+  }
+];
+
+/* Hoogste versienummer dat deze uitvoering van Stakkx kent. */
+const SCHEMA_VERSIE = MIGRATIES.reduce((h, m) => Math.max(h, m.v), 1);
+
+function schemaVersie(){ return Number(meta("schemaversie")) || 1; }
+
+function migreer(stil){
+  let huidig = schemaVersie();
+  if(huidig > SCHEMA_VERSIE)
+    throw new Error(
+      `De gegevens zijn gemaakt met een nieuwere versie van Stakkx (databaseversie ${huidig}, ` +
+      `dit programma kent ${SCHEMA_VERSIE}). Werk Stakkx bij op deze computer.`);
+  const gedaan = [];
+  for(const m of MIGRATIES){
+    if(m.v <= huidig) continue;
+    transactie(() => {
+      m.doe();
+      zetMeta("schemaversie", m.v);
+    });
+    huidig = m.v;
+    gedaan.push(m);
+    if(!stil) console.log(`  Database bijgewerkt naar versie ${m.v} — ${m.naam}`);
+  }
+  return gedaan;
 }
 
 function sluit(){ if(db){ db.close(); db = null; } }
@@ -686,6 +746,7 @@ function wis(wat){
 
 module.exports = {
   open, sluit, handle, STD_INST, MUT_VENSTER, Fout,
+  SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen,
   volgendeSku, foto,
