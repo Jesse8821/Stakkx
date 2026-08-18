@@ -1,0 +1,3133 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stakkx — Magazijnbeheer</title>
+<style>
+  /* Donker thema (standaard) */
+  :root{
+    --bg:#0f1419;
+    --surface:#171e26;
+    --surface-2:#1e2833;
+    --border:#2a3542;
+    --text:#e8edf2;
+    --text-dim:#8b9aa9;
+    --accent:#3b9eff;
+    --accent-dim:#1c4a7a;
+    --op-accent:#04121f;      /* tekst op een accentvlak */
+    --ok:#2ecc71;
+    --warn:#f5a623;
+    --danger:#ff5c5c;
+    --ok-bg:#12331f; --warn-bg:#3a2c0e; --danger-bg:#3a1717;
+    --rij-hover:#1b242e;
+    --rij-lijn:#212b36;
+    --radius:10px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  /* Licht thema */
+  html[data-thema="licht"]{
+    --bg:#f4f6f9;
+    --surface:#ffffff;
+    --surface-2:#f0f3f7;
+    --border:#d8dfe8;
+    --text:#16202b;
+    --text-dim:#68788a;
+    --accent-dim:#dbebfc;
+    --op-accent:#ffffff;
+    --ok:#1a8f4c;
+    --warn:#a86a00;
+    --danger:#c53030;
+    --ok-bg:#e3f6ea; --warn-bg:#fdf1d8; --danger-bg:#fbe4e4;
+    --rij-hover:#f6f9fc;
+    --rij-lijn:#e8edf3;
+  }
+  html[data-thema="licht"] .brand .dot{box-shadow:none}
+  html[data-thema="licht"] .toast{box-shadow:0 8px 24px rgba(20,40,70,.16)}
+  html[data-thema="licht"] .overlay{background:rgba(30,45,65,.35)}
+  html[data-thema="licht"] .modal,html[data-thema="licht"] #navZoekLijst.open{box-shadow:0 16px 44px rgba(20,40,70,.18)}
+  html[data-thema="licht"] .nav-btn.active{color:var(--accent);font-weight:640}
+  html[data-thema="licht"] .zk:hover,html[data-thema="licht"] .zk.sel{background:var(--accent-dim)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);font-family:var(--font);
+    font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  }
+  button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+
+  /* ---------- Layout ---------- */
+  .app{display:flex;min-height:100vh}
+  .sidebar{
+    width:210px;flex-shrink:0;background:var(--surface);
+    border-right:1px solid var(--border);display:flex;flex-direction:column;
+    position:sticky;top:0;height:100vh;
+  }
+  .brand{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+  .brand h1{font-size:19px;font-weight:650;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .brand p{font-size:11.5px;color:var(--text-dim);margin-top:3px;letter-spacing:.3px}
+  /* ---------- Zoekbalk in de zijbalk ---------- */
+  .zoekwrap{padding:10px 8px 4px;position:relative}
+  .zoekwrap .field{width:100%;padding:8px 10px;font-size:13.5px}
+  #navZoekLijst{display:none}
+  #navZoekLijst.open{
+    display:block;position:absolute;left:8px;top:100%;z-index:60;
+    width:330px;max-width:calc(100vw - 24px);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:9px;
+    box-shadow:0 12px 30px rgba(0,0,0,.5);max-height:min(60vh,380px);overflow-y:auto;padding:4px;
+  }
+  .zk .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zk{
+    display:block;width:100%;text-align:left;background:none;border:0;border-radius:7px;
+    padding:8px 9px;cursor:pointer;color:var(--text);
+  }
+  .zk:hover,.zk.sel{background:var(--accent-dim)}
+  .zk .nm{font-size:13.5px;font-weight:560;line-height:1.3}
+  .zk .mt{font-size:11.5px;color:var(--text-dim);margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .zk .dot2{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+  .zk .dot2.ok{background:var(--ok)} .zk .dot2.low{background:var(--warn)} .zk .dot2.out{background:var(--danger)}
+  .zk-leeg{padding:14px 10px;color:var(--text-dim);font-size:13px;text-align:center}
+  nav{padding:6px 8px 10px;flex:1;overflow-y:auto}
+  /* kopje en terugknop in het instellingenmenu */
+  nav.verborgen{display:none!important}
+  .nav-kop{
+    font-size:11px;text-transform:uppercase;letter-spacing:.7px;font-weight:650;
+    color:var(--text-dim);padding:10px 11px 6px;
+  }
+  .nav-btn.terug{color:var(--text);font-weight:600}
+  .nav-btn.terug:hover{background:var(--surface-2)}
+  /* alleen de gekozen instellingensectie tonen */
+  .inst-sectie{display:none}
+  .inst-sectie.on{display:block}
+  .nav-btn{
+    display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;
+    background:none;border:0;border-radius:8px;cursor:pointer;text-align:left;
+    color:var(--text-dim);font-size:14px;font-weight:500;margin-bottom:2px;transition:.13s;
+  }
+  .nav-btn:hover{background:var(--surface-2);color:var(--text)}
+  .nav-btn.active{background:var(--accent-dim);color:#fff}
+  .nav-btn .ic{width:17px;text-align:center;font-size:15px}
+  .nav-btn .badge{
+    margin-left:auto;background:var(--danger);color:#fff;font-size:10.5px;
+    font-weight:700;padding:1px 6px;border-radius:9px;min-width:19px;text-align:center;
+  }
+  .nav-btn .badge:empty{display:none}
+  .sidebar-foot{padding:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+
+  main{flex:1;padding:24px 28px 60px;max-width:1400px;min-width:0}
+  .page{display:none}
+  .page.active{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  .page-head h2{font-size:23px;font-weight:650;letter-spacing:-.4px}
+  .page-head .sub{color:var(--text-dim);font-size:13.5px;margin-top:2px}
+  .head-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* ---------- Components ---------- */
+  .btn{
+    padding:8px 14px;border-radius:8px;border:1px solid var(--border);
+    background:var(--surface-2);cursor:pointer;font-weight:550;font-size:13.5px;
+    transition:.13s;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  }
+  .btn:hover{background:var(--rij-hover);border-color:var(--text-dim)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--op-accent)}
+  .btn.primary:hover{filter:brightness(1.12)}
+  .btn.danger{color:var(--danger);border-color:var(--danger-bg)}
+  .btn.danger:hover{background:var(--danger-bg)}
+  .btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:20px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px 17px;position:relative;overflow:hidden}
+  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+  .stat.w::before{background:var(--warn)} .stat.d::before{background:var(--danger)} .stat.g::before{background:var(--ok)}
+  .stat .lbl{font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.7px;font-weight:600}
+  .stat .val{font-size:27px;font-weight:680;margin-top:5px;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+  .stat .note{font-size:12px;color:var(--text-dim);margin-top:2px}
+
+  .toolbar{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+  .field{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    padding:8px 11px;outline:none;transition:.13s;
+  }
+  .field:focus{border-color:var(--accent);background:var(--surface-2)}
+  .search{flex:1;min-width:200px}
+  select.field{cursor:pointer}
+
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  thead th{
+    text-align:left;padding:9px 11px;font-size:11.5px;text-transform:uppercase;
+    letter-spacing:.6px;color:var(--text-dim);font-weight:650;border-bottom:1px solid var(--border);
+    white-space:nowrap;cursor:pointer;user-select:none;
+  }
+  thead th:hover{color:var(--text)}
+  thead th.nosort{cursor:default}
+  thead th.nosort:hover{color:var(--text-dim)}
+  tbody td{padding:10px 11px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
+  tbody tr:hover{background:var(--rij-hover)}
+  tbody tr:last-child td{border-bottom:0}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+  .sku{color:var(--accent);font-weight:600}
+  .loc{
+    display:inline-block;background:var(--surface-2);border:1px solid var(--border);
+    padding:1px 8px;border-radius:6px;font-size:12px;font-family:ui-monospace,Menlo,monospace;
+  }
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:650;letter-spacing:.2px}
+  .pill.ok{background:var(--ok-bg);color:var(--ok)}
+  .pill.low{background:var(--warn-bg);color:var(--warn)}
+  .pill.out{background:var(--danger-bg);color:var(--danger)}
+  .row-actions{display:flex;gap:5px;justify-content:flex-end}
+  /* mutatietabellen: artikelnaam mag de rest niet wegduwen */
+  table.muts th:nth-child(2),table.muts td:nth-child(2){width:100%}
+  table.muts th,table.muts td{white-space:nowrap}
+  table.muts td:nth-child(2){white-space:normal}
+  .empty{text-align:center;padding:46px 20px;color:var(--text-dim)}
+  .empty .big{font-size:34px;opacity:.35;margin-bottom:8px}
+  .table-wrap{overflow-x:auto}
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    display:none;position:fixed;inset:0;background:rgba(6,10,14,.72);
+    z-index:100;padding:24px;overflow-y:auto;backdrop-filter:blur(3px);
+  }
+  .overlay.open{display:flex;align-items:flex-start;justify-content:center}
+  .modal{
+    background:var(--surface);border:1px solid var(--border);border-radius:13px;
+    width:100%;max-width:520px;margin:auto;animation:pop .17s ease;
+  }
+  .modal.wide{max-width:760px}
+  @keyframes pop{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1;transform:none}}
+  .modal-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  .modal-head h3{font-size:17px;font-weight:640}
+  .x{background:none;border:0;color:var(--text-dim);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+  .x:hover{color:var(--text)}
+  .modal-body{padding:20px}
+  .modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:9px;justify-content:flex-end}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px}
+  .inp{margin-bottom:13px}
+  .inp label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:5px;font-weight:600}
+  .inp input,.inp select,.inp textarea{width:100%}
+  .inp .hint{font-size:11.5px;color:var(--text-dim);margin-top:4px}
+  .err{color:var(--danger);font-size:12.5px;margin-top:8px;display:none}
+  .err.show{display:block}
+  .err.info{color:var(--text-dim)}
+
+  /* ---------- Toast ---------- */
+  #toasts{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+  .toast{
+    background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--accent);
+    padding:11px 16px;border-radius:9px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.4);
+    animation:slide .2s ease;max-width:340px;
+  }
+  .toast.ok{border-left-color:var(--ok)} .toast.err{border-left-color:var(--danger)} .toast.warn{border-left-color:var(--warn)}
+  @keyframes slide{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+
+  /* ---------- Scanner ---------- */
+  /* ---------- Prijzen, foto, detailscherm ---------- */
+  .scheiding{display:flex;align-items:center;gap:10px;margin:6px 0 14px;color:var(--text-dim)}
+  .scheiding::before,.scheiding::after{content:"";flex:1;height:1px;background:var(--border)}
+  .scheiding span{font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;font-weight:650}
+  .euro{position:relative}
+  .euro span{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-dim);font-size:14px;pointer-events:none}
+  .euro input{width:100%;padding-left:25px}
+  .prijsinfo{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:9px;
+    padding:11px 13px;margin-bottom:15px;font-size:13px;display:none;
+  }
+  .prijsinfo.on{display:block}
+  .pi-rij{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+  .pi-rij span:first-child{color:var(--text-dim)}
+  .pi-rij .v{font-variant-numeric:tabular-nums;font-weight:600}
+  .pi-rij.marge{border-top:1px solid var(--border);margin-top:6px;padding-top:7px}
+  .pi-rij .v.goed{color:var(--ok)} .pi-rij .v.slecht{color:var(--danger)}
+
+  .fotorij{display:flex;gap:14px;align-items:flex-start;margin-bottom:15px}
+  /* camerabeeld bij het maken van een artikelfoto */
+  #fotoCamBox{display:none;margin-bottom:15px}
+  #fotoCamBox.on{display:block}
+  #fotoVid{
+    width:100%;max-height:320px;object-fit:cover;display:block;
+    background:#000;border-radius:10px;border:1px solid var(--border);
+  }
+  .cam-knoppen{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .fotovak{
+    width:104px;height:104px;flex-shrink:0;border-radius:10px;overflow:hidden;
+    background:var(--surface-2);border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;position:relative;
+  }
+  .fotovak img{width:100%;height:100%;object-fit:cover;display:none}
+  .fotovak img.on{display:block}
+  .fotoleeg{color:var(--text-dim);font-size:12px;text-align:center;padding:6px}
+
+  .mini{
+    width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;
+    background:var(--surface-2);border:1px solid var(--border);
+  }
+  /* plaatsvervanger als er geen foto is */
+  .mini.leeg{
+    display:flex;align-items:center;justify-content:center;
+    color:var(--text-dim);font-size:15px;opacity:.5;
+  }
+  .naamcel{display:flex;align-items:center;gap:10px;min-width:0}
+  tr.klikbaar{cursor:pointer}
+
+  .modal.detail{max-width:820px}
+  .dt-top{display:flex;gap:18px;margin-bottom:18px;flex-wrap:wrap}
+  .dt-foto{
+    width:210px;height:210px;flex-shrink:0;border-radius:11px;overflow:hidden;
+    background:var(--surface-2);border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .dt-foto img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+  .dt-foto .leeg{color:var(--text-dim);font-size:13px}
+  .dt-kern{flex:1;min-width:230px}
+  .dt-groot{display:flex;align-items:baseline;gap:9px;margin-bottom:4px}
+  .dt-groot .n{font-size:32px;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
+  .dt-groot .e{color:var(--text-dim);font-size:14px}
+  .dt-onder{color:var(--text-dim);font-size:13px;margin-bottom:12px}
+  .dt-tags{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+  .dt-vak{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:9px;
+    padding:11px 13px;margin-bottom:12px;
+  }
+  .dt-vak h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-dim);margin-bottom:9px}
+  .dt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px}
+  .dt-veld .l{font-size:11.5px;color:var(--text-dim);margin-bottom:1px}
+  .dt-veld .w{font-size:14px;font-weight:560;word-break:break-word}
+  .dt-veld .w.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+  .pill.besteld{background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent)}
+  /* selectiebalk boven een tabel */
+  .balk{
+    display:none;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--accent-dim);border:1px solid var(--accent);
+    border-radius:9px;padding:9px 13px;margin-bottom:12px;font-size:13.5px;
+  }
+  .balk.on{display:flex}
+  th.vink,td.vink{width:1%;padding-left:12px;padding-right:4px}
+  input[type=checkbox]{
+    width:16px;height:16px;cursor:pointer;accent-color:var(--accent);
+    vertical-align:middle;margin:0;
+  }
+  tr.gekozen{background:var(--accent-dim)!important}
+
+  /* kleurkiezer */
+  .kleurrij{display:flex;gap:9px;flex-wrap:wrap}
+  .kleurknop{
+    width:38px;height:38px;border-radius:9px;border:2px solid transparent;
+    cursor:pointer;padding:0;position:relative;transition:.13s;
+  }
+  .kleurknop:hover{transform:scale(1.08)}
+  .kleurknop.sel{border-color:var(--text)}
+  .eigenkleur{display:flex;align-items:center;gap:11px;margin-top:11px}
+  .kleurknop.eigen{
+    display:block;overflow:hidden;
+    background:conic-gradient(#ff5c5c,#f5a623,#2ecc71,#26c6c6,#3b9eff,#a877ff,#ff5c5c);
+  }
+  .kleurknop.eigen input[type=color]{
+    opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0;display:block;
+  }
+  .kleurknop.eigen.sel::after{color:#fff}
+  .kleurknop.sel::after{
+    content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:16px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+  .besteld-tag{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:3px}
+  .bt-meta{font-size:11.5px;color:var(--text-dim)}
+  /* bestellijst: knop- en leverancierkolom niet laten afbreken */
+  #tbodyBestel td:last-child{white-space:nowrap;width:1%}
+  #tbodyBestel td:nth-child(7),#tbodyBestel td:nth-child(3){white-space:nowrap}
+  #tbodyBestel td:nth-child(2){min-width:230px}
+
+  .scan-hit{padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;margin-top:13px}
+
+  .mut{display:flex;gap:8px;margin-bottom:15px}
+  .mut label{
+    flex:1;padding:11px;text-align:center;border:1px solid var(--border);border-radius:9px;
+    cursor:pointer;font-weight:600;font-size:13.5px;transition:.13s;background:var(--surface-2);
+  }
+  .mut input{display:none}
+  .mut input:checked+span{color:#fff}
+  .mut label:has(input:checked){border-color:var(--accent);background:var(--accent-dim)}
+  .mut label:hover{border-color:var(--text-dim)}
+
+  .stepper{display:flex;gap:8px;align-items:center}
+  .stepper input{flex:1;text-align:center;font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+  .stepper button{width:40px;height:40px;flex-shrink:0;font-size:18px;justify-content:center;padding:0}
+
+  .preview{background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:13px;margin-bottom:15px}
+  .preview .nm{font-weight:620;margin-bottom:3px}
+  .preview .meta{font-size:12.5px;color:var(--text-dim)}
+  .calc{display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px;font-weight:650;margin-top:11px;font-variant-numeric:tabular-nums}
+  .calc .arrow{color:var(--text-dim);font-size:15px}
+  .calc .to{color:var(--accent)}
+  .calc .to.bad{color:var(--danger)} .calc .to.warn{color:var(--warn)}
+
+  .type-tag{padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:650}
+  .type-in{background:var(--ok-bg);color:var(--ok)}
+  .type-uit{background:var(--danger-bg);color:var(--danger)}
+  .type-cor{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}
+  .delta{font-weight:650;font-variant-numeric:tabular-nums}
+  .delta.p{color:var(--ok)} .delta.n{color:var(--danger)}
+
+  details.help{margin-top:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:12px 14px}
+  details.help summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--text-dim)}
+  details.help summary:hover{color:var(--text)}
+  details.help p{font-size:13px;color:var(--text-dim);margin-top:9px}
+
+  @media print{
+    :root{--text:#000;--text-dim:#555;--border:#bbb}
+    body{background:#fff;color:#000}
+    .sidebar,.head-actions,.toolbar,#toasts,.overlay{display:none!important}
+    main{padding:0;max-width:none}
+    .page{display:none!important}
+    .page.active{display:block!important}
+    .card{border:0;padding:0;background:#fff}
+    thead th{color:#000;border-bottom:1px solid #000}
+    tbody td{border-bottom:1px solid #ddd}
+    .pill,.loc{border:1px solid #999;background:#fff!important;color:#000!important}
+    .sku{color:#000}
+    a[href]::after{content:""}
+  }
+  @media(max-width:860px){
+    .app{flex-direction:column}
+    .sidebar{
+      width:100%;height:auto;position:static;
+      display:grid;grid-template-columns:auto 1fr;align-items:center;
+    }
+    .brand{border-bottom:0;border-right:1px solid var(--border);white-space:nowrap;grid-row:1}
+    .brand p{display:none}
+    /* zoekbalk krijgt een eigen regel onder logo en menu */
+    .zoekwrap{grid-column:1/-1;grid-row:2;padding:8px 10px;border-top:1px solid var(--border)}
+    #navZoekLijst.open{left:10px;right:10px;width:auto;max-width:none}
+    /* menu blijft naast het logo en mag horizontaal scrollen */
+    nav{display:flex;gap:4px;padding:8px;overflow-x:auto;grid-row:1}
+    .nav-btn{width:auto;white-space:nowrap;flex-shrink:0}
+    /* het kopje kost te veel breedte in de horizontale balk */
+    .nav-kop{display:none}
+    /* gebruiker + instellingen op een eigen regel eronder */
+    .sidebar-foot{
+      grid-column:1/-1;grid-row:3;
+      flex-direction:row;align-items:center;gap:8px;padding:8px 10px;
+      border-top:1px solid var(--border);
+    }
+    .sidebar-foot label{display:none}
+    .sidebar-foot select{flex:1;min-width:0}
+    .sidebar-foot .nav-btn{margin-top:0!important;flex-shrink:0}
+    main{padding:18px 15px 50px}
+    .grid2,.grid3{grid-template-columns:1fr}
+  }
+
+/* --- verbinding met de server --- */
+.verb{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-dim);
+  padding:6px 2px 2px;letter-spacing:.2px}
+.verb .lamp{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto;
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent)}
+.verb.weg .lamp{background:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent)}
+.verb.weg{color:var(--danger);font-weight:600}
+.startfout{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);padding:24px}
+.startfout .kaart{max-width:520px;background:var(--card);border:1px solid var(--lijn);
+  border-radius:14px;padding:26px 28px}
+.startfout h2{font-size:19px;margin-bottom:10px}
+.startfout p{color:var(--text-dim);font-size:14px;line-height:1.65;margin-bottom:10px}
+.startfout code{font-family:ui-monospace,monospace;background:var(--bg2);padding:2px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1><span class="dot"></span><span id="merkNaam">Stakkx</span></h1>
+      <p id="merkOnder">MAGAZIJNBEHEER</p>
+    </div>
+    <div class="zoekwrap">
+      <input class="field" id="navZoek" placeholder="Zoek artikel…" autocomplete="off">
+      <div id="navZoekLijst"></div>
+    </div>
+    <nav>
+      <button class="nav-btn active" data-page="dashboard"><span class="ic">▤</span>Dashboard</button>
+      <button class="nav-btn" data-page="voorraad"><span class="ic">▦</span>Voorraad</button>
+      <button class="nav-btn" data-page="boeken"><span class="ic">⇄</span>Boeken</button>
+      <button class="nav-btn" data-page="bestellijst"><span class="ic">!</span>Bestellijst<span class="badge" id="navBadge"></span></button>
+      <button class="nav-btn" data-page="historie"><span class="ic">↻</span>Historie</button>
+    </nav>
+
+    <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
+    <nav id="navInst" class="verborgen">
+      <button class="nav-btn terug" id="btnInstTerug"><span class="ic">←</span>Terug naar menu</button>
+      <div class="nav-kop">Instellingen</div>
+      <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic">✦</span>Personalisatie</button>
+      <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic">☺</span>Gebruikers</button>
+      <button class="nav-btn inst-btn" data-inst="backup"><span class="ic">↕</span>Back-up</button>
+      <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic">↑</span>Importeren</button>
+      <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic">✕</span>Gegevens wissen</button>
+    </nav>
+    <div class="sidebar-foot">
+      <label style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.7px;font-weight:650">Ingelogd als</label>
+      <select class="field" id="actieveGebruiker" style="padding:7px 9px;font-size:13.5px"></select>
+      <button class="nav-btn" data-page="instellingen" style="margin-top:2px"><span class="ic">⚙</span>Instellingen</button>
+      <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst">Verbonden</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ============ DASHBOARD ============ -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-head">
+        <div>
+          <h2>Dashboard</h2>
+          <div class="sub" id="dashSub">Overzicht van je magazijn</div>
+        </div>
+        <div class="head-actions">
+          <button class="btn primary" data-goto="voorraad">+ Nieuw artikel</button>
+        </div>
+      </div>
+      <div class="stats" id="dashStats"></div>
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:12px">
+          <strong style="font-size:15px">Aandacht nodig</strong>
+          <button class="btn sm" style="margin-left:auto" data-goto="bestellijst">Naar bestellijst →</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr>
+            <th class="nosort">Artikel</th><th class="nosort">Locatie</th>
+            <th class="nosort num">Voorraad</th><th class="nosort num">Min.</th>
+            <th class="nosort">Status</th><th class="nosort"></th>
+          </tr></thead>
+          <tbody id="dashAlerts"></tbody>
+        </table></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <strong style="font-size:15px;display:block;margin-bottom:12px">Laatste mutaties</strong>
+        <div class="table-wrap"><table class="muts">
+          <thead><tr>
+            <th class="nosort">Wanneer</th><th class="nosort">Artikel</th>
+            <th class="nosort">Type</th><th class="nosort num">Aantal</th><th class="nosort">Door</th>
+          </tr></thead>
+          <tbody id="dashMuts"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ============ VOORRAAD ============ -->
+    <section class="page" id="page-voorraad">
+      <div class="page-head">
+        <div>
+          <h2>Voorraad</h2>
+          <div class="sub" id="voorraadSub"></div>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="btnExportCsv">↓ Export CSV</button>
+          <button class="btn primary" id="btnNieuw">+ Nieuw artikel</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="field search" id="zoek" placeholder="Zoek op naam, SKU, barcode of locatie…">
+        <select class="field" id="filtLoc"><option value="">Alle locaties</option></select>
+        <select class="field" id="filtStat">
+          <option value="">Alle statussen</option>
+          <option value="ok">Op voorraad</option>
+          <option value="low">Laag</option>
+          <option value="out">Niet op voorraad</option>
+        </select>
+      </div>
+      <div class="balk" id="vrdBalk">
+        <strong id="vrdBalkTekst"></strong>
+        <button class="btn sm" id="vrdBalkNiets">Selectie wissen</button>
+        <button class="btn sm danger" id="vrdBalkWeg" style="margin-left:auto">Geselecteerde verwijderen</button>
+      </div>
+      <div class="card" style="padding:6px 6px 2px">
+        <div class="table-wrap"><table id="tblVoorraad">
+          <thead><tr>
+            <th class="nosort vink"><input type="checkbox" id="vrdAlles" title="Alles selecteren"></th>
+            <th data-sort="sku">SKU</th>
+            <th data-sort="naam">Naam</th>
+            <th data-sort="locatie">Locatie</th>
+            <th data-sort="aantal" class="num">Voorraad</th>
+            <th data-sort="min" class="num">Min.</th>
+            <th data-sort="inkoop" class="num">Inkoop</th>
+            <th data-sort="waarde" class="num">Waarde</th>
+            <th data-sort="status">Status</th>
+          </tr></thead>
+          <tbody id="tbodyVoorraad"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ============ BOEKEN ============ -->
+    <section class="page" id="page-boeken">
+      <div class="page-head">
+        <div><h2>In- en uitboeken</h2><div class="sub">Registreer ontvangst, uitgifte of een telcorrectie</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:16px" id="boekGrid">
+        <div class="card">
+          <div class="inp">
+            <label>Artikel</label>
+            <input class="field" id="boekZoek" placeholder="Zoek op naam, SKU, barcode of locatie…"
+                   autocomplete="off" style="margin-bottom:8px">
+            <select class="field" id="boekArtikel" size="1"><option value="">— kies een artikel —</option></select>
+            <div class="hint" id="boekZoekInfo"></div>
+          </div>
+          <div id="boekPreview"></div>
+          <div class="mut">
+            <label><input type="radio" name="mtype" value="in" checked><span>↓ Inboeken</span></label>
+            <label><input type="radio" name="mtype" value="uit"><span>↑ Uitboeken</span></label>
+            <label><input type="radio" name="mtype" value="correctie"><span>= Correctie</span></label>
+          </div>
+          <div class="inp">
+            <label id="lblAantal">Aantal</label>
+            <div class="stepper">
+              <button class="btn" id="minA">−</button>
+              <input class="field" type="number" id="boekAantal" value="1" min="0" step="1">
+              <button class="btn" id="plusA">+</button>
+            </div>
+          </div>
+          <div class="inp">
+            <label>Uitgevoerd door</label>
+            <select class="field" id="boekDoor"></select>
+          </div>
+          <div class="inp">
+            <label>Notitie <span style="font-weight:400">(optioneel)</span></label>
+            <input class="field" id="boekNotitie" placeholder="bv. leverancier, order, reden">
+          </div>
+          <div class="err" id="boekErr"></div>
+          <button class="btn primary" id="btnBoek" style="width:100%;justify-content:center;padding:11px">Mutatie boeken</button>
+        </div>
+        <div class="card">
+          <strong style="font-size:15px;display:block;margin-bottom:12px">Recente mutaties</strong>
+          <div class="table-wrap"><table class="muts">
+            <thead><tr>
+              <th class="nosort">Wanneer</th><th class="nosort">Artikel</th><th class="nosort">Type</th>
+              <th class="nosort num">Aantal</th><th class="nosort num">Nieuw</th><th class="nosort">Door</th>
+            </tr></thead>
+            <tbody id="boekRecent"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BESTELLIJST ============ -->
+    <section class="page" id="page-bestellijst">
+      <div class="page-head">
+        <div><h2>Bestellijst</h2><div class="sub" id="bestelSub"></div></div>
+        <div class="head-actions">
+          <button class="btn" id="btnBestelPrint">⎙ Afdrukken</button>
+          <button class="btn primary" id="btnBestelCsv">↓ Export CSV</button>
+        </div>
+      </div>
+      <p style="color:var(--text-dim);font-size:13.5px;margin:-8px 0 14px">
+        Zet de tag <strong>Besteld</strong> aan zodra je iets hebt besteld, zodat je collega's het niet
+        nog een keer doen. De voorraad verandert daar niet van — die boek je in bij Boeken zodra de levering binnen is.
+      </p>
+      <div class="card" style="padding:6px 6px 2px">
+        <div class="table-wrap"><table>
+          <thead><tr>
+            <th class="nosort">SKU</th><th class="nosort">Artikel</th><th class="nosort">Locatie</th>
+            <th class="nosort num">Voorraad</th><th class="nosort num">Min.</th>
+            <th class="nosort num">Advies</th><th class="nosort">Leverancier</th>
+            <th class="nosort">Status</th><th class="nosort"></th>
+          </tr></thead>
+          <tbody id="tbodyBestel"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ============ HISTORIE ============ -->
+    <section class="page" id="page-historie">
+      <div class="page-head">
+        <div><h2>Historie</h2><div class="sub" id="histSub"></div></div>
+        <div class="head-actions"><button class="btn" id="btnHistCsv">↓ Export CSV</button></div>
+      </div>
+      <div class="toolbar">
+        <input class="field search" id="histZoek" placeholder="Zoek op artikel, persoon of notitie…">
+        <select class="field" id="histType">
+          <option value="">Alle types</option>
+          <option value="in">Inboeken</option>
+          <option value="uit">Uitboeken</option>
+          <option value="correctie">Correctie</option>
+        </select>
+        <select class="field" id="histDoor"><option value="">Alle personen</option></select>
+      </div>
+      <div class="balk" id="histBalk">
+        <strong id="histBalkTekst"></strong>
+        <button class="btn sm" id="histBalkNiets">Selectie wissen</button>
+        <button class="btn sm danger" id="histBalkWeg" style="margin-left:auto">Geselecteerde verwijderen</button>
+      </div>
+      <div class="card" style="padding:6px 6px 2px">
+        <div class="table-wrap"><table>
+          <thead><tr>
+            <th class="nosort vink"><input type="checkbox" id="histAlles" title="Alles selecteren"></th>
+            <th class="nosort">Wanneer</th><th class="nosort">SKU</th><th class="nosort">Artikel</th>
+            <th class="nosort">Type</th><th class="nosort num">Aantal</th>
+            <th class="nosort num">Van</th><th class="nosort num">Naar</th>
+            <th class="nosort">Door</th><th class="nosort">Notitie</th>
+            <th class="nosort"></th>
+          </tr></thead>
+          <tbody id="tbodyHist"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ============ INSTELLINGEN ============ -->
+    <section class="page" id="page-instellingen">
+      <div class="page-head">
+        <div><h2 id="instTitel">Instellingen</h2><div class="sub" id="instSub"></div></div>
+      </div>
+      <div class="card inst-sectie" data-inst="personalisatie" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px">
+          Maak de app van jezelf. Wijzigingen zie je direct en blijven bewaard.
+        </p>
+
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label>Bedrijfsnaam</label>
+            <input class="field" id="setBedrijf" placeholder="Stakkx" maxlength="28">
+            <div class="hint">Staat bovenaan de zijbalk</div>
+          </div>
+          <div class="inp">
+            <label>Ondertitel</label>
+            <input class="field" id="setOnder" placeholder="MAGAZIJNBEHEER" maxlength="28">
+            <div class="hint">Laat leeg om te verbergen</div>
+          </div>
+        </div>
+
+        <div class="inp" style="max-width:640px">
+          <label>Weergave</label>
+          <div class="mut" style="margin-bottom:0">
+            <label><input type="radio" name="thema" value="donker"><span>◐ Donker</span></label>
+            <label><input type="radio" name="thema" value="licht"><span>☀ Licht</span></label>
+          </div>
+        </div>
+
+        <div class="inp" style="max-width:640px">
+          <label>Accentkleur</label>
+          <div class="kleurrij" id="kleurRij"></div>
+          <div class="eigenkleur">
+            <label class="kleurknop eigen" id="eigenVak" title="Eigen kleur kiezen">
+              <input type="color" id="eigenKleur" value="#3b9eff">
+            </label>
+            <div>
+              <div style="font-size:13px;font-weight:560">Eigen kleur</div>
+              <div class="hint" id="eigenHint">Klik op het vlak voor de kleurkiezer</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="scheiding" style="max-width:640px"><span>Artikelnummers</span></div>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label>Voorvoegsel</label>
+            <input class="field mono" id="setPrefix" placeholder="SF-" maxlength="10">
+          </div>
+          <div class="inp">
+            <label>Beginnen bij nummer</label>
+            <input class="field" type="number" id="setStart" min="1" step="1" placeholder="1001">
+          </div>
+        </div>
+        <div class="hint" style="margin:-6px 0 14px">
+          Volgend nieuw artikel krijgt: <span class="mono" id="skuVoorbeeld"></span>
+        </div>
+
+        <div class="scheiding" style="max-width:640px"><span>Namen van locatievelden</span></div>
+        <div class="grid3" style="max-width:640px">
+          <div class="inp">
+            <label>Niveau 1</label>
+            <input class="field" id="setLbMag" placeholder="Magazijn" maxlength="16">
+          </div>
+          <div class="inp">
+            <label>Niveau 2</label>
+            <input class="field" id="setLbStel" placeholder="Stelling" maxlength="16">
+          </div>
+          <div class="inp">
+            <label>Niveau 3</label>
+            <input class="field" id="setLbVak" placeholder="Vak" maxlength="16">
+          </div>
+        </div>
+        <div class="hint" style="margin-top:-6px">
+          Bijvoorbeeld <span class="mono">Hal / Rek / Plank</span>. Je bestaande locaties blijven ongewijzigd.
+        </div>
+
+        <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn primary" id="btnInstOpslaan">Opslaan</button>
+          <button class="btn" id="btnInstReset">Terug naar standaard</button>
+        </div>
+      </div>
+
+      <div class="card inst-sectie" data-inst="gebruikers" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
+          De medewerkers die voorraad mogen boeken. Wie er actief is kies je linksonder in de zijbalk;
+          die naam komt bij elke mutatie in de historie te staan.
+        </p>
+        <div style="display:flex;gap:9px;max-width:460px;margin-bottom:14px">
+          <input class="field" id="nieuwGebruiker" placeholder="Naam van de medewerker" style="flex:1">
+          <button class="btn primary" id="btnAddUser">+ Toevoegen</button>
+        </div>
+        <div class="err" id="userErr" style="margin:-6px 0 12px"></div>
+        <div id="userLijst"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="backup" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
+          Je gegevens staan in de database op de magazijncomputer. De server maakt daar
+          <strong>elke dag automatisch een kopie</strong> (en ook bij het starten, bij het afsluiten en
+          vlak voor het importeren of wissen). Die kopieën staan in de map <span class="mono">data\backups</span>.
+          Hieronder haal je daarnaast een back-up naar je eigen computer — handig om buiten de deur te bewaren.
+        </p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn primary" id="btnExportJson">↓ Back-up downloaden</button>
+          <button class="btn" id="btnBackupNu">Kopie op de server maken</button>
+          <button class="btn" id="btnImportJson">↑ Back-up terugzetten</button>
+          <input type="file" id="fileJson" accept=".json,application/json" style="display:none">
+        </div>
+      </div>
+      <div class="card inst-sectie" data-inst="importeren" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
+          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, inkoop, verkoop, btw</span>.
+          Bestaande SKU's worden bijgewerkt.
+        </p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn" id="btnImportCsv">↑ CSV importeren</button>
+          <button class="btn" id="btnTemplate">Voorbeeldbestand</button>
+          <input type="file" id="fileCsv" accept=".csv,text/csv" style="display:none">
+        </div>
+      </div>
+      <div class="card inst-sectie" data-inst="wissen">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" id="wisSub"></p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn danger" id="btnWisHist">Historie wissen</button>
+          <button class="btn danger" id="btnWisAlles">Alles wissen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ ARTIKEL MODAL ============ -->
+<div class="overlay" id="ovArtikel">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="artTitel">Nieuw artikel</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="artId">
+      <div class="grid2">
+        <div class="inp">
+          <label>SKU / artikelnummer *</label>
+          <input class="field mono" id="artSku" placeholder="bv. SF-1001">
+        </div>
+        <div class="inp">
+          <label>Barcode</label>
+          <input class="field mono" id="artBarcode" placeholder="scan of typ de code">
+          <div class="hint">Klik hier en scan met je USB-scanner, of typ de code over.</div>
+        </div>
+      </div>
+      <div class="inp">
+        <label>Omschrijving *</label>
+        <input class="field" id="artNaam" placeholder="bv. Kartonnen doos 40×30×30">
+      </div>
+      <div class="grid3">
+        <div class="inp">
+          <label id="lblMag">Magazijn</label>
+          <input class="field" id="artMag" placeholder="A" value="A">
+        </div>
+        <div class="inp">
+          <label id="lblStel">Stelling</label>
+          <input class="field" id="artStel" placeholder="12">
+        </div>
+        <div class="inp">
+          <label id="lblVak">Vak</label>
+          <input class="field" id="artVak" placeholder="3">
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="inp">
+          <label>Aantal</label>
+          <input class="field" type="number" id="artAantal" value="0" min="0" step="1">
+        </div>
+        <div class="inp">
+          <label>Min. voorraad</label>
+          <input class="field" type="number" id="artMin" value="0" min="0" step="1">
+        </div>
+        <div class="inp">
+          <label>Eenheid</label>
+          <input class="field" id="artEenheid" placeholder="stuks" value="stuks">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label>Leverancier</label>
+          <input class="field" id="artLev" placeholder="optioneel">
+        </div>
+        <div class="inp">
+          <label>Bestelaantal</label>
+          <input class="field" type="number" id="artBestel" value="0" min="0" step="1">
+          <div class="hint">Standaard aantal voor de bestellijst</div>
+        </div>
+      </div>
+
+      <div class="scheiding"><span>Prijzen</span></div>
+      <div class="grid3">
+        <div class="inp">
+          <label>Inkoopprijs excl. btw</label>
+          <div class="euro"><span>€</span><input class="field" type="number" id="artInkoop" value="" min="0" step="0.01" placeholder="0,00"></div>
+        </div>
+        <div class="inp">
+          <label>Verkoopprijs excl. btw</label>
+          <div class="euro"><span>€</span><input class="field" type="number" id="artVerkoop" value="" min="0" step="0.01" placeholder="0,00"></div>
+        </div>
+        <div class="inp">
+          <label>Btw-tarief</label>
+          <select class="field" id="artBtw">
+            <option value="21">21% (standaard)</option>
+            <option value="9">9% (laag)</option>
+            <option value="0">0% / vrijgesteld</option>
+          </select>
+        </div>
+      </div>
+      <div id="artPrijsInfo" class="prijsinfo"></div>
+
+      <div class="scheiding"><span>Foto</span></div>
+      <div class="fotorij">
+        <div class="fotovak" id="artFotoVak">
+          <img id="artFotoImg" alt="">
+          <div class="fotoleeg" id="artFotoLeeg">Geen foto</div>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" type="button" id="btnFoto">Bestand kiezen</button>
+            <button class="btn" type="button" id="btnFotoCam">▣ Camera</button>
+            <button class="btn danger" type="button" id="btnFotoWeg" style="display:none">Verwijderen</button>
+            <input type="file" id="fileFoto" accept="image/*" style="display:none">
+          </div>
+          <div class="hint" style="margin-top:8px">
+            De foto wordt verkleind opgeslagen in je browser, samen met de rest van je gegevens.
+          </div>
+          <div class="err" id="fotoErr"></div>
+        </div>
+      </div>
+      <div id="fotoCamBox">
+        <video id="fotoVid" playsinline muted></video>
+        <div class="cam-knoppen">
+          <button class="btn primary" type="button" id="btnKiek">◉ Foto maken</button>
+          <button class="btn" type="button" id="btnCamStop">Annuleren</button>
+        </div>
+      </div>
+
+      <div class="err" id="artErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn primary" id="btnArtOpslaan">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ARTIKEL DETAIL ============ -->
+<div class="overlay" id="ovDetail">
+  <div class="modal detail">
+    <div class="modal-head">
+      <div style="min-width:0">
+        <h3 id="dtNaam" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Artikel</h3>
+        <div class="mono sku" id="dtSku" style="font-size:12.5px;margin-top:2px"></div>
+      </div>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body" id="dtBody"></div>
+    <div class="modal-foot">
+      <button class="btn danger" id="dtVerwijder" style="margin-right:auto">Verwijderen</button>
+      <button class="btn" data-close>Sluiten</button>
+      <button class="btn" id="dtBewerk">Bewerken</button>
+      <button class="btn primary" id="dtBoek">Voorraad boeken</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FOTO GROOT ============ -->
+<div class="overlay" id="ovFoto">
+  <div class="modal" style="max-width:900px;background:none;border:0">
+    <img id="fotoGroot" alt="" style="width:100%;border-radius:12px;display:block">
+    <div style="text-align:center;margin-top:12px">
+      <button class="btn" data-close>Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ BESTELD-TAG MODAL ============ -->
+<div class="overlay" id="ovBesteldTag">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h3 id="btTitel">Markeren als besteld</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="btId">
+      <div id="btPreview"></div>
+      <div class="inp">
+        <label>Notitie <span style="font-weight:400">(optioneel)</span></label>
+        <input class="field" id="btNotitie" placeholder="bv. ordernummer of verwachte leverdatum">
+        <div class="hint">Zichtbaar voor iedereen die de bestellijst bekijkt.</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn primary" id="btOk">Markeer als besteld</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ BEVESTIG MODAL ============ -->
+<div class="overlay" id="ovConfirm">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head"><h3 id="cfTitel">Bevestigen</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p></div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn danger" id="cfOk">Bevestigen</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Stakkx — magazijnbeheer (netwerkversie)
+
+   Deze pagina is het scherm. De gegevens staan in een database op de
+   magazijncomputer, zodat iedereen dezelfde voorraad ziet en niemand
+   elkaars wijzigingen overschrijft.
+   ===================================================================== */
+
+const $  = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+/* ---------------- Data ---------------- */
+/* Standaardinstellingen voor personalisatie */
+const STD_INST = {
+  bedrijf: "Stakkx",
+  ondertitel: "MAGAZIJNBEHEER",
+  thema: "donker",
+  accent: "#3b9eff",
+  skuPrefix: "SF-",
+  skuStart: 1001,
+  lbMagazijn: "Magazijn",
+  lbStelling: "Stelling",
+  lbVak: "Vak"
+};
+
+/* ---------------- Praten met de server ---------------- */
+
+class Fout extends Error {}
+
+const OFFLINE = "Geen verbinding met de Stakkx-server. Staat de magazijncomputer aan?";
+
+async function api(pad, opties){
+  const o = Object.assign({}, opties || {});
+  o.headers = Object.assign({}, o.headers);
+  if(o.body !== undefined && typeof o.body !== "string"){
+    o.body = JSON.stringify(o.body);
+    o.headers["Content-Type"] = "application/json";
+  }
+  let r;
+  try{
+    r = await fetch(pad, o);
+  }catch(e){
+    zetVerbinding(false);
+    throw new Fout(OFFLINE);
+  }
+  zetVerbinding(true);
+  let data = null;
+  try{ data = await r.json(); }catch(e){ /* niet elk antwoord is json */ }
+  if(!r.ok) throw new Fout((data && data.fout) || ("Er ging iets mis (" + r.status + ")."));
+  return data || {};
+}
+
+/* Fouten netjes tonen in plaats van in de console laten verdwijnen. */
+function meldFout(e){
+  toast((e && e.message) || "Er ging iets mis.", "err", 6000);
+}
+
+/* ---------------- Gegevens in het scherm ---------------- */
+/* db is hier een kopie van wat de server weet, puur om te tekenen.
+   Wijzigen gebeurt altijd via de server. */
+
+let db = { artikelen: [], mutaties: [], mutatiesTotaal: 0, mutatieVenster: 2000,
+           gebruikers: [], gebruiker: "", volgnr: 1, inst: Object.assign({}, STD_INST) };
+
+let bekendeVersie = 0;
+
+function verwerkState(s){
+  db.artikelen      = Array.isArray(s.artikelen) ? s.artikelen : [];
+  db.mutaties       = Array.isArray(s.mutaties)  ? s.mutaties  : [];
+  db.mutatiesTotaal = Number(s.mutatiesTotaal) || db.mutaties.length;
+  db.mutatieVenster = Number(s.mutatieVenster) || 2000;
+  db.gebruikers     = Array.isArray(s.gebruikers) ? s.gebruikers : [];
+  db.volgnr         = Number(s.volgnr) || 1;
+  db.inst           = Object.assign({}, STD_INST, (s.inst && typeof s.inst === "object") ? s.inst : {});
+  if(Number(s.versie)) bekendeVersie = Number(s.versie);
+  kiesLokaleGebruiker();
+}
+
+/* Wie er werkt, is een keuze van DEZE computer. Zo kan je collega op de
+   andere pc als zichzelf boeken zonder jouw keuze te veranderen. */
+const KEY_LOKAAL = "stockflow.gebruiker";
+
+function kiesLokaleGebruiker(){
+  let opgeslagen = "";
+  try{ opgeslagen = localStorage.getItem(KEY_LOKAAL) || ""; }catch(e){}
+  const gevonden = db.gebruikers.find(g => g.toLowerCase() === opgeslagen.toLowerCase());
+  db.gebruiker = gevonden || db.gebruikers[0] || "";
+}
+function bewaarLokaleGebruiker(){
+  try{ localStorage.setItem(KEY_LOKAAL, db.gebruiker || ""); }catch(e){}
+}
+
+/* Antwoord van de server in het scherm verwerken. */
+function zetArtikel(a){
+  if(!a) return;
+  const i = db.artikelen.findIndex(x => x.id === a.id);
+  if(i >= 0) db.artikelen[i] = a; else db.artikelen.push(a);
+}
+function haalArtikelenWeg(ids){
+  const set = new Set(Array.isArray(ids) ? ids : [ids]);
+  db.artikelen = db.artikelen.filter(a => !set.has(a.id));
+}
+function zetMutatie(m){
+  if(!m) return;
+  db.mutaties.unshift(m);
+  db.mutatiesTotaal++;
+  if(db.mutaties.length > db.mutatieVenster) db.mutaties.length = db.mutatieVenster;
+}
+function naSchrijven(r){
+  if(r && Number(r.versie)) bekendeVersie = Number(r.versie);
+  return r;
+}
+
+/* ---------------- Bijblijven met andere computers ---------------- */
+/* De server stuurt een seintje zodra er iets verandert — waar dan ook.
+   Dan halen we de verse gegevens op en tekenen het scherm opnieuw. */
+
+let verbindingOk = true;
+let verversNodig = false;
+let peilTimer = null;
+
+function zetVerbinding(ok){
+  if(ok === verbindingOk) return;
+  verbindingOk = ok;
+  const el = document.getElementById("verbinding");
+  if(el){
+    el.classList.toggle("weg", !ok);
+    const t = document.getElementById("verbTekst");
+    if(t) t.textContent = ok ? "Verbonden" : "Geen verbinding";
+  }
+  if(!ok) toast("De verbinding met de server is weg. Je wijzigingen worden niet opgeslagen.", "err", 8000);
+  else    toast("Weer verbonden met de server.", "ok");
+}
+
+async function synchroniseer(){
+  let s;
+  try{ s = await api("api/state"); }catch(e){ return false; }
+  const oudeInst = JSON.stringify(db.inst);
+  verwerkState(s);
+  if(document.querySelectorAll(".overlay.open").length){ verversNodig = true; return true; }
+  if(JSON.stringify(db.inst) !== oudeInst){ pasInstellingenToe(); vulInstFormulier(); }
+  alles();
+  return true;
+}
+
+/* Na het sluiten van een venster alsnog bijwerken. */
+function verversAlsNodig(){
+  if(!verversNodig) return;
+  verversNodig = false;
+  pasInstellingenToe();
+  alles();
+}
+
+function volgWijzigingen(){
+  if(typeof EventSource === "undefined") return startPeilen();
+  let bron;
+  try{ bron = new EventSource("api/events"); }
+  catch(e){ return startPeilen(); }
+  bron.onmessage = e => {
+    let d = null;
+    try{ d = JSON.parse(e.data); }catch(ex){ return; }
+    zetVerbinding(true);
+    if(Number(d.versie) > bekendeVersie) synchroniseer();
+  };
+  bron.onerror = () => {
+    zetVerbinding(false);
+    startPeilen();          // vangnet zolang het lijntje weg is
+  };
+}
+
+/* Vangnet: elke 5 seconden vragen of er iets veranderd is. */
+function startPeilen(){
+  if(peilTimer) return;
+  peilTimer = setInterval(async () => {
+    try{
+      const r = await api("api/versie");
+      if(Number(r.versie) > bekendeVersie) await synchroniseer();
+    }catch(e){ /* blijft proberen */ }
+  }, 5000);
+}
+
+/* ---------------- Helpers ---------------- */
+function locatie(a){
+  return [a.magazijn, a.stelling, a.vak].filter(x => String(x||"").trim() !== "").join("-") || "—";
+}
+function status(a){
+  const n = Number(a.aantal)||0, m = Number(a.min)||0;
+  if(n <= 0) return "out";
+  if(m > 0 && n <= m) return "low";
+  return "ok";
+}
+const STAT_LBL = { ok:"Op voorraad", low:"Laag", out:"Niet op voorraad" };
+function statPill(a){
+  const s = status(a);
+  return `<span class="pill ${s}">${STAT_LBL[s]}</span>`;
+}
+function esc(v){
+  return String(v ?? "").replace(/[&<>"']/g, c =>
+    ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+function datum(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return "—";
+  const vandaag = new Date();
+  const zelfde = d.toDateString() === vandaag.toDateString();
+  const t = d.toLocaleTimeString("nl-NL", {hour:"2-digit", minute:"2-digit"});
+  if(zelfde) return "vandaag " + t;
+  return d.toLocaleDateString("nl-NL", {day:"2-digit", month:"2-digit", year:"2-digit"}) + " " + t;
+}
+/* ---------------- Personalisatie toepassen ---------------- */
+const ACCENTEN = [
+  { naam:"Blauw",   kleur:"#3b9eff" },
+  { naam:"Groen",   kleur:"#2ecc71" },
+  { naam:"Oranje",  kleur:"#f5893a" },
+  { naam:"Paars",   kleur:"#a877ff" },
+  { naam:"Rood",    kleur:"#ff5c5c" },
+  { naam:"Turkoois",kleur:"#26c6c6" }
+];
+
+/* Maakt een donkere/lichte variant van de accentkleur voor achtergrondvlakken. */
+function mengKleur(hex, doel, deel){
+  const p = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+  const [r1,g1,b1] = p(hex), [r2,g2,b2] = p(doel);
+  const m = (a,b) => Math.round(a + (b-a)*deel).toString(16).padStart(2,"0");
+  return "#" + m(r1,r2) + m(g1,g2) + m(b1,b2);
+}
+/* Zwarte of witte tekst op de accentkleur, wat het best leesbaar is. */
+function tekstOp(hex){
+  const [r,g,b] = [1,3,5].map(i => parseInt(hex.slice(i,i+2),16));
+  const lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+  return lum > 0.6 ? "#0d1620" : "#ffffff";
+}
+
+/* Huidig label voor een locatieniveau */
+function lbl(sleutel){
+  return (db.inst && db.inst[sleutel]) || STD_INST[sleutel];
+}
+
+function pasInstellingenToe(){
+  const i = db.inst || STD_INST;
+  document.documentElement.setAttribute("data-thema", i.thema === "licht" ? "licht" : "donker");
+  const licht = i.thema === "licht";
+  const acc = /^#[0-9a-fA-F]{6}$/.test(i.accent||"") ? i.accent : STD_INST.accent;
+  const st = document.documentElement.style;
+  st.setProperty("--accent", acc);
+  st.setProperty("--accent-dim", licht ? mengKleur(acc,"#ffffff",0.82) : mengKleur(acc,"#0f1419",0.62));
+  st.setProperty("--op-accent", tekstOp(acc));
+
+  $("#merkNaam").textContent = i.bedrijf || STD_INST.bedrijf;
+  $("#merkOnder").textContent = i.ondertitel || "";
+  $("#merkOnder").style.display = (i.ondertitel||"").trim() ? "" : "none";
+  document.title = (i.bedrijf || STD_INST.bedrijf) + " — voorraadbeheer";
+
+  // eigen woorden voor de locatievelden
+  $("#lblMag").textContent  = i.lbMagazijn || STD_INST.lbMagazijn;
+  $("#lblStel").textContent = i.lbStelling || STD_INST.lbStelling;
+  $("#lblVak").textContent  = i.lbVak      || STD_INST.lbVak;
+  $("#filtLoc").setAttribute("data-label", i.lbMagazijn || STD_INST.lbMagazijn);
+}
+
+/* ---------------- Prijzen en btw ---------------- */
+const BTW_STD = 21;
+
+function btwVan(a){
+  const b = Number(a && a.btw);
+  return [0,9,21].includes(b) ? b : BTW_STD;
+}
+function incl(bedrag, tarief){ return bedrag * (1 + tarief/100); }
+
+function euro(bedrag){
+  const n = Number(bedrag);
+  if(!Number.isFinite(n)) return "—";
+  return n.toLocaleString("nl-NL", { style:"currency", currency:"EUR" });
+}
+/* Voorraadwaarde tegen inkoopprijs, exclusief btw (gebruikelijk voor voorraad). */
+function waardeVan(a){
+  const p = Number(a.inkoop);
+  if(!Number.isFinite(p) || p <= 0) return 0;
+  return p * (Number(a.aantal)||0);
+}
+function totaleWaarde(){
+  return db.artikelen.reduce((s,a) => s + waardeVan(a), 0);
+}
+function marge(a){
+  const i = Number(a.inkoop), v = Number(a.verkoop);
+  if(!Number.isFinite(i) || !Number.isFinite(v) || i <= 0 || v <= 0) return null;
+  return { bedrag: v - i, procent: ((v - i) / i) * 100 };
+}
+
+function toast(tekst, soort, ms){
+  const el = document.createElement("div");
+  el.className = "toast " + (soort||"");
+  el.textContent = tekst;
+  $("#toasts").appendChild(el);
+  setTimeout(() => {
+    el.style.transition = "opacity .25s"; el.style.opacity = "0";
+    setTimeout(() => el.remove(), 250);
+  }, ms || 3000);
+}
+function download(naam, inhoud, mime){
+  const blob = new Blob([inhoud], {type: mime || "text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = naam;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function csvCel(v){
+  const s = String(v ?? "");
+  return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+function naarCsv(kop, rijen){
+  // puntkomma + BOM: opent netjes in Nederlandse Excel
+  return "﻿" + [kop, ...rijen].map(r => r.map(csvCel).join(";")).join("\r\n");
+}
+function parseCsv(tekst){
+  const t = tekst.replace(/^﻿/, "");
+  const sep = (t.split("\n")[0].match(/;/g)||[]).length >= (t.split("\n")[0].match(/,/g)||[]).length ? ";" : ",";
+  const rijen = []; let rij = [], cel = "", q = false;
+  for(let i=0; i<t.length; i++){
+    const c = t[i];
+    if(q){
+      if(c === '"'){ if(t[i+1] === '"'){ cel += '"'; i++; } else q = false; }
+      else cel += c;
+    } else if(c === '"') q = true;
+    else if(c === sep){ rij.push(cel); cel = ""; }
+    else if(c === "\n"){ rij.push(cel); rijen.push(rij); rij = []; cel = ""; }
+    else if(c !== "\r") cel += c;
+  }
+  if(cel !== "" || rij.length){ rij.push(cel); rijen.push(rij); }
+  return rijen.filter(r => r.some(c => String(c).trim() !== ""));
+}
+
+/* ---------------- Navigatie ---------------- */
+const INST_SECTIES = {
+  personalisatie: { titel:"Personalisatie", sub:"Maak de app van jezelf" },
+  gebruikers:     { titel:"Gebruikers",     sub:"Wie mag voorraad boeken" },
+  backup:         { titel:"Back-up en herstel", sub:"Je gegevens veiligstellen" },
+  importeren:     { titel:"Artikelen importeren", sub:"Vul je voorraad met een CSV-bestand" },
+  wissen:         { titel:"Gegevens wissen", sub:"Opruimen — dit kan niet ongedaan gemaakt worden" }
+};
+let instSectie = "personalisatie";
+let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellingen opende
+
+function ga(pagina){
+  if(pagina === "instellingen"){
+    const nu = ($(".page.active") || {}).id || "";
+    if(nu && nu !== "page-instellingen") vorigePagina = nu.replace("page-", "");
+  }
+  $$(".nav-btn[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pagina));
+  $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + pagina));
+  window.scrollTo(0,0);
+
+  // zijbalk wisselt tussen hoofdmenu en instellingenmenu
+  const bijInst = pagina === "instellingen";
+  $("nav:not(#navInst)").classList.toggle("verborgen", bijInst);
+  $("#navInst").classList.toggle("verborgen", !bijInst);
+
+  if(pagina === "voorraad")    tekenVoorraad();
+  if(pagina === "boeken")      vulBoekSelect();
+  if(pagina === "bestellijst") tekenBestel();
+  if(pagina === "historie")    tekenHist();
+  if(pagina === "dashboard")   tekenDash();
+  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenWisSub(); vulInstFormulier(); toonInstSectie(instSectie); }
+}
+
+function toonInstSectie(naam){
+  if(!INST_SECTIES[naam]) naam = "personalisatie";
+  instSectie = naam;
+  $$(".inst-sectie").forEach(el => el.classList.toggle("on", el.dataset.inst === naam));
+  $$(".inst-btn").forEach(b => b.classList.toggle("active", b.dataset.inst === naam));
+  $("#instTitel").textContent = INST_SECTIES[naam].titel;
+  $("#instSub").textContent = INST_SECTIES[naam].sub;
+  window.scrollTo(0,0);
+}
+
+$$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
+$$(".inst-btn").forEach(b => b.addEventListener("click", () => toonInstSectie(b.dataset.inst)));
+$("#btnInstTerug").addEventListener("click", () => ga(vorigePagina || "dashboard"));
+$$("[data-goto]").forEach(b => b.addEventListener("click", () => {
+  const p = b.dataset.goto;
+  ga(p);
+  if(p === "voorraad" && b.textContent.includes("Nieuw")) openArtikel(null);
+}));
+
+/* ---------------- Zoekbalk in de zijbalk ---------------- */
+let zkTreffers = [], zkSel = -1;
+
+function zkZoek(q){
+  const t = q.trim().toLowerCase();
+  if(!t) return [];
+  const scoor = a => {
+    const sku = String(a.sku||"").toLowerCase();
+    const naam = String(a.naam||"").toLowerCase();
+    const bc = String(a.barcode||"").toLowerCase();
+    if(bc && bc === t) return 0;              // exacte barcode bovenaan
+    if(sku === t) return 1;
+    if(naam.startsWith(t)) return 2;
+    if(sku.startsWith(t)) return 3;
+    if(naam.includes(t)) return 4;
+    if(sku.includes(t) || bc.includes(t)) return 5;
+    if(locatie(a).toLowerCase().includes(t)) return 6;
+    if(String(a.leverancier||"").toLowerCase().includes(t)) return 7;
+    return -1;
+  };
+  return db.artikelen
+    .map(a => ({ a, s: scoor(a) }))
+    .filter(r => r.s >= 0)
+    .sort((x,y) => x.s - y.s || x.a.naam.localeCompare(y.a.naam,"nl"))
+    .slice(0, 8)
+    .map(r => r.a);
+}
+
+function tekenZk(){
+  const box = $("#navZoekLijst");
+  const q = $("#navZoek").value.trim();
+  if(!q){ box.classList.remove("open"); box.innerHTML = ""; zkTreffers = []; zkSel = -1; return; }
+  zkTreffers = zkZoek(q);
+  if(!zkTreffers.length){
+    box.innerHTML = `<div class="zk-leeg">Niets gevonden voor “${esc(q)}”</div>`;
+    box.classList.add("open");
+    zkSel = -1;
+    return;
+  }
+  box.innerHTML = zkTreffers.map((a,i) => `
+    <button class="zk${i===zkSel?" sel":""}" data-i="${i}">
+      <div class="nm">${esc(a.naam)}</div>
+      <div class="mt">
+        <span class="dot2 ${status(a)}"></span>
+        <span class="mono">${esc(a.sku)}</span>
+        <span>·</span><span>${esc(locatie(a))}</span>
+        <span>·</span><span>${a.aantal} ${esc(a.eenheid||"")}</span>
+      </div>
+    </button>`).join("");
+  box.classList.add("open");
+  box.querySelectorAll(".zk").forEach(b =>
+    b.addEventListener("click", () => zkKies(Number(b.dataset.i))));
+}
+
+function zkKies(i){
+  const a = zkTreffers[i];
+  if(!a) return;
+  zkSluit();
+  openDetail(a.id);
+}
+function zkSluit(){
+  $("#navZoek").value = "";
+  $("#navZoekLijst").classList.remove("open");
+  $("#navZoekLijst").innerHTML = "";
+  zkTreffers = []; zkSel = -1;
+}
+function zkMarkeer(){
+  $$("#navZoekLijst .zk").forEach((b,i) => b.classList.toggle("sel", i === zkSel));
+  const el = $("#navZoekLijst .zk.sel");
+  if(el && el.scrollIntoView) el.scrollIntoView({ block:"nearest" });
+}
+
+$("#navZoek").addEventListener("input", () => { zkSel = -1; tekenZk(); });
+$("#navZoek").addEventListener("keydown", e => {
+  if(e.key === "ArrowDown" && zkTreffers.length){
+    e.preventDefault(); zkSel = (zkSel + 1) % zkTreffers.length; zkMarkeer();
+  }else if(e.key === "ArrowUp" && zkTreffers.length){
+    e.preventDefault(); zkSel = (zkSel - 1 + zkTreffers.length) % zkTreffers.length; zkMarkeer();
+  }else if(e.key === "Enter"){
+    e.preventDefault();
+    if(zkTreffers.length) zkKies(zkSel >= 0 ? zkSel : 0);
+  }else if(e.key === "Escape"){
+    zkSluit(); $("#navZoek").blur();
+  }
+});
+document.addEventListener("mousedown", e => {
+  if(!e.target.closest(".zoekwrap")) $("#navZoekLijst").classList.remove("open");
+});
+$("#navZoek").addEventListener("focus", () => { if($("#navZoek").value.trim()) tekenZk(); });
+
+/* ---------------- Modals ---------------- */
+function open_(id){ $(id).classList.add("open"); }
+function sluitOverlay(o){
+  o.classList.remove("open");
+  // camera nooit laten doorlopen als het artikelvenster dichtgaat
+  if(o.id === "ovArtikel" && typeof stopFotoCam === "function") stopFotoCam();
+  // is er intussen iets veranderd op een andere computer? Nu bijwerken.
+  if(!document.querySelectorAll(".overlay.open").length) verversAlsNodig();
+}
+function sluit(id){ sluitOverlay($(id)); }
+$$("[data-close]").forEach(b => b.addEventListener("click", () => sluitOverlay(b.closest(".overlay"))));
+$$(".overlay").forEach(o => o.addEventListener("mousedown", e => { if(e.target === o) sluitOverlay(o); }));
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape") $$(".overlay.open").forEach(sluitOverlay);
+});
+
+let cfActie = null;
+function bevestig(titel, tekst, actie){
+  $("#cfTitel").textContent = titel;
+  $("#cfTekst").textContent = tekst;
+  cfActie = actie;
+  open_("#ovConfirm");
+}
+$("#cfOk").addEventListener("click", () => {
+  sluit("#ovConfirm");
+  if(cfActie){ const f = cfActie; cfActie = null; f(); }
+});
+
+/* ---------------- Artikel bewerken ---------------- */
+let fotoTijdelijk = "";   // foto van het artikel dat nu open staat
+
+/* Leeg veld blijft leeg (dan is er geen prijs bekend), anders een getal >= 0. */
+function prijsUit(sel){
+  const raw = $(sel).value.trim().replace(",", ".");
+  if(raw === "") return "";
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : "";
+}
+
+function tekenPrijsInfo(){
+  const i = prijsUit("#artInkoop"), v = prijsUit("#artVerkoop");
+  const t = Number($("#artBtw").value);
+  const box = $("#artPrijsInfo");
+  if(i === "" && v === ""){ box.classList.remove("on"); box.innerHTML = ""; return; }
+  const rijen = [];
+  if(i !== "") rijen.push(`<div class="pi-rij"><span>Inkoop incl. ${t}% btw</span><span class="v">${euro(incl(i,t))}</span></div>`);
+  if(v !== "") rijen.push(`<div class="pi-rij"><span>Verkoop incl. ${t}% btw</span><span class="v">${euro(incl(v,t))}</span></div>`);
+  const m = marge({ inkoop:i, verkoop:v });
+  if(m) rijen.push(`<div class="pi-rij marge"><span>Marge per stuk</span>
+    <span class="v ${m.bedrag >= 0 ? "goed":"slecht"}">${euro(m.bedrag)} (${m.procent.toFixed(1).replace(".",",")}%)</span></div>`);
+  box.innerHTML = rijen.join("");
+  box.classList.add("on");
+}
+["#artInkoop","#artVerkoop","#artBtw"].forEach(s => $(s).addEventListener("input", tekenPrijsInfo));
+
+/* ---------------- Foto ---------------- */
+function tekenArtFoto(){
+  const img = $("#artFotoImg");
+  if(fotoTijdelijk){
+    img.src = fotoTijdelijk;
+    img.classList.add("on");
+    $("#artFotoLeeg").style.display = "none";
+    $("#btnFotoWeg").style.display = "";
+    $("#btnFoto").textContent = "Andere foto";
+  }else{
+    img.removeAttribute("src");
+    img.classList.remove("on");
+    $("#artFotoLeeg").style.display = "";
+    $("#btnFotoWeg").style.display = "none";
+    $("#btnFoto").textContent = "Foto kiezen";
+  }
+}
+
+/* Verkleint de foto tot een nette webgrootte. De database kan meer aan dan
+   de browseropslag vroeger, dus dit mag ruimer dan in de losse versie. */
+function verkleinFoto(file){
+  return new Promise((resolve, reject) => {
+    const lezer = new FileReader();
+    lezer.onerror = () => reject(new Error("lezen mislukt"));
+    lezer.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("geen geldige afbeelding"));
+      img.onload = () => {
+        const MAX = 900;
+        let { width:w, height:h } = img;
+        if(w > MAX || h > MAX){
+          const f = Math.min(MAX/w, MAX/h);
+          w = Math.round(w*f); h = Math.round(h*f);
+        }
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h);   // transparant -> wit
+        ctx.drawImage(img, 0, 0, w, h);
+        let kwal = 0.82, data = c.toDataURL("image/jpeg", kwal);
+        while(data.length > 500000 && kwal > 0.4){
+          kwal -= 0.1;
+          data = c.toDataURL("image/jpeg", kwal);
+        }
+        resolve(data);
+      };
+      img.src = lezer.result;
+    };
+    lezer.readAsDataURL(file);
+  });
+}
+
+$("#btnFoto").addEventListener("click", () => $("#fileFoto").click());
+$("#fileFoto").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if(!f) return;
+  const err = $("#fotoErr");
+  err.classList.remove("show");
+  if(!/^image\//.test(f.type)){
+    err.textContent = "Kies een afbeelding (jpg, png of webp).";
+    return err.classList.add("show");
+  }
+  if(f.size > 12 * 1024 * 1024){
+    err.textContent = "Die foto is erg groot (max 12 MB). Maak er een kleinere van.";
+    return err.classList.add("show");
+  }
+  try{
+    fotoTijdelijk = await verkleinFoto(f);
+    tekenArtFoto();
+  }catch(ex){
+    err.textContent = "Deze foto kon niet worden ingelezen.";
+    err.classList.add("show");
+  }
+});
+$("#btnFotoWeg").addEventListener("click", () => { fotoTijdelijk = ""; tekenArtFoto(); });
+
+/* ---------------- Foto maken met de camera ---------------- */
+let fotoStream = null;
+
+function camUiUit(){
+  $("#fotoCamBox").classList.remove("on");
+  const v = $("#fotoVid");
+  v.pause && v.pause();
+  v.srcObject = null;
+}
+function stopFotoCam(){
+  if(fotoStream){ fotoStream.getTracks().forEach(t => t.stop()); fotoStream = null; }
+  camUiUit();
+}
+
+async function startFotoCam(){
+  const err = $("#fotoErr");
+  err.classList.remove("show");
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    err.textContent = "Deze browser geeft geen toegang tot de camera. Kies een bestand, of open de app via https of vanaf je eigen schijf.";
+    return err.classList.add("show");
+  }
+  try{
+    fotoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 } }
+    });
+  }catch(e){
+    const n = e && e.name;
+    err.textContent =
+      n === "NotAllowedError" ? "Je hebt geen toegang tot de camera gegeven. Sta camera toe in je browser, of kies een bestand."
+    : n === "NotFoundError"   ? "Er is geen camera gevonden op dit apparaat. Kies een bestand."
+    : n === "NotReadableError"? "De camera is in gebruik door een ander programma. Sluit dat en probeer opnieuw."
+    : "Geen toegang tot de camera (" + (n||"fout") + "). Kies een bestand.";
+    err.classList.add("show");
+    return;
+  }
+  const v = $("#fotoVid");
+  v.srcObject = fotoStream;
+  await v.play().catch(() => {});
+  $("#fotoCamBox").classList.add("on");
+  $("#fotoCamBox").scrollIntoView({ block:"nearest", behavior:"smooth" });
+}
+
+$("#btnFotoCam").addEventListener("click", () => {
+  if(fotoStream) stopFotoCam(); else startFotoCam();
+});
+$("#btnCamStop").addEventListener("click", stopFotoCam);
+
+/* Beeld vastleggen en meteen verkleinen, net als bij een gekozen bestand. */
+$("#btnKiek").addEventListener("click", () => {
+  const v = $("#fotoVid");
+  if(!fotoStream || v.videoWidth === 0){
+    const err = $("#fotoErr");
+    err.textContent = "Het camerabeeld is nog niet klaar — probeer het zo nog eens.";
+    return err.classList.add("show");
+  }
+  const MAX = 900;
+  let w = v.videoWidth, h = v.videoHeight;
+  if(w > MAX || h > MAX){
+    const f = Math.min(MAX/w, MAX/h);
+    w = Math.round(w*f); h = Math.round(h*f);
+  }
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,w,h);
+  ctx.drawImage(v, 0, 0, w, h);
+  let kwal = 0.82, data = c.toDataURL("image/jpeg", kwal);
+  while(data.length > 500000 && kwal > 0.4){
+    kwal -= 0.1;
+    data = c.toDataURL("image/jpeg", kwal);
+  }
+  fotoTijdelijk = data;
+  stopFotoCam();
+  tekenArtFoto();
+  $("#fotoErr").classList.remove("show");
+  toast("Foto gemaakt", "ok");
+});
+
+window.addEventListener("beforeunload", stopFotoCam);
+
+function vrijeSku(prefixOverride){
+  const i = db.inst || STD_INST;
+  const pre = (prefixOverride != null ? prefixOverride : i.skuPrefix) || STD_INST.skuPrefix;
+  const start = Math.max(1, Number(i.skuStart) || STD_INST.skuStart);
+  let n = start + Math.max(0, (Number(db.volgnr) || 1) - 1);
+  let s;
+  do{ s = pre + String(n); n++; }
+  while(db.artikelen.some(a => a.sku.toLowerCase() === s.toLowerCase()));
+  return s;
+}
+function openArtikel(id){
+  const a = id ? db.artikelen.find(x => x.id === id) : null;
+  $("#artTitel").textContent = a ? "Artikel bewerken" : "Nieuw artikel";
+  $("#artId").value      = a ? a.id : "";
+  $("#artSku").value     = a ? a.sku : vrijeSku();
+  /* Bij een nieuw artikel weet de server het eerstvolgende vrije nummer beter
+     dan wij: een collega kan net iets hebben aangemaakt. */
+  if(!a){
+    const voorstel = $("#artSku").value;
+    api("api/volgende-sku").then(r => {
+      if(r.sku && $("#artId").value === "" && $("#artSku").value === voorstel)
+        $("#artSku").value = r.sku;
+    }).catch(() => {});
+  }
+  $("#artBarcode").value = a ? (a.barcode||"") : "";
+  $("#artNaam").value    = a ? a.naam : "";
+  $("#artMag").value     = a ? (a.magazijn||"") : "A";
+  $("#artStel").value    = a ? (a.stelling||"") : "";
+  $("#artVak").value     = a ? (a.vak||"") : "";
+  $("#artAantal").value  = a ? a.aantal : 0;
+  $("#artMin").value     = a ? a.min : 0;
+  $("#artEenheid").value = a ? (a.eenheid||"stuks") : "stuks";
+  $("#artLev").value     = a ? (a.leverancier||"") : "";
+  $("#artBestel").value  = a ? (a.bestelaantal||0) : 0;
+  $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
+  $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
+  $("#artBtw").value     = String(a ? btwVan(a) : BTW_STD);
+  fotoTijdelijk = a ? (a.foto || "") : "";
+  tekenArtFoto();
+  tekenPrijsInfo();
+  $("#fotoErr").classList.remove("show");
+  if(typeof stopFotoCam === "function") stopFotoCam();
+  $("#artErr").classList.remove("show");
+  $("#artAantal").disabled = !!a;
+  $("#artAantal").title = a ? "Wijzig de voorraad via het scherm Boeken, zodat het in de historie komt" : "";
+  open_("#ovArtikel");
+  setTimeout(() => $("#artNaam").focus(), 80);
+}
+
+$("#btnArtOpslaan").addEventListener("click", async () => {
+  const knop = $("#btnArtOpslaan");
+  const id  = $("#artId").value;
+  const sku = $("#artSku").value.trim();
+  const naam = $("#artNaam").value.trim();
+  const bc  = $("#artBarcode").value.trim();
+  const fout = m => { const e = $("#artErr"); e.textContent = m; e.classList.add("show"); };
+
+  // snelle controle hier; de server controleert het nog een keer echt
+  if(!sku)  return fout("Vul een SKU / artikelnummer in.");
+  if(!naam) return fout("Vul een omschrijving in.");
+  if(db.artikelen.some(a => a.id !== id && a.sku.toLowerCase() === sku.toLowerCase()))
+    return fout("Er bestaat al een artikel met SKU " + sku + ".");
+  if(bc && db.artikelen.some(a => a.id !== id && (a.barcode||"").trim() === bc))
+    return fout("Deze barcode is al gekoppeld aan een ander artikel.");
+
+  const velden = {
+    sku, naam, barcode: bc,
+    magazijn:  $("#artMag").value.trim(),
+    stelling:  $("#artStel").value.trim(),
+    vak:       $("#artVak").value.trim(),
+    min:       Math.max(0, Math.floor(Number($("#artMin").value)||0)),
+    eenheid:   $("#artEenheid").value.trim() || "stuks",
+    leverancier:  $("#artLev").value.trim(),
+    bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
+    inkoop:   prijsUit("#artInkoop"),
+    verkoop:  prijsUit("#artVerkoop"),
+    btw:      Number($("#artBtw").value),
+    /* "" = foto weghalen, "data:..." = nieuwe foto,
+       "api/foto/..." = laat staan zoals het is */
+    foto:     fotoTijdelijk
+  };
+
+  knop.disabled = true;
+  try{
+    let melding;
+    if(id){
+      const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(id),
+        { method:"PUT", body: velden }));
+      zetArtikel(r.artikel);
+      melding = "Artikel bijgewerkt";
+    }else{
+      velden.aantal = Math.max(0, Math.floor(Number($("#artAantal").value)||0));
+      velden.door = db.gebruiker || "—";
+      const r = naSchrijven(await api("api/artikelen", { method:"POST", body: velden }));
+      zetArtikel(r.artikel);
+      zetMutatie(r.mutatie);
+      db.volgnr++;
+      melding = "Artikel toegevoegd";
+    }
+    sluit("#ovArtikel"); alles();
+    toast(melding, "ok");
+  }catch(e){
+    fout(e.message);
+  }finally{
+    knop.disabled = false;
+  }
+});
+
+function verwijderArtikel(id){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  bevestig("Artikel verwijderen",
+    `"${a.naam}" (${a.sku}) wordt verwijderd. De mutatiehistorie blijft bewaard. Doorgaan?`,
+    async () => {
+      try{
+        naSchrijven(await api("api/artikelen/" + encodeURIComponent(id), { method:"DELETE" }));
+        haalArtikelenWeg(id);
+        alles();
+        toast("Artikel verwijderd", "ok");
+      }catch(e){ meldFout(e); }
+    });
+}
+
+/* ---------------- Artikel-detailscherm ---------------- */
+let detailId = null;
+
+async function openDetail(id){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  detailId = id;
+  const t = btwVan(a);
+  const m = marge(a);
+  const w = waardeVan(a);
+  /* De volledige historie staat in de database. Hier halen we alleen de
+     mutaties van dit ene artikel op — snel, ook bij tienduizenden regels. */
+  let mut = db.mutaties.filter(x => x.artikelId === id);
+  let mutTotaal = mut.length;
+  try{
+    const r = await api("api/artikelen/" + encodeURIComponent(id) + "/mutaties?limiet=12");
+    if(Array.isArray(r.mutaties)){ mut = r.mutaties; mutTotaal = Number(r.totaal) || r.mutaties.length; }
+  }catch(e){ /* geen verbinding: dan tonen we wat we hebben */ }
+
+  $("#dtNaam").textContent = a.naam;
+  $("#dtSku").textContent = a.sku;
+
+  const veld = (l, waarde, mono) =>
+    `<div class="dt-veld"><div class="l">${l}</div><div class="w${mono?" mono":""}">${waarde}</div></div>`;
+
+  $("#dtBody").innerHTML = `
+    <div class="dt-top">
+      <div class="dt-foto">
+        ${a.foto
+          ? `<img src="${a.foto}" alt="${esc(a.naam)}" onclick="toonFoto('${a.id}')">`
+          : `<div class="leeg">Geen foto</div>`}
+      </div>
+      <div class="dt-kern">
+        <div class="dt-groot">
+          <span class="n">${a.aantal}</span>
+          <span class="e">${esc(a.eenheid||"")} op voorraad</span>
+          <span style="margin-left:auto;display:flex;gap:6px">
+            <button class="btn sm" title="Eén erbij" onclick="snelBoekEen('${a.id}','in')">+1</button>
+            <button class="btn sm" title="Eén eraf" onclick="snelBoekEen('${a.id}','uit')"${a.aantal <= 0 ? " disabled" : ""}>−1</button>
+          </span>
+        </div>
+        <div class="dt-onder">
+          Minimum ${a.min||0}${a.min ? ` · ${a.aantal > a.min ? (a.aantal - a.min) + " boven het minimum" : "onder of op het minimum"}` : ""}
+        </div>
+        <div class="dt-tags">
+          ${statPill(a)}
+          <span class="loc">${esc(locatie(a))}</span>
+          ${a.besteld ? `<span class="pill besteld">✓ Besteld</span>` : ""}
+        </div>
+        ${a.besteld ? `<div class="dt-vak" style="margin-bottom:0">
+          <h4>Besteld</h4>
+          <div style="font-size:13.5px">Op ${datum(a.besteld.tijd)} door ${esc(a.besteld.door||"—")}</div>
+          ${a.besteld.notitie ? `<div style="font-size:13px;color:var(--text-dim);margin-top:3px">${esc(a.besteld.notitie)}</div>` : ""}
+          <button class="btn sm" style="margin-top:9px" onclick="zetBesteldUitDetail('${a.id}')">Markering weghalen</button>
+        </div>` : (status(a) !== "ok" ? `<button class="btn sm primary" onclick="zetBesteldUitDetail('${a.id}', true)">Markeer als besteld</button>` : "")}
+      </div>
+    </div>
+
+    <div class="dt-vak">
+      <h4>Gegevens</h4>
+      <div class="dt-grid">
+        ${veld("SKU / artikelnummer", esc(a.sku), true)}
+        ${veld("Barcode", a.barcode ? esc(a.barcode) : "—", true)}
+        ${veld(esc(lbl("lbMagazijn")), a.magazijn ? esc(a.magazijn) : "—")}
+        ${veld(esc(lbl("lbStelling")), a.stelling ? esc(a.stelling) : "—")}
+        ${veld(esc(lbl("lbVak")), a.vak ? esc(a.vak) : "—")}
+        ${veld("Eenheid", esc(a.eenheid||"stuks"))}
+        ${veld("Leverancier", a.leverancier ? esc(a.leverancier) : "—")}
+        ${veld("Bestelaantal", a.bestelaantal || "—")}
+      </div>
+    </div>
+
+    <div class="dt-vak">
+      <h4>Prijzen en waarde</h4>
+      <div class="dt-grid">
+        ${veld("Inkoop excl. btw", a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "—")}
+        ${veld("Inkoop incl. btw", a.inkoop !== "" && a.inkoop != null ? euro(incl(Number(a.inkoop), t)) : "—")}
+        ${veld("Verkoop excl. btw", a.verkoop !== "" && a.verkoop != null ? euro(a.verkoop) : "—")}
+        ${veld("Verkoop incl. btw", a.verkoop !== "" && a.verkoop != null ? euro(incl(Number(a.verkoop), t)) : "—")}
+        ${veld("Btw-tarief", t + "%")}
+        ${veld("Marge per stuk", m
+          ? `<span style="color:var(--${m.bedrag>=0?"ok":"danger"})">${euro(m.bedrag)} (${m.procent.toFixed(1).replace(".",",")}%)</span>`
+          : "—")}
+        ${veld("Voorraadwaarde", w > 0
+          ? `<strong>${euro(w)}</strong> <span style="color:var(--text-dim);font-weight:400;font-size:12.5px">excl. btw</span>`
+          : "—")}
+        ${veld("Aangemaakt", a.aangemaakt ? datum(a.aangemaakt) : "—")}
+      </div>
+    </div>
+
+    <div class="dt-vak" style="margin-bottom:0">
+      <h4>Mutaties van dit artikel${mutTotaal ? ` (${mutTotaal})` : ""}</h4>
+      ${mut.length
+        ? `<div class="table-wrap"><table class="muts" style="font-size:13px">
+            <thead><tr>
+              <th class="nosort">Wanneer</th><th class="nosort">Type</th>
+              <th class="nosort num">Aantal</th><th class="nosort num">Naar</th>
+              <th class="nosort">Door</th><th class="nosort">Notitie</th>
+            </tr></thead>
+            <tbody>${mut.slice(0,12).map(x =>
+              mutRij(x, ["wanneer","type","aantal","naar","door","notitie"])).join("")}</tbody>
+          </table></div>${mutTotaal > 12
+            ? `<div style="font-size:12.5px;color:var(--text-dim);margin-top:8px">Laatste 12 getoond — bekijk alles bij Historie.</div>` : ""}`
+        : `<div style="color:var(--text-dim);font-size:13.5px">Nog geen mutaties voor dit artikel.</div>`}
+    </div>`;
+
+  open_("#ovDetail");
+}
+
+function toonFoto(id){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a || !a.foto) return;
+  $("#fotoGroot").src = a.foto;
+  open_("#ovFoto");
+}
+
+/* Vanuit het detailscherm de besteld-tag zetten of weghalen */
+function zetBesteldUitDetail(id, aan){
+  sluit("#ovDetail");
+  zetBesteld(id, !!aan);
+}
+
+$("#dtBewerk").addEventListener("click", () => {
+  const id = detailId;
+  sluit("#ovDetail");
+  openArtikel(id);
+});
+$("#dtBoek").addEventListener("click", () => {
+  const id = detailId;
+  sluit("#ovDetail");
+  snelBoek(id);
+});
+$("#dtVerwijder").addEventListener("click", () => {
+  const id = detailId;
+  sluit("#ovDetail");
+  verwijderArtikel(id);
+});
+
+/* ---------------- Voorraadtabel ---------------- */
+let sortKey = "naam", sortAsc = true;
+
+function gefilterd(){
+  const q = $("#zoek").value.trim().toLowerCase();
+  const fl = $("#filtLoc").value, fs = $("#filtStat").value;
+  let lijst = db.artikelen.filter(a => {
+    if(fs && status(a) !== fs) return false;
+    if(fl && (a.magazijn||"") !== fl) return false;
+    if(!q) return true;
+    return [a.sku, a.naam, a.barcode, locatie(a), a.leverancier]
+      .some(v => String(v||"").toLowerCase().includes(q));
+  });
+  const ORDE = { out:0, low:1, ok:2 };
+  lijst.sort((x,y) => {
+    let vx, vy;
+    if(sortKey === "locatie"){ vx = locatie(x); vy = locatie(y); }
+    else if(sortKey === "status"){ vx = ORDE[status(x)]; vy = ORDE[status(y)]; }
+    else if(sortKey === "waarde"){ vx = waardeVan(x); vy = waardeVan(y); }
+    else if(sortKey === "inkoop"){ vx = Number(x.inkoop)||0; vy = Number(y.inkoop)||0; }
+    else { vx = x[sortKey]; vy = y[sortKey]; }
+    if(typeof vx === "number" && typeof vy === "number") return sortAsc ? vx-vy : vy-vx;
+    vx = String(vx||"").toLowerCase(); vy = String(vy||"").toLowerCase();
+    return sortAsc ? vx.localeCompare(vy,"nl") : vy.localeCompare(vx,"nl");
+  });
+  return lijst;
+}
+
+let gekozenArt = new Set();
+
+/* Hoeveel rijen er in beeld staan. De rest is één klik weg. */
+const VRD_STAP = 300;
+let vrdLimiet = VRD_STAP;
+
+function tekenVoorraad(){
+  const lijst = gefilterd();
+  const toon = lijst.slice(0, vrdLimiet);
+  const tb = $("#tbodyVoorraad");
+  const KOL = 9;
+  // selectie opschonen: alleen bestaande artikelen
+  gekozenArt.forEach(id => { if(!db.artikelen.some(a => a.id === id)) gekozenArt.delete(id); });
+
+  if(!db.artikelen.length){
+    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">▦</div>
+      Nog geen artikelen.<br><button class="btn primary sm" style="margin-top:11px" onclick="openArtikel(null)">+ Voeg je eerste artikel toe</button>
+      </div></td></tr>`;
+  }else if(!lijst.length){
+    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">⌕</div>Geen artikelen gevonden met deze filters.</div></td></tr>`;
+  }else{
+    tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}" onclick="openDetail('${a.id}')">
+      <td class="vink" onclick="event.stopPropagation()">
+        <input type="checkbox" class="kiesArt" data-id="${a.id}"${gekozenArt.has(a.id)?" checked":""}>
+      </td>
+      <td class="mono sku">${esc(a.sku)}</td>
+      <td>
+        <div class="naamcel">
+          ${a.foto
+            ? `<img class="mini" src="${a.foto}" alt="">`
+            : `<div class="mini leeg" title="Geen foto">▦</div>`}
+          <div style="min-width:0">
+            <div style="font-weight:560">${esc(a.naam)}</div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              ${a.barcode ? `<span class="mono" style="color:var(--text-dim);font-size:11.5px">${esc(a.barcode)}</span>` : ""}
+              ${a.besteld ? `<span class="pill besteld" style="font-size:10.5px">✓ Besteld</span>` : ""}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td><span class="loc">${esc(locatie(a))}</span></td>
+      <td class="num"><strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
+      <td class="num" style="color:var(--text-dim)">${a.min || "—"}</td>
+      <td class="num">${a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "<span style='color:var(--text-dim)'>—</span>"}</td>
+      <td class="num">${waardeVan(a) > 0 ? euro(waardeVan(a)) : "<span style='color:var(--text-dim)'>—</span>"}</td>
+      <td>${statPill(a)}</td>
+    </tr>`).join("");
+
+    if(lijst.length > toon.length){
+      const rest = lijst.length - toon.length;
+      tb.insertAdjacentHTML("beforeend", `<tr><td colspan="${KOL}" style="text-align:center;padding:14px">
+        <button class="btn sm" id="vrdMeer">Nog ${rest.toLocaleString("nl-NL")} artikel${rest===1?"":"en"} — toon ${Math.min(rest, VRD_STAP)} meer</button>
+        ${rest > VRD_STAP ? `<button class="btn sm" id="vrdAllesTonen" style="margin-left:8px">Toon alles</button>` : ""}
+      </td></tr>`);
+      $("#vrdMeer").addEventListener("click", () => { vrdLimiet += VRD_STAP; tekenVoorraad(); });
+      const alle = $("#vrdAllesTonen");
+      if(alle) alle.addEventListener("click", () => { vrdLimiet = lijst.length; tekenVoorraad(); });
+    }
+
+    $$(".kiesArt").forEach(c => c.addEventListener("change", () => {
+      if(c.checked) gekozenArt.add(c.dataset.id); else gekozenArt.delete(c.dataset.id);
+      tekenVrdBalk();
+      c.closest("tr").classList.toggle("gekozen", c.checked);
+      const zicht = toon.map(a => a.id);
+      $("#vrdAlles").checked = zicht.length > 0 && zicht.every(id => gekozenArt.has(id));
+    }));
+  }
+
+  const zichtbaar = toon.map(a => a.id);
+  $("#vrdAlles").checked = zichtbaar.length > 0 && zichtbaar.every(id => gekozenArt.has(id));
+  $("#vrdAlles").disabled = !zichtbaar.length;
+  tekenVrdBalk();
+
+  const w = totaleWaarde();
+  $("#voorraadSub").textContent =
+    db.artikelen.length
+      ? `${lijst.length} van ${db.artikelen.length} artikel${db.artikelen.length===1?"":"en"}` +
+        (lijst.length > toon.length ? ` · ${toon.length} in beeld` : "") + ` · ` +
+        `${db.artikelen.reduce((s,a)=>s+(Number(a.aantal)||0),0).toLocaleString("nl-NL")} stuks` +
+        (w > 0 ? ` · voorraadwaarde ${euro(w)}` : "")
+      : "Nog geen artikelen";
+}
+
+function tekenVrdBalk(){
+  const n = gekozenArt.size;
+  $("#vrdBalk").classList.toggle("on", n > 0);
+  if(n) $("#vrdBalkTekst").textContent = `${n} artikel${n===1?"":"en"} geselecteerd`;
+}
+
+$("#vrdAlles").addEventListener("change", e => {
+  const zicht = gefilterd().slice(0, vrdLimiet).map(a => a.id);
+  if(e.target.checked) zicht.forEach(id => gekozenArt.add(id));
+  else zicht.forEach(id => gekozenArt.delete(id));
+  tekenVoorraad();
+});
+$("#vrdBalkNiets").addEventListener("click", () => { gekozenArt.clear(); tekenVoorraad(); });
+
+$("#vrdBalkWeg").addEventListener("click", () => {
+  const n = gekozenArt.size;
+  if(!n) return;
+  const namen = db.artikelen.filter(a => gekozenArt.has(a.id)).slice(0,4).map(a => a.naam);
+  bevestig("Artikelen verwijderen",
+    `${n} artikel${n===1?"":"en"} worden verwijderd${namen.length ? " (" + namen.join(", ") + (n > namen.length ? " en nog " + (n-namen.length) : "") + ")" : ""}. ` +
+    `De mutatiehistorie blijft bewaard. Dit kan niet ongedaan gemaakt worden.`,
+    async () => {
+      const ids = [...gekozenArt];
+      try{
+        naSchrijven(await api("api/artikelen/verwijder", { method:"POST", body:{ ids } }));
+        haalArtikelenWeg(ids);
+        gekozenArt.clear();
+        alles();
+        toast(`${n} artikel${n===1?"":"en"} verwijderd`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+$$("#tblVoorraad thead th[data-sort]").forEach(th => {
+  th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if(sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+    tekenVoorraad();
+  });
+});
+["#zoek","#filtLoc","#filtStat"].forEach(s =>
+  $(s).addEventListener("input", () => { vrdLimiet = VRD_STAP; tekenVoorraad(); }));
+$("#btnNieuw").addEventListener("click", () => openArtikel(null));
+
+function vulLocFilter(){
+  const huidig = $("#filtLoc").value;
+  const mags = [...new Set(db.artikelen.map(a => a.magazijn).filter(m => String(m||"").trim() !== ""))].sort();
+  $("#filtLoc").innerHTML = `<option value="">Alle locaties</option>` +
+    mags.map(m => `<option value="${esc(m)}">${esc(lbl("lbMagazijn"))} ${esc(m)}</option>`).join("");
+  if(mags.includes(huidig)) $("#filtLoc").value = huidig;
+}
+
+/* ---------------- Boeken ---------------- */
+function vulBoekSelect(behoud){
+  const sel = $("#boekArtikel");
+  const huidig = behoud || sel.value;
+  const q = $("#boekZoek").value.trim().toLowerCase();
+
+  let lijst = [...db.artikelen].sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
+  if(q){
+    lijst = lijst.filter(a =>
+      [a.sku, a.naam, a.barcode, locatie(a), a.leverancier]
+        .some(v => String(v||"").toLowerCase().includes(q)));
+  }
+  /* Zonder zoekterm blijft een eerder gekozen artikel altijd zichtbaar.
+     Mét zoekterm tonen we alleen de treffers — anders lijkt de filter kapot. */
+  if(!q && huidig && !lijst.some(a => a.id === huidig)){
+    const g = db.artikelen.find(a => a.id === huidig);
+    if(g) lijst.unshift(g);
+  }
+
+  sel.innerHTML = `<option value="">— kies een artikel —</option>` +
+    lijst.map(a => `<option value="${a.id}">${esc(a.sku)} · ${esc(a.naam)} (${a.aantal}${
+      a.eenheid ? " " + esc(a.eenheid) : ""})</option>`).join("");
+  // selectie alleen behouden als het artikel nog in de (gefilterde) lijst staat
+  if(huidig && lijst.some(a => a.id === huidig)) sel.value = huidig;
+
+  // bij zoeken de lijst uitklappen zodat je de treffers ziet
+  const veel = db.artikelen.length > 8;
+  sel.size = q ? Math.min(Math.max(lijst.length + 1, 3), 10) : 1;
+
+  const info = $("#boekZoekInfo");
+  if(q){
+    const n = lijst.length;
+    info.textContent = n
+      ? `${n} artikel${n===1?"":"en"} gevonden${n === 1 ? " — al geselecteerd" : ""}`
+      : "Niets gevonden — pas je zoekterm aan";
+    // precies één treffer? Meteen selecteren, scheelt een klik.
+    if(n === 1) sel.value = lijst[0].id;
+  }else{
+    info.textContent = veel
+      ? `${db.artikelen.length} artikelen — typ hierboven om te zoeken`
+      : "";
+  }
+  tekenBoekPreview();
+  tekenBoekRecent();
+}
+
+$("#boekZoek").addEventListener("input", () => { vulBoekSelect(); });
+$("#boekZoek").addEventListener("keydown", e => {
+  if(e.key === "Enter"){
+    e.preventDefault();
+    const sel = $("#boekArtikel");
+    if(sel.value){ sel.size = 1; $("#boekAantal").focus(); $("#boekAantal").select(); }
+  }else if(e.key === "ArrowDown"){
+    e.preventDefault(); $("#boekArtikel").focus();
+  }else if(e.key === "Escape"){
+    $("#boekZoek").value = ""; vulBoekSelect();
+  }
+});
+/* Na kiezen uit de uitgeklapte lijst weer inklappen */
+$("#boekArtikel").addEventListener("change", () => { $("#boekArtikel").size = 1; });
+
+function boekType(){ return (document.querySelector('input[name="mtype"]:checked')||{}).value || "in"; }
+
+function tekenBoekPreview(){
+  const a = db.artikelen.find(x => x.id === $("#boekArtikel").value);
+  const box = $("#boekPreview");
+  $("#lblAantal").textContent = boekType() === "correctie" ? "Nieuwe telling" : "Aantal";
+  if(!a){ box.innerHTML = ""; return; }
+  const n = Math.max(0, Math.floor(Number($("#boekAantal").value)||0));
+  const t = boekType();
+  const naar = t === "in" ? a.aantal + n : t === "uit" ? a.aantal - n : n;
+  const proef = Object.assign({}, a, {aantal: naar});
+  const kleur = naar < 0 ? "bad" : status(proef) === "out" ? "bad" : status(proef) === "low" ? "warn" : "";
+  box.innerHTML = `<div class="preview">
+    <div class="nm">${esc(a.naam)}</div>
+    <div class="meta">${esc(a.sku)} · locatie ${esc(locatie(a))} · min. ${a.min||0}</div>
+    <div class="calc"><span>${a.aantal}</span><span class="arrow">→</span><span class="to ${kleur}">${naar}</span>
+      <span style="font-size:13px;color:var(--text-dim);font-weight:400">${esc(a.eenheid||"")}</span></div>
+  </div>`;
+}
+["#boekArtikel","#boekAantal"].forEach(s => $(s).addEventListener("input", tekenBoekPreview));
+$$('input[name="mtype"]').forEach(r => r.addEventListener("change", tekenBoekPreview));
+$("#minA").addEventListener("click", () => {
+  const i = $("#boekAantal"); i.value = Math.max(0, (Number(i.value)||0) - 1); tekenBoekPreview();
+});
+$("#plusA").addEventListener("click", () => {
+  const i = $("#boekAantal"); i.value = (Number(i.value)||0) + 1; tekenBoekPreview();
+});
+
+function snelBoek(id){
+  ga("boeken");
+  $("#boekZoek").value = "";        // filter opheffen, anders is het artikel niet kiesbaar
+  vulBoekSelect(id);
+  $("#boekArtikel").value = id;
+  $("#boekArtikel").size = 1;
+  tekenBoekPreview();
+}
+
+$("#btnBoek").addEventListener("click", async () => {
+  const e = $("#boekErr");
+  const fout = m => { e.textContent = m; e.classList.add("show"); };
+  e.classList.remove("show");
+
+  const a = db.artikelen.find(x => x.id === $("#boekArtikel").value);
+  if(!a) return fout("Kies eerst een artikel.");
+  const n = Math.floor(Number($("#boekAantal").value));
+  if(!Number.isFinite(n) || n < 0) return fout("Vul een geldig aantal in.");
+  const t = boekType();
+  if(t !== "correctie" && n === 0) return fout("Het aantal moet groter dan 0 zijn.");
+  if(t === "uit" && n > a.aantal)
+    return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. Gebruik een correctie als de telling niet klopt.`);
+
+  if(!db.gebruikers.length)
+    return fout("Voeg eerst een gebruiker toe bij Instellingen, zodat vastligt wie de mutatie boekt.");
+
+  /* Het nieuwe aantal wordt op de server uitgerekend. Boekt een collega op
+     hetzelfde moment, dan tellen beide boekingen mee. */
+  const knop = $("#btnBoek");
+  knop.disabled = true;
+  let r;
+  try{
+    r = naSchrijven(await api("api/boekingen", { method:"POST", body: {
+      artikelId: a.id, type: t, aantal: n,
+      door: $("#boekDoor").value || db.gebruiker || "—",
+      notitie: $("#boekNotitie").value.trim()
+    }}));
+  }catch(ex){
+    knop.disabled = false;
+    // voorraad kan intussen veranderd zijn door een collega: scherm bijwerken
+    synchroniseer();
+    return fout(ex.message);
+  }
+  knop.disabled = false;
+
+  zetArtikel(r.artikel);
+  zetMutatie(r.mutatie);
+  const bij = r.artikel;
+
+  const woord = t === "in" ? "ingeboekt" : t === "uit" ? "uitgeboekt" : "gecorrigeerd";
+  toast(`${bij.naam} ${woord} — nieuwe voorraad ${bij.aantal}`, "ok");
+  if(status(bij) === "out")      toast(`Let op: ${bij.naam} is nu niet meer op voorraad.`, "err", 5000);
+  else if(status(bij) === "low") toast(`Let op: ${bij.naam} zit onder de minimumvoorraad (${bij.min}).`, "warn", 5000);
+
+  $("#boekAantal").value = 1;
+  $("#boekNotitie").value = "";
+  alles(); vulBoekSelect(bij.id); tekenBoekPreview();
+});
+
+function mutRij(m, kolommen){
+  const tag = m.type === "in" ? "type-in" : m.type === "uit" ? "type-uit" : "type-cor";
+  const lbl = m.type === "in" ? "In" : m.type === "uit" ? "Uit" : "Correctie";
+  const d = m.naar - m.van;
+  const dc = d > 0 ? "p" : d < 0 ? "n" : "";
+  const teken = d > 0 ? "+" : "";
+  const c = {
+    wanneer: `<td style="color:var(--text-dim);font-size:13px;white-space:nowrap">${datum(m.tijd)}</td>`,
+    sku:     `<td class="mono sku">${esc(m.sku)}</td>`,
+    artikel: `<td>${esc(m.naam)}</td>`,
+    type:    `<td><span class="type-tag ${tag}">${lbl}</span></td>`,
+    aantal:  `<td class="num"><span class="delta ${dc}">${teken}${d}</span></td>`,
+    van:     `<td class="num" style="color:var(--text-dim)">${m.van}</td>`,
+    naar:    `<td class="num"><strong>${m.naar}</strong></td>`,
+    door:    `<td style="color:var(--text-dim)">${esc(m.door)}</td>`,
+    notitie: `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
+  };
+  return "<tr>" + kolommen.map(k => c[k]).join("") + "</tr>";
+}
+
+function tekenBoekRecent(){
+  const tb = $("#boekRecent");
+  const lijst = db.mutaties.slice(0,12);
+  tb.innerHTML = lijst.length
+    ? lijst.map(m => mutRij(m, ["wanneer","artikel","type","aantal","naar","door"])).join("")
+    : `<tr><td colspan="6"><div class="empty"><div class="big">⇄</div>Nog geen mutaties geboekt</div></td></tr>`;
+}
+
+/* ---------------- Dashboard ---------------- */
+function tekenDash(){
+  const arts = db.artikelen;
+  const out = arts.filter(a => status(a) === "out");
+  const low = arts.filter(a => status(a) === "low");
+  const stuks = arts.reduce((s,a) => s + (Number(a.aantal)||0), 0);
+  const vandaag = db.mutaties.filter(m => new Date(m.tijd).toDateString() === new Date().toDateString()).length;
+
+  const wTot = totaleWaarde();
+  $("#dashStats").innerHTML = `
+    <div class="stat"><div class="lbl">Artikelen</div><div class="val">${arts.length}</div>
+      <div class="note">${stuks.toLocaleString("nl-NL")} stuks in totaal</div></div>
+    <div class="stat g"><div class="lbl">Voorraadwaarde</div>
+      <div class="val" style="font-size:22px">${wTot > 0 ? euro(wTot) : "—"}</div>
+      <div class="note">${wTot > 0 ? "inkoop, excl. btw" : "vul inkoopprijzen in"}</div></div>
+    <div class="stat d"><div class="lbl">Niet op voorraad</div><div class="val">${out.length}</div>
+      <div class="note">${out.length ? "direct bestellen" : "alles aanwezig"}</div></div>
+    <div class="stat w"><div class="lbl">Onder minimum</div><div class="val">${low.length}</div>
+      <div class="note">${low.length ? "bijna op" : "geen waarschuwingen"}</div></div>
+    <div class="stat g"><div class="lbl">Mutaties vandaag</div><div class="val">${vandaag}</div>
+      <div class="note">${db.mutaties.length} in totaal</div></div>`;
+
+  const alerts = [...out, ...low];
+  $("#dashAlerts").innerHTML = alerts.length
+    ? alerts.slice(0,10).map(a => `<tr class="klikbaar" onclick="openDetail('${a.id}')">
+        <td><div style="font-weight:560">${esc(a.naam)}</div>
+            <div class="mono sku" style="font-size:12px">${esc(a.sku)}</div></td>
+        <td><span class="loc">${esc(locatie(a))}</span></td>
+        <td class="num"><strong>${a.aantal}</strong></td>
+        <td class="num" style="color:var(--text-dim)">${a.min||"—"}</td>
+        <td>${statPill(a)}${
+          a.besteld ? ` <span class="pill besteld">✓ Besteld</span>` : ""}</td>
+        <td onclick="event.stopPropagation()"><div class="row-actions">
+          <button class="btn sm" onclick="snelBoek('${a.id}')" title="Voorraad bijboeken">Boeken</button>
+          ${a.besteld
+            ? ""
+            : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer als besteld">Bestellen</button>`}
+        </div></td></tr>`).join("")
+    : `<tr><td colspan="6"><div class="empty"><div class="big">✓</div>${
+        arts.length ? "Alle artikelen zijn voldoende op voorraad" : "Nog geen artikelen — voeg er een toe om te beginnen"}</div></td></tr>`;
+
+  const m = db.mutaties.slice(0,8);
+  $("#dashMuts").innerHTML = m.length
+    ? m.map(x => mutRij(x, ["wanneer","artikel","type","aantal","door"])).join("")
+    : `<tr><td colspan="5"><div class="empty"><div class="big">⇄</div>Nog geen mutaties</div></td></tr>`;
+
+  // wat al besteld is vraagt geen aandacht meer
+  const aandacht = out.length + low.length;
+  const besteldAantal = arts.filter(a => a.besteld).length;
+  $("#dashSub").textContent = arts.length
+    ? `${arts.length} artikel${arts.length===1?"":"en"} · ` +
+      (aandacht === 0 ? "alles op voorraad"
+       : aandacht === 1 ? "1 vraagt aandacht"
+       : `${aandacht} vragen aandacht`) +
+      (besteldAantal ? ` · ${besteldAantal} besteld` : "")
+    : "Overzicht van je magazijn";
+
+  tekenBadge();
+}
+
+/* ---------------- Bestellijst ---------------- */
+function bestelLijst(){
+  return db.artikelen
+    .filter(a => status(a) !== "ok")
+    .map(a => {
+      const tekort = Math.max(0, (Number(a.min)||0) - (Number(a.aantal)||0));
+      const bestellen = Math.max(Number(a.bestelaantal)||0, tekort, a.aantal <= 0 ? 1 : 0);
+      return { a, bestellen };
+    })
+    // nog te bestellen eerst, daarbinnen "niet op voorraad" bovenaan
+    .sort((x,y) => (x.a.besteld ? 1:0) - (y.a.besteld ? 1:0)
+                 || (status(x.a) === "out" ? 0:1) - (status(y.a) === "out" ? 0:1)
+                 || x.a.naam.localeCompare(y.a.naam,"nl"));
+}
+function tekenBestel(){
+  const lijst = bestelLijst();
+  const toon = lijst.slice(0, 400);
+  $("#tbodyBestel").innerHTML = lijst.length
+    ? toon.map(({a, bestellen}) => `<tr class="klikbaar" onclick="openDetail('${a.id}')">
+        <td class="mono sku">${esc(a.sku)}</td>
+        <td>
+          <div style="font-weight:560">${esc(a.naam)}</div>
+          ${bestelTag(a)}
+        </td>
+        <td><span class="loc">${esc(locatie(a))}</span></td>
+        <td class="num">${a.aantal}</td>
+        <td class="num" style="color:var(--text-dim)">${a.min||"—"}</td>
+        <td class="num"><strong style="color:var(--accent)">${bestellen}</strong>
+          <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
+        <td style="color:var(--text-dim)">${esc(a.leverancier||"—")}</td>
+        <td>${statPill(a)}</td>
+        <td onclick="event.stopPropagation()"><div class="row-actions">
+          ${a.besteld
+            ? `<button class="btn sm" onclick="zetBesteld('${a.id}', false)" title="Haal de markering Besteld weg">Besteld ongedaan maken</button>`
+            : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
+        </div></td></tr>`).join("")
+    : `<tr><td colspan="9"><div class="empty"><div class="big">✓</div>${
+        db.artikelen.length ? "Niets te bestellen — alles is voldoende op voorraad." : "Nog geen artikelen"}</div></td></tr>`;
+
+  const nBesteld = lijst.filter(r => r.a.besteld).length;
+  $("#bestelSub").textContent = lijst.length
+    ? `${lijst.length} artikel${lijst.length===1?"":"en"} onder of op het minimum` +
+      (lijst.length > toon.length ? ` · eerste ${toon.length} in beeld` : "") +
+      (nBesteld ? ` · ${nBesteld} al besteld` : "")
+    : "Alles op voorraad";
+}
+
+/* Tagje "Besteld" met datum en notitie — puur informatief voor collega's. */
+function bestelTag(a){
+  if(!a.besteld) return "";
+  const b = a.besteld;
+  return `<div class="besteld-tag" title="Besteld door ${esc(b.door||"—")}">
+    <span class="pill besteld">✓ Besteld</span>
+    <span class="bt-meta">${datum(b.tijd)}${b.door ? " · " + esc(b.door) : ""}${
+      b.notitie ? " · " + esc(b.notitie) : ""}</span>
+  </div>`;
+}
+
+/* Tag aan- of uitzetten. Bij aanzetten vragen we om een korte notitie. */
+async function zetBesteld(id, aan){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  if(!aan){
+    try{
+      const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(id) + "/besteld",
+        { method:"DELETE" }));
+      zetArtikel(r.artikel); alles();
+      toast(`${a.naam}: markering weggehaald`, "ok");
+    }catch(e){ meldFout(e); }
+    return;
+  }
+  $("#btTitel").textContent = "Markeren als besteld";
+  $("#btId").value = id;
+  $("#btNotitie").value = "";
+  $("#btPreview").innerHTML = `<div class="preview">
+    <div class="nm">${esc(a.naam)}</div>
+    <div class="meta">${esc(a.sku)} · nu ${a.aantal} ${esc(a.eenheid||"")} op voorraad · min. ${a.min||0}${
+      a.leverancier ? " · " + esc(a.leverancier) : ""}</div>
+  </div>`;
+  open_("#ovBesteldTag");
+  setTimeout(() => $("#btNotitie").focus(), 80);
+}
+$("#btOk").addEventListener("click", async () => {
+  const a = db.artikelen.find(x => x.id === $("#btId").value);
+  if(!a) return sluit("#ovBesteldTag");
+  try{
+    const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(a.id) + "/besteld",
+      { method:"POST", body: { notitie: $("#btNotitie").value.trim(), door: db.gebruiker || "—" } }));
+    zetArtikel(r.artikel);
+    sluit("#ovBesteldTag"); alles();
+    toast(`${a.naam} gemarkeerd als besteld`, "ok");
+  }catch(e){ meldFout(e); }
+});
+
+$("#btnBestelCsv").addEventListener("click", () => {
+  const lijst = bestelLijst();
+  if(!lijst.length) return toast("Niets te bestellen", "warn");
+  download(`bestellijst-${new Date().toISOString().slice(0,10)}.csv`,
+    naarCsv(["SKU","Artikel","Locatie","Voorraad","Minimum","Advies","Eenheid","Leverancier",
+             "Inkoop excl. btw","Besteld","Besteld op","Notitie","Status"],
+      lijst.map(({a,bestellen}) => [a.sku,a.naam,locatie(a),a.aantal,a.min,bestellen,a.eenheid,a.leverancier,
+        a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
+        a.besteld ? "ja" : "",
+        a.besteld ? new Date(a.besteld.tijd).toLocaleDateString("nl-NL") : "",
+        a.besteld ? (a.besteld.notitie||"") : "",
+        STAT_LBL[status(a)]])),
+    "text/csv;charset=utf-8");
+  toast("Bestellijst geëxporteerd", "ok");
+});
+$("#btnBestelPrint").addEventListener("click", () => window.print());
+
+/* ---------------- Historie ---------------- */
+function filterMutaties(bron){
+  const q = $("#histZoek").value.trim().toLowerCase();
+  const t = $("#histType").value;
+  const d = $("#histDoor").value;
+  return bron.filter(m => {
+    if(t && m.type !== t) return false;
+    if(d && String(m.door||"").trim() !== d) return false;
+    if(!q) return true;
+    return [m.sku,m.naam,m.door,m.notitie].some(v => String(v||"").toLowerCase().includes(q));
+  });
+}
+function histLijst(){ return filterMutaties(db.mutaties); }
+let gekozenMut = new Set();
+
+function tekenHist(){
+  const lijst = histLijst();
+  const toon = lijst.slice(0,400);
+  const KOL = 11;
+  gekozenMut.forEach(id => { if(!db.mutaties.some(m => m.id === id)) gekozenMut.delete(id); });
+
+  $("#tbodyHist").innerHTML = toon.length
+    ? toon.map(m => {
+        const rij = mutRij(m, ["wanneer","sku","artikel","type","aantal","van","naar","door","notitie"]);
+        const kop = `<tr${gekozenMut.has(m.id) ? ' class="gekozen"' : ""}>` +
+          `<td class="vink"><input type="checkbox" class="kiesMut" data-id="${m.id}"${gekozenMut.has(m.id)?" checked":""}></td>`;
+        const staart = `<td><div class="row-actions">
+            <button class="btn sm danger" onclick="verwijderMutatie('${m.id}')" title="Verwijder deze regel">✕</button>
+          </div></td></tr>`;
+        return kop + rij.replace(/^<tr>/, "").replace(/<\/tr>$/, "") + staart;
+      }).join("")
+    : `<tr><td colspan="${KOL}"><div class="empty"><div class="big">↻</div>${
+        db.mutaties.length ? "Geen mutaties gevonden" : "Nog geen mutaties geboekt"}</div></td></tr>`;
+
+  $$(".kiesMut").forEach(c => c.addEventListener("change", () => {
+    if(c.checked) gekozenMut.add(c.dataset.id); else gekozenMut.delete(c.dataset.id);
+    c.closest("tr").classList.toggle("gekozen", c.checked);
+    tekenHistBalk();
+    const zicht = toon.map(m => m.id);
+    $("#histAlles").checked = zicht.length > 0 && zicht.every(id => gekozenMut.has(id));
+  }));
+
+  const zichtbaar = toon.map(m => m.id);
+  $("#histAlles").checked = zichtbaar.length > 0 && zichtbaar.every(id => gekozenMut.has(id));
+  $("#histAlles").disabled = !zichtbaar.length;
+  tekenHistBalk();
+
+  const meer = db.mutatiesTotaal > db.mutaties.length;
+  $("#histSub").textContent = db.mutatiesTotaal
+    ? `${lijst.length} van ${db.mutatiesTotaal} mutaties` +
+      (lijst.length > 400 ? " · eerste 400 in beeld" : "") +
+      (meer ? ` · de laatste ${db.mutaties.length} zijn doorzoekbaar, exporteer voor alles` : "")
+    : "Nog geen mutaties";
+}
+
+function tekenHistBalk(){
+  const n = gekozenMut.size;
+  $("#histBalk").classList.toggle("on", n > 0);
+  if(n) $("#histBalkTekst").textContent = `${n} regel${n===1?"":"s"} geselecteerd`;
+}
+
+$("#histAlles").addEventListener("change", e => {
+  const zicht = histLijst().slice(0,400).map(m => m.id);
+  if(e.target.checked) zicht.forEach(id => gekozenMut.add(id));
+  else zicht.forEach(id => gekozenMut.delete(id));
+  tekenHist();
+});
+$("#histBalkNiets").addEventListener("click", () => { gekozenMut.clear(); tekenHist(); });
+
+/* Historie verwijderen verandert de voorraad NIET — daar waarschuwen we voor. */
+const HIST_WAARSCHUWING =
+  "De voorraadaantallen veranderen hier niet van; alleen het logboek wordt korter.";
+
+function verwijderMutatie(id){
+  const m = db.mutaties.find(x => x.id === id);
+  if(!m) return;
+  bevestig("Regel verwijderen",
+    `De mutatie van ${m.naam} (${datum(m.tijd)}) wordt uit de historie gehaald. ${HIST_WAARSCHUWING}`,
+    async () => {
+      try{
+        naSchrijven(await api("api/mutaties/" + encodeURIComponent(id), { method:"DELETE" }));
+        db.mutaties = db.mutaties.filter(x => x.id !== id);
+        db.mutatiesTotaal = Math.max(0, db.mutatiesTotaal - 1);
+        gekozenMut.delete(id);
+        alles();
+        toast("Regel verwijderd", "ok");
+      }catch(e){ meldFout(e); }
+    });
+}
+
+$("#histBalkWeg").addEventListener("click", () => {
+  const n = gekozenMut.size;
+  if(!n) return;
+  bevestig("Regels verwijderen",
+    `${n} regel${n===1?"":"s"} worden uit de historie gehaald. ${HIST_WAARSCHUWING} Dit kan niet ongedaan gemaakt worden.`,
+    async () => {
+      const ids = [...gekozenMut];
+      try{
+        const r = naSchrijven(await api("api/mutaties/verwijder", { method:"POST", body:{ ids } }));
+        db.mutaties = db.mutaties.filter(m => !gekozenMut.has(m.id));
+        db.mutatiesTotaal = Math.max(0, db.mutatiesTotaal - (Number(r.verwijderd) || ids.length));
+        gekozenMut.clear();
+        alles();
+        toast(`${n} regel${n===1?"":"s"} verwijderd`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+["#histZoek","#histType","#histDoor"].forEach(s => $(s).addEventListener("input", tekenHist));
+$("#btnHistCsv").addEventListener("click", async () => {
+  let lijst = histLijst();
+  /* De database bewaart meer dan er in beeld past. Voor de export halen we
+     de volledige historie op en passen dezelfde filters toe. */
+  if(db.mutatiesTotaal > db.mutaties.length){
+    try{
+      toast("Volledige historie ophalen...", "", 2000);
+      const r = await api("api/mutaties?limiet=1000000");
+      if(Array.isArray(r.mutaties)) lijst = filterMutaties(r.mutaties);
+    }catch(e){ meldFout(e); }
+  }
+  if(!lijst.length) return toast("Geen mutaties om te exporteren", "warn");
+  download(`historie-${new Date().toISOString().slice(0,10)}.csv`,
+    naarCsv(["Datum","Tijd","SKU","Artikel","Type","Aantal","Van","Naar","Door","Notitie"],
+      lijst.map(m => {
+        const d = new Date(m.tijd);
+        return [d.toLocaleDateString("nl-NL"), d.toLocaleTimeString("nl-NL"),
+                m.sku, m.naam, m.type, m.naar-m.van, m.van, m.naar, m.door, m.notitie];
+      })),
+    "text/csv;charset=utf-8");
+  toast("Historie geëxporteerd", "ok");
+});
+
+/* ---------------- Scanner ---------------- */
+
+async function snelBoekEen(id, type){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  if(type === "uit" && a.aantal <= 0) return toast("Voorraad is al 0", "err");
+  if(!db.gebruikers.length)
+    return toast("Voeg eerst een gebruiker toe bij Instellingen", "err", 4500);
+
+  let r;
+  try{
+    r = naSchrijven(await api("api/boekingen", { method:"POST", body: {
+      artikelId: id, type, aantal: 1, door: db.gebruiker || "—", notitie: "Snel geboekt"
+    }}));
+  }catch(e){
+    synchroniseer();
+    return meldFout(e);
+  }
+
+  zetArtikel(r.artikel);
+  zetMutatie(r.mutatie);
+  const bij = r.artikel;
+  toast(`${bij.naam}: ${r.mutatie.van} → ${bij.aantal}`, "ok");
+  if(status(bij) === "out")      toast(`${bij.naam} is nu niet meer op voorraad.`, "err", 5000);
+  else if(status(bij) === "low") toast(`${bij.naam} zit onder het minimum (${bij.min}).`, "warn", 5000);
+  alles();
+  // staat het detailscherm open voor dit artikel? Dan meteen bijwerken.
+  if(detailId === id && $("#ovDetail").classList.contains("open")) openDetail(id);
+}
+
+/* ---------------- Export / import ---------------- */
+function exportCsv(){
+  if(!db.artikelen.length) return toast("Geen artikelen om te exporteren", "warn");
+  download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
+    naarCsv(["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
+             "leverancier","bestelaantal","inkoop","verkoop","btw","waarde","besteld","status"],
+      db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
+        a.leverancier,a.bestelaantal,
+        a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
+        a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
+        btwVan(a), waardeVan(a) || "",
+        a.besteld ? "ja" : "", STAT_LBL[status(a)]])),
+    "text/csv;charset=utf-8");
+  toast("Voorraad geëxporteerd", "ok");
+}
+$("#btnExportCsv").addEventListener("click", exportCsv);
+
+/* De server stelt de back-up samen — inclusief de volledige historie en
+   alle foto's, die niet allemaal in het scherm zitten. */
+function backup(){
+  toast("Back-up wordt klaargezet...", "", 2500);
+  window.location.href = "api/backup.json";
+}
+$("#btnExportJson").addEventListener("click", backup);
+
+$("#btnBackupNu").addEventListener("click", async () => {
+  const knop = $("#btnBackupNu");
+  knop.disabled = true;
+  try{
+    const r = await api("api/backup/nu", { method:"POST" });
+    const naam = String(r.bestand||"").split(/[\\/]/).pop();
+    toast("Kopie gemaakt op de server: " + naam, "ok", 6000);
+  }catch(e){ meldFout(e); }
+  finally{ knop.disabled = false; }
+});
+
+$("#btnImportJson").addEventListener("click", () => $("#fileJson").click());
+$("#fileJson").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let p;
+    try{ p = JSON.parse(r.result); }
+    catch(err){ return toast("Dit bestand is geen geldige back-up", "err"); }
+    if(!p || !Array.isArray(p.artikelen)) return toast("Dit bestand is geen Stakkx-back-up", "err");
+    bevestig("Back-up terugzetten",
+      `Dit vervangt de gegevens van iedereen (${db.artikelen.length} artikelen) door de back-up ` +
+      `(${p.artikelen.length} artikelen). De server bewaart eerst een kopie van de huidige stand. Doorgaan?`,
+      async () => {
+        try{
+          toast("Back-up wordt teruggezet...", "", 4000);
+          const r = naSchrijven(await api("api/import/backup", { method:"POST", body: p }));
+          await synchroniseer();
+          pasInstellingenToe(); vulInstFormulier();
+          toast(`Back-up teruggezet — ${r.artikelen} artikelen`, "ok", 5000);
+        }catch(ex){ meldFout(ex); }
+      });
+  };
+  r.readAsText(f);
+  e.target.value = "";
+});
+
+$("#btnImportCsv").addEventListener("click", () => $("#fileCsv").click());
+$("#fileCsv").addEventListener("change", e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const rijen = parseCsv(r.result);
+    if(rijen.length < 2) return toast("Het bestand bevat geen rijen", "err");
+    const kop = rijen[0].map(h => h.trim().toLowerCase());
+    const idx = n => kop.indexOf(n);
+    const iSku = idx("sku"), iNaam = idx("naam");
+    if(iSku === -1 || iNaam === -1) return toast('De CSV mist de kolommen "sku" en/of "naam"', "err");
+    const getal = v => Math.max(0, Math.floor(Number(String(v||"").replace(",",".")) || 0));
+    const bedrag = v => {
+      const t = String(v||"").replace(/[€\s]/g,"").replace(",",".");
+      if(t === "") return "";
+      const n = Number(t);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n*100)/100 : "";
+    };
+    const uit = [];
+    rijen.slice(1).forEach(rij => {
+      const sku = (rij[iSku]||"").trim();
+      if(!sku) return;
+      uit.push({
+        sku,
+        naam:        (rij[iNaam]||"").trim() || sku,
+        magazijn:    idx("magazijn") > -1 ? (rij[idx("magazijn")]||"").trim() : ((rij[idx("locatie")]||"").split("-")[0]||"").trim(),
+        stelling:    idx("stelling") > -1 ? (rij[idx("stelling")]||"").trim() : ((rij[idx("locatie")]||"").split("-")[1]||"").trim(),
+        vak:         idx("vak")      > -1 ? (rij[idx("vak")]||"").trim()      : ((rij[idx("locatie")]||"").split("-")[2]||"").trim(),
+        aantal:      getal(rij[idx("aantal")]),
+        min:         getal(rij[idx("min")]),
+        eenheid:     (rij[idx("eenheid")]||"stuks").trim() || "stuks",
+        barcode:     (rij[idx("barcode")]||"").trim(),
+        leverancier: (rij[idx("leverancier")]||"").trim(),
+        bestelaantal:getal(rij[idx("bestelaantal")]),
+        inkoop:      bedrag(rij[idx("inkoop")]),
+        verkoop:     bedrag(rij[idx("verkoop")]),
+        btw:         [0,9,21].includes(Number(rij[idx("btw")])) ? Number(rij[idx("btw")]) : BTW_STD
+      });
+    });
+    if(!uit.length) return toast("Geen bruikbare rijen gevonden", "err");
+
+    (async () => {
+      try{
+        const r = naSchrijven(await api("api/import/rijen", { method:"POST", body: { rijen: uit } }));
+        await synchroniseer();
+        toast(`Import klaar — ${r.nieuw} nieuw, ${r.bij} bijgewerkt`, "ok", 4500);
+      }catch(ex){ meldFout(ex); }
+    })();
+  };
+  r.readAsText(f);
+  e.target.value = "";
+});
+
+$("#btnTemplate").addEventListener("click", () => {
+  download("stakkx-voorbeeld.csv",
+    naarCsv(["sku","naam","magazijn","stelling","vak","aantal","min","eenheid","barcode","leverancier","bestelaantal","inkoop","verkoop","btw"],
+    [["SF-1001","Kartonnen doos 40x30x30","A","12","3","250","50","stuks","8712345678904","Verpakking BV","500","0,85","1,95","21"],
+     ["SF-1002","Tape transparant 50mm","A","12","4","18","24","rollen","8712345678911","Verpakking BV","72","1,20","2,75","21"],
+     ["SF-1003","Pallet europallet","B","1","1","64","20","stuks","","Houthandel Jansen","40","12,50","24,95","21"]]),
+    "text/csv;charset=utf-8");
+  toast("Voorbeeldbestand gedownload", "ok");
+});
+
+/* ---------------- Gebruikers ---------------- */
+/* Wordt op true gezet als de actieve gebruiker wisselt, zodat het boekscherm
+   meebeweegt in plaats van op de oude naam te blijven staan. */
+let resetBoekDoor = false;
+
+/* Hoeveel mutaties er per persoon in de database staan. Het scherm heeft
+   maar een deel van de historie, dus dit vragen we aan de server. */
+let mutTellingen = null;
+function haalTellingen(){
+  api("api/gebruikers/tellingen").then(t => {
+    mutTellingen = t;
+    if($("#page-instellingen").classList.contains("active")) tekenGebruikers();
+  }).catch(() => {});
+}
+
+function tekenGebruikers(){
+  // zijbalk: actieve gebruiker
+  const sel = $("#actieveGebruiker");
+  sel.innerHTML = db.gebruikers.length
+    ? db.gebruikers.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("")
+    : `<option value="">— nog geen gebruikers —</option>`;
+  if(db.gebruiker) sel.value = db.gebruiker;
+
+  /* Boekscherm: wie voert de mutatie uit. Standaard de actieve gebruiker, maar
+     een handmatig gekozen naam blijft staan (je kunt namens een collega boeken). */
+  const bd = $("#boekDoor");
+  const huidig = bd.value;
+  bd.innerHTML = db.gebruikers.length
+    ? db.gebruikers.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("")
+    : `<option value="">— voeg eerst een gebruiker toe —</option>`;
+  bd.value = (!resetBoekDoor && db.gebruikers.includes(huidig))
+    ? huidig
+    : (db.gebruiker || db.gebruikers[0] || "");
+  resetBoekDoor = false;
+
+  // historie: filter op persoon
+  const hd = $("#histDoor");
+  const hHuidig = hd.value;
+  const inHist = [...new Set(db.mutaties.map(m => String(m.door||"").trim()).filter(n => n && n !== "—"))].sort((a,b)=>a.localeCompare(b,"nl"));
+  const namen = [...new Set([...db.gebruikers, ...inHist,
+    ...(mutTellingen ? Object.keys(mutTellingen).filter(x => x && x !== "—") : [])])]
+    .sort((a,b)=>a.localeCompare(b,"nl"));
+  hd.innerHTML = `<option value="">Alle personen</option>` +
+    namen.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+  if(namen.includes(hHuidig)) hd.value = hHuidig;
+
+  // instellingen: beheerlijst
+  const lijst = $("#userLijst");
+  if(!db.gebruikers.length){
+    lijst.innerHTML = `<div class="empty" style="padding:26px 12px">
+      <div class="big">☺</div>Nog geen gebruikers. Voeg hierboven je eerste medewerker toe.</div>`;
+    return;
+  }
+  lijst.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th class="nosort">Naam</th><th class="nosort num">Mutaties</th><th class="nosort"></th></tr></thead>
+    <tbody>${db.gebruikers.map(g => {
+      const n = mutTellingen
+        ? (mutTellingen[g] || 0)
+        : db.mutaties.filter(m => String(m.door||"").trim().toLowerCase() === g.toLowerCase()).length;
+      const actief = g === db.gebruiker;
+      /* Naam via data-attribuut, niet in een onclick-string: namen met een
+         apostrof (O'Brien) braken anders de knoppen. */
+      return `<tr>
+        <td><strong>${esc(g)}</strong>${actief ? ` <span class="pill ok" style="margin-left:6px">actief</span>` : ""}</td>
+        <td class="num" style="color:var(--text-dim)">${n}</td>
+        <td><div class="row-actions">
+          ${actief ? "" : `<button class="btn sm gb-actief" data-naam="${esc(g)}">Maak actief</button>`}
+          <button class="btn sm gb-hernoem" data-naam="${esc(g)}">Hernoem</button>
+          <button class="btn sm danger gb-weg" data-naam="${esc(g)}">✕</button>
+        </div></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+
+  lijst.querySelectorAll(".gb-actief").forEach(b =>
+    b.addEventListener("click", () => kiesGebruiker(b.dataset.naam)));
+  lijst.querySelectorAll(".gb-hernoem").forEach(b =>
+    b.addEventListener("click", () => hernoemGebruiker(b.dataset.naam)));
+  lijst.querySelectorAll(".gb-weg").forEach(b =>
+    b.addEventListener("click", () => verwijderGebruiker(b.dataset.naam)));
+}
+
+async function voegGebruikerToe(naam){
+  const n = String(naam||"").trim();
+  const err = $("#userErr");
+  const fout = m => { err.textContent = m; err.classList.add("show"); return false; };
+  err.classList.remove("show");
+  if(!n) return fout("Vul een naam in.");
+  if(n.length > 40) return fout("Die naam is wel erg lang — houd het onder de 40 tekens.");
+  if(db.gebruikers.some(g => g.toLowerCase() === n.toLowerCase()))
+    return fout(`${n} staat al in de lijst.`);
+  try{
+    const r = naSchrijven(await api("api/gebruikers", { method:"POST", body:{ naam: n } }));
+    db.gebruikers = r.gebruikers;
+    if(!db.gebruiker){ db.gebruiker = n; bewaarLokaleGebruiker(); resetBoekDoor = true; }
+    tekenGebruikers();
+    toast(`${n} toegevoegd`, "ok");
+    return true;
+  }catch(e){
+    return fout(e.message);
+  }
+}
+
+$("#btnAddUser").addEventListener("click", async () => {
+  if(await voegGebruikerToe($("#nieuwGebruiker").value)) $("#nieuwGebruiker").value = "";
+});
+$("#nieuwGebruiker").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); $("#btnAddUser").click(); }
+});
+
+/* Alleen op deze computer: je collega blijft op zijn pc gewoon zichzelf. */
+function kiesGebruiker(naam){
+  if(!db.gebruikers.includes(naam)) return;
+  db.gebruiker = naam;
+  bewaarLokaleGebruiker();
+  resetBoekDoor = true;
+  tekenGebruikers();
+  toast(`Je werkt op deze computer nu als ${naam}`, "ok");
+}
+$("#actieveGebruiker").addEventListener("change", e => {
+  if(e.target.value) kiesGebruiker(e.target.value);
+});
+
+async function hernoemGebruiker(oud){
+  const nieuw = prompt(`Nieuwe naam voor ${oud}:`, oud);
+  if(nieuw === null) return;
+  const n = nieuw.trim();
+  if(!n) return toast("De naam mag niet leeg zijn", "err");
+  if(n === oud) return;
+  try{
+    const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(oud),
+      { method:"PUT", body:{ naam: n } }));
+    db.gebruikers = r.gebruikers;
+    if(db.gebruiker === oud){ db.gebruiker = n; bewaarLokaleGebruiker(); }
+    mutTellingen = null;
+    haalTellingen();
+    await synchroniseer();
+    toast(`Hernoemd naar ${n}${r.aangepast ? ` — ${r.aangepast} mutaties bijgewerkt` : ""}`, "ok");
+  }catch(e){ meldFout(e); }
+}
+
+async function verwijderGebruiker(naam){
+  const n = mutTellingen
+    ? (mutTellingen[naam] || 0)
+    : db.mutaties.filter(m => String(m.door||"").trim() === naam).length;
+  bevestig("Gebruiker verwijderen",
+    `${naam} wordt uit de lijst gehaald.` +
+    (n ? ` De ${n} mutaties op zijn/haar naam blijven in de historie staan.` : ""),
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(naam),
+          { method:"DELETE" }));
+        db.gebruikers = r.gebruikers;
+        if(db.gebruiker === naam){ kiesLokaleGebruiker(); bewaarLokaleGebruiker(); }
+        alles();
+        toast(`${naam} verwijderd`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+}
+
+/* ---------------- Personalisatie: formulier ---------------- */
+let kleurKeuze = STD_INST.accent;
+
+/* Laat de gekozen kleur meteen zien, nog voor het opslaan. */
+function voorbeeldKleur(kleur){
+  const licht = (document.querySelector('input[name="thema"]:checked')||{}).value === "licht";
+  const st = document.documentElement.style;
+  st.setProperty("--accent", kleur);
+  st.setProperty("--accent-dim",
+    licht ? mengKleur(kleur,"#ffffff",0.82) : mengKleur(kleur,"#0f1419",0.62));
+  st.setProperty("--op-accent", tekstOp(kleur));
+}
+
+function isVoorkeuze(kleur){
+  return ACCENTEN.some(k => k.kleur.toLowerCase() === String(kleur||"").toLowerCase());
+}
+
+function tekenKleuren(){
+  $("#kleurRij").innerHTML = ACCENTEN.map(k =>
+    `<button type="button" class="kleurknop${k.kleur.toLowerCase() === kleurKeuze.toLowerCase() ? " sel":""}"
+       style="background:${k.kleur}" title="${k.naam}" data-kleur="${k.kleur}"></button>`).join("");
+  $$("#kleurRij .kleurknop").forEach(b => b.addEventListener("click", () => {
+    kleurKeuze = b.dataset.kleur;
+    tekenKleuren();
+    voorbeeldKleur(kleurKeuze);
+  }));
+
+  // eigen kleur: vlak toont de keuze zodra het geen voorkeuze meer is
+  const eigen = !isVoorkeuze(kleurKeuze);
+  const vak = $("#eigenVak");
+  vak.classList.toggle("sel", eigen);
+  vak.style.background = eigen ? kleurKeuze : "";
+  $("#eigenKleur").value = /^#[0-9a-fA-F]{6}$/.test(kleurKeuze) ? kleurKeuze : STD_INST.accent;
+  $("#eigenHint").textContent = eigen
+    ? "Eigen kleur " + kleurKeuze.toUpperCase()
+    : "Klik op het vlak voor de kleurkiezer";
+}
+
+/* input vuurt tijdens het slepen in de kleurkiezer: direct voorbeeld tonen */
+$("#eigenKleur").addEventListener("input", e => {
+  kleurKeuze = e.target.value;
+  voorbeeldKleur(kleurKeuze);
+  const vak = $("#eigenVak");
+  vak.classList.add("sel");
+  vak.style.background = kleurKeuze;
+  $$("#kleurRij .kleurknop").forEach(b => b.classList.remove("sel"));
+  $("#eigenHint").textContent = "Eigen kleur " + kleurKeuze.toUpperCase();
+});
+$("#eigenKleur").addEventListener("change", () => tekenKleuren());
+
+function vulInstFormulier(){
+  const i = db.inst || STD_INST;
+  $("#setBedrijf").value = i.bedrijf === STD_INST.bedrijf ? "" : (i.bedrijf||"");
+  $("#setOnder").value   = i.ondertitel === STD_INST.ondertitel ? "" : (i.ondertitel||"");
+  $("#setPrefix").value  = i.skuPrefix === STD_INST.skuPrefix ? "" : (i.skuPrefix||"");
+  $("#setStart").value   = "";
+  $("#setLbMag").value   = i.lbMagazijn === STD_INST.lbMagazijn ? "" : (i.lbMagazijn||"");
+  $("#setLbStel").value  = i.lbStelling === STD_INST.lbStelling ? "" : (i.lbStelling||"");
+  $("#setLbVak").value   = i.lbVak === STD_INST.lbVak ? "" : (i.lbVak||"");
+  $$('input[name="thema"]').forEach(r => r.checked = (r.value === (i.thema||"donker")));
+  kleurKeuze = i.accent || STD_INST.accent;
+  tekenKleuren();
+  tekenSkuVoorbeeld();
+}
+
+function tekenSkuVoorbeeld(){
+  const pre = $("#setPrefix").value.trim() || (db.inst.skuPrefix || STD_INST.skuPrefix);
+  const st  = Number($("#setStart").value);
+  const basis = Number.isFinite(st) && st > 0 ? st : null;
+  $("#skuVoorbeeld").textContent = basis ? pre + basis : vrijeSku(pre);
+}
+["#setPrefix","#setStart"].forEach(s => $(s).addEventListener("input", tekenSkuVoorbeeld));
+
+/* Thema meteen wisselen bij het aanklikken, zodat je het ziet */
+$$('input[name="thema"]').forEach(r => r.addEventListener("change", () => {
+  document.documentElement.setAttribute("data-thema", r.value === "licht" ? "licht" : "donker");
+  voorbeeldKleur(kleurKeuze);
+}));
+
+$("#btnInstOpslaan").addEventListener("click", async () => {
+  const start = Number($("#setStart").value);
+  const nieuw = {
+    bedrijf:    $("#setBedrijf").value.trim() || STD_INST.bedrijf,
+    ondertitel: $("#setOnder").value.trim() || STD_INST.ondertitel,
+    thema:      (document.querySelector('input[name="thema"]:checked')||{}).value || "donker",
+    accent:     kleurKeuze,
+    skuPrefix:  $("#setPrefix").value.trim() || STD_INST.skuPrefix,
+    skuStart:   Number.isFinite(start) && start > 0 ? Math.floor(start) : (db.inst.skuStart || STD_INST.skuStart),
+    lbMagazijn: $("#setLbMag").value.trim()  || STD_INST.lbMagazijn,
+    lbStelling: $("#setLbStel").value.trim() || STD_INST.lbStelling,
+    lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak
+  };
+  // leeg ondertitelveld betekent: verbergen
+  if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";
+
+  const knop = $("#btnInstOpslaan");
+  knop.disabled = true;
+  try{
+    const r = naSchrijven(await api("api/inst", { method:"PUT", body: nieuw }));
+    db.inst = r.inst;
+    pasInstellingenToe(); alles(); vulInstFormulier();
+    toast("Instellingen opgeslagen", "ok");
+  }catch(e){ meldFout(e); }
+  finally{ knop.disabled = false; }
+});
+$("#setOnder").addEventListener("input", e => { e.target.dataset.gewist = e.target.value === "" ? "1" : "0"; });
+
+$("#btnInstReset").addEventListener("click", () => {
+  bevestig("Terug naar standaard",
+    "Bedrijfsnaam, thema, kleur, artikelnummers en locatienamen gaan terug naar de standaardinstellingen. Je artikelen en historie blijven ongemoeid.",
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/inst", { method:"PUT", body: STD_INST }));
+        db.inst = r.inst;
+        pasInstellingenToe(); alles(); vulInstFormulier();
+        toast("Standaardinstellingen hersteld", "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+/* ---------------- Instellingen ---------------- */
+function tekenWisSub(){
+  $("#wisSub").textContent =
+    `Je hebt ${db.artikelen.length} artikelen en ${db.mutatiesTotaal} mutaties. Dit geldt voor iedereen die met ` +
+    `deze server werkt. De server maakt eerst automatisch een kopie, maar dit kan niet zomaar ongedaan gemaakt worden.`;
+}
+
+async function wisGegevens(wat, melding){
+  try{
+    naSchrijven(await api("api/wissen", { method:"POST", body:{ wat } }));
+    mutTellingen = null;
+    await synchroniseer();
+    haalTellingen();
+    toast(melding, "ok");
+  }catch(e){ meldFout(e); }
+}
+
+$("#btnWisHist").addEventListener("click", () => bevestig("Historie wissen",
+  `Alle ${db.mutatiesTotaal} mutaties worden gewist. Je artikelen en voorraadaantallen blijven staan.`,
+  () => wisGegevens("historie", "Historie gewist")));
+$("#btnWisAlles").addEventListener("click", () => bevestig("Alles wissen",
+  "Alle artikelen én de complete historie worden gewist. Je gebruikerslijst blijft staan. Dit kan niet ongedaan gemaakt worden.",
+  () => wisGegevens("alles", "Artikelen en historie gewist")));
+
+/* ---------------- Alles verversen ---------------- */
+/* Vroeger tekende dit alle zes de schermen opnieuw. Bij een paar honderd
+   artikelen merk je dat niet; bij tienduizend duurt het seconden. Nu werken
+   we bij wat je ziet — de rest wordt getekend zodra je erheen gaat. */
+function alles(){
+  vulLocFilter();
+  tekenGebruikers();
+  tekenBadge();
+  const p = ($(".page.active") || {}).id || "";
+  if(p === "page-dashboard")    tekenDash();
+  if(p === "page-voorraad")     tekenVoorraad();
+  if(p === "page-bestellijst")  tekenBestel();
+  if(p === "page-historie")     tekenHist();
+  if(p === "page-boeken")       tekenBoekRecent();
+  if(p === "page-instellingen") tekenWisSub();
+}
+
+/* Het cijfertje bij Bestellijst: telt wat nog besteld moet worden. */
+function tekenBadge(){
+  const teBestellen = db.artikelen.filter(a => status(a) !== "ok" && !a.besteld).length;
+  $("#navBadge").textContent = teBestellen ? teBestellen : "";
+}
+
+/* ---------------- Start ---------------- */
+
+function toonStartFout(melding){
+  const el = document.createElement("div");
+  el.className = "startfout";
+  el.innerHTML = `<div class="kaart">
+    <h2>Geen verbinding met Stakkx</h2>
+    <p>${esc(melding)}</p>
+    <p>Controleer of de magazijncomputer aan staat en of het venster met
+       <code>Stakkx-server</code> daar open staat.</p>
+    <p>Werk je op de magazijncomputer zelf? Start dan <code>start.bat</code>.</p>
+    <button class="btn primary" onclick="location.reload()">Opnieuw proberen</button>
+  </div>`;
+  document.body.appendChild(el);
+}
+
+/* Eenmalig: gegevens die nog in de browser van deze computer staan
+   (de losse-bestandsversie) naar de server tillen. */
+async function misschienOvernemen(){
+  if(db.artikelen.length || db.mutatiesTotaal) return;
+  let oud = null;
+  try{
+    const raw = localStorage.getItem("stockflow.v1");
+    if(!raw) return;
+    oud = JSON.parse(raw);
+  }catch(e){ return; }
+  if(!oud || !Array.isArray(oud.artikelen) || !oud.artikelen.length) return;
+
+  bevestig("Gegevens overnemen?",
+    `Op deze computer staan nog ${oud.artikelen.length} artikelen uit de oude versie van Stakkx. ` +
+    `Wil je die overzetten naar de server, zodat iedereen ze ziet?`,
+    async () => {
+      try{
+        toast("Overzetten...", "", 4000);
+        const r = naSchrijven(await api("api/import/backup", { method:"POST", body: oud }));
+        await synchroniseer();
+        pasInstellingenToe(); vulInstFormulier();
+        toast(`${r.artikelen} artikelen overgezet naar de server`, "ok", 6000);
+      }catch(e){ meldFout(e); }
+    });
+}
+
+(async function begin(){
+  try{
+    verwerkState(await api("api/state"));
+  }catch(e){
+    return toonStartFout(e.message || "Onbekende fout.");
+  }
+  pasInstellingenToe();
+  vulInstFormulier();
+  alles();
+  volgWijzigingen();
+  misschienOvernemen();
+})();
+
+window.openArtikel = openArtikel;
+window.verwijderArtikel = verwijderArtikel;
+window.snelBoek = snelBoek;
+window.snelBoekEen = snelBoekEen;
+window.verwijderMutatie = verwijderMutatie;
+window.openDetail = openDetail;
+window.toonFoto = toonFoto;
+window.zetBesteld = zetBesteld;
+window.zetBesteldUitDetail = zetBesteldUitDetail;
+window.kiesGebruiker = kiesGebruiker;
+window.hernoemGebruiker = hernoemGebruiker;
+window.verwijderGebruiker = verwijderGebruiker;
+</script>
+</body>
+</html>

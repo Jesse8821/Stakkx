@@ -1,0 +1,212 @@
+"use strict";
+/* Tests op de database zelf. */
+process.removeAllListeners("warning");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { test, eis, eisGelijk, eisFout, rapport } = require("./hulp.js");
+const db = require("../db.js");
+
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "sf-db-"));
+db.open(path.join(map, "test.db"));
+
+const basis = (v) => Object.assign({ sku:"A-1", naam:"Doos", aantal:0, min:0, eenheid:"stuks" }, v);
+
+test("lege database heeft standaardinstellingen", () => {
+  const s = db.state();
+  eisGelijk(s.artikelen, []);
+  eisGelijk(s.mutaties, []);
+  eis(s.inst.bedrijf === "Stakkx", "standaard bedrijfsnaam");
+  eis(s.versie >= 1, "versie begint bij 1");
+});
+
+let art;
+test("artikel aanmaken met beginvoorraad logt een mutatie", () => {
+  const r = db.nieuwArtikel(basis({ sku:"SF-1001", naam:"Kartonnen doos", aantal:10, min:5, inkoop:"0,85" }), "Jesse");
+  art = r.artikel;
+  eis(art.id, "krijgt een id");
+  eis(art.aantal === 10, "aantal klopt");
+  eis(art.inkoop === 0.85, "komma-bedrag wordt 0.85, kreeg " + art.inkoop);
+  eis(r.mutatie && r.mutatie.type === "in" && r.mutatie.naar === 10, "beginvoorraad geboekt");
+  eis(db.mutatiesTotaal() === 1, "één mutatie");
+});
+
+test("dubbele SKU wordt geweigerd", () =>
+  eisFout(() => db.nieuwArtikel(basis({ sku:"sf-1001" })), "bestaat al"));
+
+test("dubbele barcode wordt geweigerd", () => {
+  db.nieuwArtikel(basis({ sku:"SF-1002", naam:"Tape", barcode:"123" }));
+  return eisFout(() => db.nieuwArtikel(basis({ sku:"SF-1003", barcode:"123" })), "barcode");
+});
+
+test("lege prijs blijft leeg, geen 0", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-1004", naam:"Zonder prijs" })).artikel;
+  eisGelijk(a.inkoop, "");
+  eisGelijk(a.verkoop, "");
+});
+
+test("boeken telt op en af", () => {
+  db.boek({ artikelId: art.id, type:"in", aantal:5, door:"Jesse" });
+  eis(db.artikel(art.id).aantal === 15, "10 + 5 = 15");
+  db.boek({ artikelId: art.id, type:"uit", aantal:3, door:"Jesse" });
+  eis(db.artikel(art.id).aantal === 12, "15 - 3 = 12");
+  const r = db.boek({ artikelId: art.id, type:"correctie", aantal:7, door:"Jesse" });
+  eis(db.artikel(art.id).aantal === 7, "correctie zet op 7");
+  eis(r.mutatie.aantal === 5, "correctie legt het verschil vast (12 -> 7)");
+});
+
+test("meer uitboeken dan er ligt kan niet", () =>
+  eisFout(() => db.boek({ artikelId: art.id, type:"uit", aantal:999 }), "liggen maar"));
+
+test("boeken op een verwijderd artikel geeft een nette fout", () => {
+  const weg = db.nieuwArtikel(basis({ sku:"SF-9999" })).artikel;
+  db.verwijderArtikelen([weg.id]);
+  return eisFout(() => db.boek({ artikelId: weg.id, type:"in", aantal:1 }), "bestaat niet meer");
+});
+
+test("twee boekingen na elkaar gaan niet verloren", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-2000", aantal:100 })).artikel;
+  for(let i = 0; i < 50; i++) db.boek({ artikelId: a.id, type:"uit", aantal:1, door:"A" });
+  for(let i = 0; i < 20; i++) db.boek({ artikelId: a.id, type:"in",  aantal:2, door:"B" });
+  eis(db.artikel(a.id).aantal === 100 - 50 + 40, "100 - 50 + 40 = 90, kreeg " + db.artikel(a.id).aantal);
+});
+
+test("versienummer loopt op bij elke wijziging", () => {
+  const v = db.versie();
+  db.boek({ artikelId: art.id, type:"in", aantal:1 });
+  eis(db.versie() > v, "versie omhoog");
+});
+
+test("mislukte actie verandert niets (transactie draait terug)", () => {
+  const voor = db.state();
+  try{ db.nieuwArtikel(basis({ sku:"SF-1001", naam:"botsing" })); }catch(e){}
+  const na = db.state();
+  eis(voor.artikelen.length === na.artikelen.length, "geen half aangemaakt artikel");
+});
+
+test("foto's worden apart bewaard en het artikel houdt een adres", () => {
+  const kleinste = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  const a = db.nieuwArtikel(basis({ sku:"SF-3000", foto: kleinste })).artikel;
+  eis(/^api\/foto\//.test(a.foto), "foto is een adres, geen data-url: " + a.foto);
+  const f = db.foto(a.id);
+  eis(f && f.data.length > 20, "foto staat in de database");
+  const b = db.wijzigArtikel(a.id, basis({ sku:"SF-3000", foto: kleinste }));
+  eis(b.foto !== a.foto, "nieuwe foto krijgt een nieuw versienummer");
+  const c = db.wijzigArtikel(a.id, basis({ sku:"SF-3000", foto: b.foto }));
+  eisGelijk(c.foto, b.foto, "ongewijzigde foto blijft gelijk");
+  const d = db.wijzigArtikel(a.id, basis({ sku:"SF-3000", foto: "" }));
+  eisGelijk(d.foto, "", "foto weggehaald");
+  eis(db.foto(a.id) === null, "foto ook uit de database");
+});
+
+test("artikel verwijderen laat de historie staan", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4000", aantal:3 })).artikel;
+  const voor = db.mutatiesTotaal();
+  db.verwijderArtikelen([a.id]);
+  eis(db.mutatiesTotaal() === voor, "mutaties blijven bestaan");
+  eis(db.artikel(a.id) === null, "artikel is weg");
+});
+
+test("besteld-tag aan en uit", () => {
+  const a = db.zetBesteld(art.id, true, { door:"Jesse", notitie:"bij leverancier" });
+  eis(a.besteld && a.besteld.notitie === "bij leverancier", "tag staat aan");
+  const b = db.zetBesteld(art.id, false);
+  eis(!b.besteld, "tag staat uit");
+});
+
+test("gebruikers toevoegen, hernoemen en verwijderen", () => {
+  db.voegGebruikerToe("Jesse");
+  db.voegGebruikerToe("Anna");
+  eisGelijk(db.gebruikers(), ["Anna","Jesse"], "alfabetisch");
+  const r = db.hernoemGebruiker("Jesse", "Jesse Walter");
+  eis(r.aangepast > 0, "mutaties meegenomen: " + r.aangepast);
+  eis(db.gebruikers().includes("Jesse Walter"), "nieuwe naam staat er");
+  db.verwijderGebruiker("Anna");
+  eis(!db.gebruikers().includes("Anna"), "Anna weg");
+});
+
+test("naam met apostrof werkt", () => {
+  db.voegGebruikerToe("O'Brien");
+  eis(db.gebruikers().includes("O'Brien"), "O'Brien toegevoegd");
+  return eisFout(() => db.voegGebruikerToe("o'brien"), "staat al");
+});
+
+test("instellingen bewaren en teruglezen", () => {
+  const i = db.zetInst({ bedrijf:"Magazijn Jansen", thema:"licht", accent:"#ff00aa", skuPrefix:"MJ-", skuStart:500 });
+  eisGelijk(i.bedrijf, "Magazijn Jansen");
+  eisGelijk(db.inst().accent, "#ff00aa");
+  eisGelijk(db.zetInst({ accent:"paars" }).accent, "#3b9eff", "onzinnige kleur valt terug op standaard");
+});
+
+test("volgende SKU slaat bestaande nummers over", () => {
+  db.zetInst({ bedrijf:"X", skuPrefix:"ZZ-", skuStart:1 });
+  const s1 = db.volgendeSku();
+  db.nieuwArtikel(basis({ sku:s1, naam:"bezet" }));
+  eis(db.volgendeSku() !== s1, "tweede voorstel is anders");
+});
+
+test("CSV-rijen importeren: nieuw en bijwerken", () => {
+  const voor = db.artikelen().length;
+  const r = db.importeerRijen([
+    { sku:"CSV-1", naam:"Nieuw artikel", aantal:5, inkoop:"1,50" },
+    { sku:"SF-1002", naam:"Tape bijgewerkt", aantal:99 }
+  ]);
+  eisGelijk(r, { nieuw:1, bij:1 });
+  eis(db.artikelen().length === voor + 1, "één artikel erbij");
+  const tape = db.artikelen().find(a => a.sku === "SF-1002");
+  eis(tape.naam === "Tape bijgewerkt" && tape.aantal === 99, "bijgewerkt");
+});
+
+test("back-up maken en weer terugzetten geeft dezelfde gegevens", () => {
+  const back = db.backupJson();
+  const aantalVoor = back.artikelen.length;
+  const mutVoor = back.mutaties.length;
+  db.wis("alles");
+  eis(db.artikelen().length === 0, "leeg na wissen");
+  const r = db.importeerBackup(back);
+  eis(r.artikelen === aantalVoor, `${aantalVoor} artikelen terug, kreeg ${r.artikelen}`);
+  eis(db.mutatiesTotaal() === mutVoor, `${mutVoor} mutaties terug, kreeg ${db.mutatiesTotaal()}`);
+  eis(db.inst().bedrijf === back.inst.bedrijf, "instellingen terug");
+});
+
+test("back-up van de oude losse versie (data-urls, gebruiker als tekst) werkt", () => {
+  const oud = {
+    artikelen: [
+      { id:"x1", sku:"OUD-1", naam:"Oud artikel", aantal:4, min:2, inkoop:1.25,
+        foto:"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" },
+      { id:"x2", sku:"OUD-1", naam:"Zelfde SKU", aantal:1 }
+    ],
+    mutaties: [{ id:"m1", artikelId:"x1", sku:"OUD-1", naam:"Oud artikel", type:"in",
+                 aantal:4, van:0, naar:4, door:"Kees", notitie:"", tijd:new Date().toISOString() }],
+    gebruiker: "Kees",
+    volgnr: 3,
+    inst: { bedrijf:"Oud BV" }
+  };
+  const r = db.importeerBackup(oud);
+  eis(r.artikelen === 2, "beide artikelen erin, ook de dubbele SKU");
+  const skus = db.artikelen().map(a => a.sku).sort();
+  eisGelijk(skus, ["OUD-1","OUD-1-2"], "dubbele SKU krijgt een achtervoegsel");
+  eis(db.gebruikers().includes("Kees"), "gebruiker uit het oude veld overgenomen");
+  eis(db.artikelen().find(a => a.sku === "OUD-1").foto !== "", "foto meegekomen");
+});
+
+test("historie wissen laat de voorraad staan", () => {
+  const voor = db.artikelen().length;
+  db.wis("historie");
+  eis(db.mutatiesTotaal() === 0, "historie leeg");
+  eis(db.artikelen().length === voor, "artikelen blijven");
+});
+
+test("mutaties van één artikel opvragen", () => {
+  const a = db.nieuwArtikel(basis({ sku:"MUT-1", aantal:1 })).artikel;
+  db.boek({ artikelId: a.id, type:"in", aantal:2 });
+  db.boek({ artikelId: a.id, type:"in", aantal:3 });
+  const r = db.mutatiesVanArtikel(a.id, 12);
+  eis(r.totaal === 3, "drie mutaties, kreeg " + r.totaal);
+  eis(r.mutaties[0].naar === 6, "nieuwste bovenaan");
+});
+
+rapport("Database").then(() => {
+  db.sluit();
+  fs.rmSync(map, { recursive:true, force:true });
+});

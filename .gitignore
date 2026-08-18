@@ -1,0 +1,7 @@
+# gegevens en kopieën blijven buiten het versiebeheer
+stakkx-server/data/*.db
+stakkx-server/data/*.db-wal
+stakkx-server/data/*.db-shm
+stakkx-server/data/backups/
+stakkx-server/node_modules/
+stakkx-server/package-lock.json

@@ -1,0 +1,296 @@
+/* Tests met een echte browser: klikken zoals een gebruiker dat doet,
+   inclusief twee computers tegelijk. */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+/* Playwright hoeft niet in dit project te staan; een globale installatie
+   (npm install -g playwright) mag ook. */
+function laadPlaywright(){
+  for(const naam of ["playwright", "playwright-core"]){
+    try{ return require(naam); }catch(e){}
+  }
+  try{
+    const uit = require("node:child_process")
+      .execSync("npm root -g", { encoding:"utf8" }).trim();
+    return require(require("node:path").join(uit, "playwright"));
+  }catch(e){}
+  console.error("Playwright is niet gevonden. Installeer het met:\n" +
+                "  npm install playwright && npx playwright install chromium");
+  process.exit(1);
+}
+const { chromium } = laadPlaywright();
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "sf-ui-"));
+process.env.STAKKX_DATA = map;
+process.removeAllListeners("warning");
+
+const server = require("../server.js");
+const db = require("../db.js");
+
+let goed = 0, fout = 0;
+const fouten = [];
+async function test(naam, fn){
+  process.stdout.write("  · " + naam + " ... ");
+  try{ await fn(); goed++; console.log("ok"); }
+  catch(e){ fout++; fouten.push([naam, e]); console.log("MISLUKT"); }
+  // opruimen: open vensters sluiten zodat de volgende test schoon begint
+  for(const p of [globalThis.pagina, globalThis.pagina2]){
+    if(!p) continue;
+    try{ await p.evaluate(() => document.querySelectorAll(".overlay.open")
+      .forEach(o => o.classList.remove("open"))); }catch(e){}
+  }
+}
+function eis(v, m){ if(!v) throw new Error(m || "verwachting klopt niet"); }
+
+/* Vanuit het instellingenmenu is het hoofdmenu verborgen: eerst terug. */
+async function naar(p, pagina_naam){
+  if(await p.locator("#page-instellingen.active").count()) await p.click("#btnInstTerug");
+  await p.click(`.nav-btn[data-page="${pagina_naam}"]`);
+}
+/* De rondjes bij Inboeken/Uitboeken/Correctie zijn opgemaakt met CSS;
+   je klikt in de praktijk op het label ernaast. */
+async function kiesType(p, waarde){
+  await p.click(`.mut label:has(input[name="mtype"][value="${waarde}"])`);
+}
+async function naarInst(p, sectie){
+  if(!(await p.locator("#page-instellingen.active").count()))
+    await p.click('.sidebar-foot .nav-btn[data-page="instellingen"]');
+  await p.click(`.inst-btn[data-inst="${sectie}"]`);
+}
+
+const s = server.start(0);
+await new Promise(r => s.once("listening", r));
+const URL = "http://127.0.0.1:" + s.address().port + "/";
+
+const browser = await chromium.launch();
+const pc1 = await browser.newContext();
+const pagina = await pc1.newPage();
+pagina.setDefaultTimeout(8000);
+const consoleFouten = [];
+pagina.on("pageerror", e => consoleFouten.push(String(e)));
+pagina.on("console", m => { if(m.type() === "error") consoleFouten.push(m.text()); });
+
+globalThis.pagina = pagina;
+await pagina.goto(URL);
+await pagina.waitForSelector("#dashStats .stat");
+
+const toastTekst = () => pagina.locator("#toasts .toast").last().textContent();
+
+await test("de app laadt zonder fouten en is verbonden", async () => {
+  eis(await pagina.locator("#verbTekst").textContent() === "Verbonden", "verbindingslampje staat op verbonden");
+  eis(!(await pagina.locator(".startfout").count()), "geen startfout");
+});
+
+await test("gebruiker toevoegen", async () => {
+  await naarInst(pagina, "gebruikers");
+  await pagina.fill("#nieuwGebruiker", "Jesse");
+  await pagina.click("#btnAddUser");
+  await pagina.waitForSelector("#userLijst table");
+  eis((await pagina.locator("#userLijst").textContent()).includes("Jesse"), "Jesse staat in de lijst");
+  eis((await pagina.locator("#actieveGebruiker").inputValue()) === "Jesse", "meteen de actieve gebruiker");
+});
+
+await test("artikel aanmaken met beginvoorraad", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#btnNieuw");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNaam", "Kartonnen doos 40x30");
+  await pagina.fill("#artAantal", "100");
+  await pagina.fill("#artMin", "20");
+  await pagina.fill("#artInkoop", "0.85");
+  await pagina.fill("#artVerkoop", "1.95");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForFunction(() => document.querySelectorAll("#tbodyVoorraad tr").length === 1);
+  const rij = await pagina.locator("#tbodyVoorraad tr").first().textContent();
+  eis(rij.includes("Kartonnen doos"), "staat in de voorraadtabel");
+  eis(rij.includes("100"), "aantal klopt");
+  eis((await pagina.locator("#voorraadSub").textContent()).includes("voorraadwaarde"), "voorraadwaarde berekend");
+});
+
+await test("het artikelnummer komt van de server", async () => {
+  await pagina.click("#btnNieuw");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.waitForFunction(() => document.querySelector("#artSku").value === "SF-1002");
+  await pagina.click('#ovArtikel [data-close]');
+});
+
+await test("boeken past de voorraad aan en logt de mutatie", async () => {
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(pagina, "uit");
+  await pagina.fill("#boekAantal", "30");
+  await pagina.click("#btnBoek");
+  await pagina.waitForFunction(() => /nieuwe voorraad 70/.test(document.querySelector("#toasts").textContent||""));
+  await naar(pagina, "historie");
+  const hist = await pagina.locator("#tbodyHist").textContent();
+  eis(hist.includes("Uit"), "mutatie staat in de historie");
+  eis(hist.includes("Jesse"), "op naam van Jesse");
+});
+
+await test("meer uitboeken dan er ligt wordt geweigerd", async () => {
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(pagina, "uit");
+  await pagina.fill("#boekAantal", "9999");
+  await pagina.click("#btnBoek");
+  await pagina.waitForSelector("#boekErr.show");
+  eis((await pagina.locator("#boekErr").textContent()).includes("liggen maar"), "duidelijke uitleg");
+});
+
+/* ---- tweede computer ---- */
+const pc2 = await browser.newContext();
+const pagina2 = await pc2.newPage();
+pagina2.setDefaultTimeout(8000);
+pagina2.on("pageerror", e => consoleFouten.push("pc2: " + e));
+globalThis.pagina2 = pagina2;
+await pagina2.goto(URL);
+await pagina2.waitForSelector("#dashStats .stat");
+
+await test("de tweede computer ziet dezelfde voorraad", async () => {
+  await naar(pagina2, "voorraad");
+  const rij = await pagina2.locator("#tbodyVoorraad tr").first().textContent();
+  eis(rij.includes("Kartonnen doos"), "zelfde artikel");
+  eis(rij.includes("70"), "zelfde aantal, kreeg: " + rij.replace(/\s+/g," "));
+});
+
+await test("een boeking op pc 1 verschijnt vanzelf op pc 2", async () => {
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(pagina, "in");
+  await pagina.fill("#boekAantal", "5");
+  await pagina.click("#btnBoek");
+  await pagina2.waitForFunction(
+    () => (document.querySelector("#tbodyVoorraad")?.textContent || "").includes("75"),
+    null, { timeout: 8000 });
+});
+
+await test("twee mensen tegelijk boeken: geen enkele boeking gaat verloren", async () => {
+  /* pc 2 leest 75, pc 1 boekt 10 af, daarna boekt pc 2 er 10 bij vanaf zijn
+     eigen (oude) scherm. In de losse-bestandsversie zou pc 2 de 65 van pc 1
+     overschrijven. Nu rekent de server, dus komt er 75 uit. */
+  const id = await pagina.evaluate(() => db.artikelen[0].id);
+  await Promise.all([
+    pagina.evaluate(async (id) => {
+      await api("api/boekingen", { method:"POST", body:{ artikelId:id, type:"uit", aantal:10, door:"Jesse" } });
+    }, id),
+    pagina2.evaluate(async (id) => {
+      await api("api/boekingen", { method:"POST", body:{ artikelId:id, type:"in", aantal:10, door:"Anna" } });
+    }, id)
+  ]);
+  await pagina.waitForFunction(() => db.artikelen[0].aantal === 75, null, { timeout: 8000 });
+  const opServer = await (await fetch(URL + "api/state")).json();
+  eis(opServer.artikelen[0].aantal === 75, "server staat op 75, kreeg " + opServer.artikelen[0].aantal);
+});
+
+await test("wie er werkt is per computer, niet voor iedereen", async () => {
+  await naarInst(pagina2, "gebruikers");
+  await pagina2.fill("#nieuwGebruiker", "Anna");
+  await pagina2.click("#btnAddUser");
+  await pagina2.waitForFunction(() => document.querySelector("#userLijst").textContent.includes("Anna"));
+  await pagina2.selectOption("#actieveGebruiker", "Anna");
+  await pagina2.waitForFunction(() => document.querySelector("#actieveGebruiker").value === "Anna");
+  await pagina.waitForTimeout(600);
+  eis(await pagina.locator("#actieveGebruiker").inputValue() === "Jesse",
+      "pc 1 blijft Jesse, kreeg " + await pagina.locator("#actieveGebruiker").inputValue());
+});
+
+await test("besteld-tag zetten werkt op beide computers", async () => {
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(pagina, "correctie");
+  await pagina.fill("#boekAantal", "2");
+  await pagina.click("#btnBoek");
+  await pagina.waitForFunction(() => db.artikelen[0].aantal === 2);
+  await naar(pagina, "bestellijst");
+  await pagina.click("#tbodyBestel .btn.primary");
+  await pagina.waitForSelector("#ovBesteldTag.open");
+  await pagina.fill("#btNotitie", "besteld bij Verpakking BV");
+  await pagina.click("#btOk");
+  await pagina.waitForFunction(() => !!db.artikelen[0].besteld);
+  await pagina2.waitForFunction(() => !!db.artikelen[0].besteld, null, { timeout: 8000 });
+});
+
+await test("detailscherm toont de mutaties van het artikel", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  const t = await pagina.locator("#dtBody").textContent();
+  eis(t.includes("Mutaties van dit artikel"), "kopje aanwezig");
+  eis(/Mutaties van dit artikel \(\d+\)/.test(t), "met een aantal: " + (t.match(/Mutaties[^<]*/)||[])[0]);
+  eis(t.includes("Besteld"), "besteld-tag zichtbaar");
+  await pagina.click('#ovDetail [data-close]');
+});
+
+await test("+1 knop in het detailscherm boekt en werkt het scherm bij", async () => {
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  const voor = await pagina.evaluate(() => db.artikelen[0].aantal);
+  await pagina.click('#ovDetail button[title="Eén erbij"]');
+  await pagina.waitForFunction(v => db.artikelen[0].aantal === v + 1, voor);
+  await pagina.click('#ovDetail [data-close]');
+});
+
+await test("instellingen gelden voor iedereen", async () => {
+  await naarInst(pagina, "personalisatie");
+  await pagina.fill("#setBedrijf", "Magazijn Jansen");
+  await pagina.click("#btnInstOpslaan");
+  await pagina.waitForFunction(() => document.querySelector("#merkNaam").textContent === "Magazijn Jansen");
+  await pagina2.waitForFunction(
+    () => document.querySelector("#merkNaam").textContent === "Magazijn Jansen",
+    null, { timeout: 8000 });
+});
+
+await test("artikel verwijderen vraagt om bevestiging en werkt", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.click("#dtVerwijder");
+  await pagina.waitForSelector("#ovConfirm.open");
+  await pagina.click("#cfOk");
+  await pagina.waitForFunction(() => db.artikelen.length === 0);
+  const leeg = await pagina.locator("#tbodyVoorraad").textContent();
+  eis(leeg.includes("Nog geen artikelen"), "lege tabel");
+});
+
+await test("historie blijft staan na het verwijderen van het artikel", async () => {
+  await naar(pagina, "historie");
+  eis((await pagina.locator("#histSub").textContent()).match(/\d+ van \d+ mutaties/), "historie telt door");
+});
+
+await test("gegevens overleven een herstart van de browser", async () => {
+  const pagina3 = await (await browser.newContext()).newPage();
+  await pagina3.goto(URL);
+  await pagina3.waitForSelector("#dashStats .stat");
+  eis(await pagina3.locator("#merkNaam").textContent() === "Magazijn Jansen", "instellingen bewaard");
+  const n = await pagina3.evaluate(() => db.mutatiesTotaal);
+  eis(n > 5, "historie bewaard: " + n);
+  await pagina3.close();
+});
+
+await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
+  await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
+  await naarInst(pagina, "gebruikers");
+  await pagina.fill("#nieuwGebruiker", "Test");
+  await pagina.click("#btnAddUser");
+  await pagina.waitForSelector("#userErr.show");
+  const t = await pagina.locator("#userErr").textContent();
+  eis(t.includes("Geen verbinding"), "duidelijke melding, kreeg: " + t);
+});
+
+await test("er zijn geen javascriptfouten opgetreden", () => {
+  const echt = consoleFouten.filter(t => !/Failed to load resource|net::ERR|weg/.test(t));
+  eis(echt.length === 0, "fouten in de browser:\n     " + echt.join("\n     "));
+});
+
+console.log(`\nBrowser: ${goed} geslaagd, ${fout} mislukt`);
+fouten.forEach(([n, e]) => console.log(`  ✗ ${n}\n     ${e.message}`));
+
+await browser.close();
+s.close();
+db.sluit();
+fs.rmSync(map, { recursive:true, force:true });
+process.exit(fout ? 1 : 0);

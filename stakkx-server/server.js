@@ -1,0 +1,349 @@
+"use strict";
+/* =====================================================================
+   Stakkx — server
+   Draait op één computer in het magazijn. Collega's openen de app in hun
+   browser via het netwerkadres dat hieronder in beeld komt.
+
+   Starten:  node server.js
+   Stoppen:  Ctrl + C
+   ===================================================================== */
+
+/* Node meldt dat de ingebouwde SQLite "experimenteel" is. Dat klopt formeel,
+   maar het is dezelfde beproefde SQLite-bibliotheek. De melding zou de
+   gebruiker alleen maar ongerust maken, dus die filteren we weg. */
+process.removeAllListeners("warning");
+process.on("warning", w => { if(w.name !== "ExperimentalWarning") console.warn(w); });
+
+const http = require("node:http");
+const path = require("node:path");
+const fs   = require("node:fs");
+const os   = require("node:os");
+const db   = require("./db.js");
+const backup = require("./backup.js");
+
+const MAP      = __dirname;
+const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
+const DBFILE   = path.join(DATA, "stakkx.db");
+const POORT    = Number(process.env.PORT) || 3000;
+const MAX_BODY = 12 * 1024 * 1024;     // ruim genoeg voor een foto
+
+/* ---------------- Hulp ---------------- */
+
+function stuur(res, code, data, kop){
+  const body = Buffer.from(JSON.stringify(data));
+  res.writeHead(code, Object.assign({
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": body.length,
+    "Cache-Control": "no-store"
+  }, kop || {}));
+  res.end(body);
+}
+function fout(res, e){
+  const code = e && e.code >= 400 && e.code < 600 ? e.code : 500;
+  if(code >= 500) console.error("[fout]", e);
+  stuur(res, code, { fout: (e && e.message) || "Er ging iets mis op de server." });
+}
+
+function lees(req){
+  return new Promise((resolve, reject) => {
+    let n = 0; const delen = [];
+    req.on("data", d => {
+      n += d.length;
+      if(n > MAX_BODY){
+        reject(new db.Fout("Het verzoek is te groot (max 12 MB).", 413));
+        req.destroy();
+        return;
+      }
+      delen.push(d);
+    });
+    req.on("end", () => {
+      if(!delen.length) return resolve({});
+      try{ resolve(JSON.parse(Buffer.concat(delen).toString("utf8"))); }
+      catch(e){ reject(new db.Fout("Onleesbaar verzoek.", 400)); }
+    });
+    req.on("error", reject);
+  });
+}
+
+/* ---------------- Meeluisteren (server-sent events) ----------------
+   Elke browser houdt één lijntje open. Verandert er iets — op welke
+   computer dan ook — dan krijgt iedereen het nieuwe versienummer en
+   haalt de app de verse gegevens op. */
+
+const luisteraars = new Set();
+
+function meld(){
+  const v = db.versie();
+  const regel = `data: ${JSON.stringify({ versie: v })}\n\n`;
+  for(const res of luisteraars){
+    try{ res.write(regel); }catch(e){ luisteraars.delete(res); }
+  }
+}
+
+function stream(req, res){
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+  res.write("retry: 3000\n\n");
+  res.write(`data: ${JSON.stringify({ versie: db.versie() })}\n\n`);
+  luisteraars.add(res);
+  const klop = setInterval(() => { try{ res.write(": klop\n\n"); }catch(e){} }, 25000);
+  req.on("close", () => { clearInterval(klop); luisteraars.delete(res); });
+}
+
+/* ---------------- Statische bestanden ---------------- */
+
+const MIMES = {
+  ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8",
+  ".css":"text/css; charset=utf-8", ".png":"image/png", ".jpg":"image/jpeg",
+  ".svg":"image/svg+xml", ".ico":"image/x-icon", ".json":"application/json; charset=utf-8",
+  ".webmanifest":"application/manifest+json"
+};
+
+function bestand(res, naam){
+  const veilig = path.normalize(naam).replace(/^(\.\.[\\/])+/, "");
+  const p = path.join(MAP, "public", veilig);
+  if(!p.startsWith(path.join(MAP, "public"))) return stuur(res, 403, { fout: "Niet toegestaan." });
+  fs.readFile(p, (e, data) => {
+    if(e) return stuur(res, 404, { fout: "Niet gevonden." });
+    res.writeHead(200, {
+      "Content-Type": MIMES[path.extname(p).toLowerCase()] || "application/octet-stream",
+      "Content-Length": data.length,
+      "Cache-Control": "no-cache"
+    });
+    res.end(data);
+  });
+}
+
+/* ---------------- Routes ---------------- */
+
+async function route(req, res, url){
+  const p = url.pathname;
+  const m = req.method;
+  const deel = n => decodeURIComponent(p.split("/")[n] || "");
+
+  /* --- lezen --- */
+  if(p === "/api/state" && m === "GET")   return stuur(res, 200, db.state());
+  if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: db.versie() });
+  if(p === "/api/events" && m === "GET")  return stream(req, res);
+
+  if(p === "/api/volgende-sku" && m === "GET")
+    return stuur(res, 200, { sku: db.volgendeSku(url.searchParams.get("prefix")) });
+
+  if(p === "/api/mutaties" && m === "GET")
+    return stuur(res, 200, {
+      mutaties: db.mutaties(url.searchParams.get("limiet"), url.searchParams.get("offset")),
+      totaal: db.mutatiesTotaal()
+    });
+
+  if(p === "/api/gebruikers/tellingen" && m === "GET")
+    return stuur(res, 200, db.mutatiesPerGebruiker());
+
+  if(p.startsWith("/api/foto/") && m === "GET"){
+    const f = db.foto(deel(3));
+    if(!f) return stuur(res, 404, { fout: "Geen foto." });
+    const etag = `"f${f.versie}"`;
+    if(req.headers["if-none-match"] === etag){ res.writeHead(304); return res.end(); }
+    res.writeHead(200, {
+      "Content-Type": f.mime, "Content-Length": f.data.length,
+      "ETag": etag, "Cache-Control": "private, max-age=31536000"
+    });
+    return res.end(f.data);
+  }
+
+  if(p === "/api/backup.json" && m === "GET"){
+    const naam = `stakkx-backup-${new Date().toISOString().slice(0,10)}.json`;
+    const body = Buffer.from(JSON.stringify(db.backupJson(), null, 2));
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${naam}"`,
+      "Content-Length": body.length
+    });
+    return res.end(body);
+  }
+
+  /* --- schrijven --- */
+  if(/^\/api\/artikelen\/[^/]+\/mutaties$/.test(p) && m === "GET")
+    return stuur(res, 200, db.mutatiesVanArtikel(deel(3), url.searchParams.get("limiet")));
+
+  if(p === "/api/artikelen" && m === "POST"){
+    const v = await lees(req);
+    const uit = db.nieuwArtikel(v, v.door);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "PUT"){
+    const a = db.wijzigArtikel(deel(3), await lees(req));
+    meld();
+    return stuur(res, 200, { artikel: a, versie: db.versie() });
+  }
+
+  if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE"){
+    const n = db.verwijderArtikelen([deel(3)]);
+    meld();
+    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+  }
+
+  if(p === "/api/artikelen/verwijder" && m === "POST"){
+    const { ids } = await lees(req);
+    const n = db.verwijderArtikelen(ids);
+    meld();
+    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+  }
+
+  if(/^\/api\/artikelen\/[^/]+\/besteld$/.test(p) && (m === "POST" || m === "DELETE")){
+    const body = m === "POST" ? await lees(req) : {};
+    const a = db.zetBesteld(deel(3), m === "POST", body);
+    meld();
+    return stuur(res, 200, { artikel: a, versie: db.versie() });
+  }
+
+  if(p === "/api/boekingen" && m === "POST"){
+    const uit = db.boek(await lees(req));
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(p === "/api/mutaties/verwijder" && m === "POST"){
+    const { ids } = await lees(req);
+    const n = db.verwijderMutaties(ids);
+    meld();
+    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+  }
+
+  if(/^\/api\/mutaties\/[^/]+$/.test(p) && m === "DELETE"){
+    const n = db.verwijderMutaties([deel(3)]);
+    meld();
+    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+  }
+
+  if(p === "/api/gebruikers" && m === "POST"){
+    const { naam } = await lees(req);
+    const lijst = db.voegGebruikerToe(naam);
+    meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+  }
+
+  if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "PUT"){
+    const { naam } = await lees(req);
+    const uit = db.hernoemGebruiker(deel(3), naam);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "DELETE"){
+    const lijst = db.verwijderGebruiker(deel(3));
+    meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+  }
+
+  if(p === "/api/inst" && m === "PUT"){
+    const i = db.zetInst(await lees(req));
+    meld();
+    return stuur(res, 200, { inst: i, versie: db.versie() });
+  }
+
+  if(p === "/api/import/backup" && m === "POST"){
+    const body = await lees(req);
+    backup.maak(DBFILE, DATA, "voor-import");   // eerst de huidige stand veiligstellen
+    const uit = db.importeerBackup(body);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(p === "/api/import/rijen" && m === "POST"){
+    const { rijen } = await lees(req);
+    const uit = db.importeerRijen(rijen);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(p === "/api/wissen" && m === "POST"){
+    const { wat } = await lees(req);
+    backup.maak(DBFILE, DATA, "voor-wissen");
+    db.wis(wat);
+    meld();
+    return stuur(res, 200, { ok: true, versie: db.versie() });
+  }
+
+  if(p === "/api/backup/nu" && m === "POST"){
+    const naam = backup.maak(DBFILE, DATA, "handmatig");
+    return stuur(res, 200, { bestand: naam });
+  }
+
+  /* --- app zelf --- */
+  if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
+  if(!p.startsWith("/api/"))           return bestand(res, p.slice(1));
+
+  return stuur(res, 404, { fout: "Onbekend adres." });
+}
+
+/* ---------------- Starten ---------------- */
+
+function lanAdres(){
+  const netten = os.networkInterfaces();
+  for(const naam of Object.keys(netten)){
+    for(const n of netten[naam] || []){
+      if(n.family === "IPv4" && !n.internal) return n.address;
+    }
+  }
+  return "localhost";
+}
+
+function start(poort){
+  db.open(DBFILE);
+  backup.plan(DBFILE, DATA);
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
+    Promise.resolve()
+      .then(() => route(req, res, url))
+      .catch(e => { if(!res.headersSent) fout(res, e); else try{ res.end(); }catch(_){} });
+  });
+
+  server.on("error", e => {
+    if(e.code === "EADDRINUSE"){
+      console.error(`\n  Poort ${poort} is al in gebruik.`);
+      console.error(`  Draait Stakkx misschien al? Anders: start met een andere poort,`);
+      console.error(`  bijvoorbeeld  set PORT=3001 && node server.js\n`);
+      process.exit(1);
+    }
+    throw e;
+  });
+
+  server.listen(poort, "0.0.0.0", () => {
+    const ip = lanAdres();
+    const i = db.inst();
+    console.log("");
+    console.log("  " + (i.bedrijf || "Stakkx") + " draait.");
+    console.log("");
+    console.log("  Op deze computer :  http://localhost:" + poort);
+    console.log("  Voor collega's   :  http://" + ip + ":" + poort);
+    console.log("");
+    console.log("  Gegevens  : " + DBFILE);
+    console.log("  Back-ups  : " + path.join(DATA, "backups"));
+    console.log("");
+    console.log("  Laat dit venster open staan. Stoppen: Ctrl + C");
+    console.log("");
+  });
+
+  const stop = () => {
+    console.log("\n  Afsluiten — laatste back-up maken...");
+    try{ backup.maak(DBFILE, DATA, "afsluiten"); }catch(e){}
+    for(const res of luisteraars){ try{ res.end(); }catch(e){} }
+    server.close(() => { db.sluit(); process.exit(0); });
+    setTimeout(() => process.exit(0), 1500).unref();
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+
+  return server;
+}
+
+if(require.main === module) start(POORT);
+
+module.exports = { start, route, meld };
