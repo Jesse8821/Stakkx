@@ -114,21 +114,55 @@ test("besteld-tag aan en uit", () => {
   eis(!b.besteld, "tag staat uit");
 });
 
+const namen = () => db.gebruikers().map(g => g.naam);
+
 test("gebruikers toevoegen, hernoemen en verwijderen", () => {
-  db.voegGebruikerToe("Jesse");
-  db.voegGebruikerToe("Anna");
-  eisGelijk(db.gebruikers(), ["Anna","Jesse"], "alfabetisch");
+  db.voegGebruikerToe("Jesse", "1234", "beheerder");
+  db.voegGebruikerToe("Anna", "5678");
+  eisGelijk(namen(), ["Anna","Jesse"], "alfabetisch");
   const r = db.hernoemGebruiker("Jesse", "Jesse Walter");
   eis(r.aangepast > 0, "mutaties meegenomen: " + r.aangepast);
-  eis(db.gebruikers().includes("Jesse Walter"), "nieuwe naam staat er");
+  eis(namen().includes("Jesse Walter"), "nieuwe naam staat er");
   db.verwijderGebruiker("Anna");
-  eis(!db.gebruikers().includes("Anna"), "Anna weg");
+  eis(!namen().includes("Anna"), "Anna weg");
 });
 
 test("naam met apostrof werkt", () => {
-  db.voegGebruikerToe("O'Brien");
-  eis(db.gebruikers().includes("O'Brien"), "O'Brien toegevoegd");
-  return eisFout(() => db.voegGebruikerToe("o'brien"), "staat al");
+  db.voegGebruikerToe("O'Brien", "1111");
+  eis(namen().includes("O'Brien"), "O'Brien toegevoegd");
+  return eisFout(() => db.voegGebruikerToe("o'brien", "2222"), "staat al");
+});
+
+test("een pincode wordt versleuteld bewaard en is te controleren", () => {
+  db.voegGebruikerToe("Pino", "246810");
+  const rij = db.gebruiker("Pino");
+  eis(!String(rij.pincode).includes("246810"), "de pincode staat niet leesbaar in de database");
+  eis(db.pincodeKlopt("246810", rij.pincode), "de juiste pincode wordt herkend");
+  eis(!db.pincodeKlopt("246811", rij.pincode), "een verkeerde pincode wordt geweigerd");
+  eisGelijk(db.hashPincode("1234") === db.hashPincode("1234"), false,
+    "twee keer dezelfde pincode levert een andere versleutelde tekst op (eigen zoutje)");
+});
+
+test("inloggen, sessie en uitloggen", () => {
+  db.voegGebruikerToe("Sanne", "4321");
+  const s = db.inloggen("Sanne", "4321");
+  eisGelijk(db.sessie(s.token).naam, "Sanne", "sessie hoort bij Sanne");
+  db.uitloggen(s.token);
+  eisGelijk(db.sessie(s.token), null, "na uitloggen is de sleutel niets meer waard");
+  eisGelijk(db.sessie("verzonnen-sleutel"), null, "een verzonnen sleutel werkt niet");
+});
+
+test("een verkeerde pincode wordt geweigerd", () =>
+  eisFout(() => db.inloggen("Sanne", "0000"), "klopt niet"));
+
+test("een pincode moet 4 tot 6 cijfers hebben", async () => {
+  await eisFout(() => db.voegGebruikerToe("Kort", "123"), "4 tot 6 cijfers");
+  await eisFout(() => db.voegGebruikerToe("Lang", "1234567"), "4 tot 6 cijfers");
+  await eisFout(() => db.voegGebruikerToe("Letters", "abcd"), "4 tot 6 cijfers");
+});
+
+test("de laatste beheerder blijft beheerder", async () => {
+  await eisFout(() => db.zetRol("Jesse Walter", "medewerker"), "minstens één beheerder");
 });
 
 test("instellingen bewaren en teruglezen", () => {
@@ -186,7 +220,9 @@ test("back-up van de oude losse versie (data-urls, gebruiker als tekst) werkt", 
   eis(r.artikelen === 2, "beide artikelen erin, ook de dubbele SKU");
   const skus = db.artikelen().map(a => a.sku).sort();
   eisGelijk(skus, ["OUD-1","OUD-1-2"], "dubbele SKU krijgt een achtervoegsel");
-  eis(db.gebruikers().includes("Kees"), "gebruiker uit het oude veld overgenomen");
+  eis(db.gebruikers().some(g => g.naam === "Kees"), "gebruiker uit het oude veld overgenomen");
+  eis(db.tijdelijkePincodes()["Kees"], "Kees krijgt een tijdelijke pincode zodat hij kan inloggen");
+  eis(db.aantalBeheerders() >= 1, "er is altijd een beheerder na het terugzetten van een back-up");
   eis(db.artikelen().find(a => a.sku === "OUD-1").foto !== "", "foto meegekomen");
 });
 

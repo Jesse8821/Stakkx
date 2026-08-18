@@ -13,8 +13,9 @@ try{
   console.error("  Installeer Node.js 22 of nieuwer via https://nodejs.org en start opnieuw.\n");
   process.exit(1);
 }
-const path = require("node:path");
-const fs   = require("node:fs");
+const path   = require("node:path");
+const fs     = require("node:fs");
+const crypto = require("node:crypto");
 
 const STD_INST = {
   bedrijf: "Stakkx",
@@ -25,7 +26,8 @@ const STD_INST = {
   skuStart: 1001,
   lbMagazijn: "Magazijn",
   lbStelling: "Stelling",
-  lbVak: "Vak"
+  lbVak: "Vak",
+  sessieUren: 8            // na hoeveel uur zonder werken je opnieuw moet inloggen
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -143,6 +145,40 @@ const MIGRATIES = [
     doe(){
       db.exec("CREATE INDEX IF NOT EXISTS ix_mut_art_tijd ON mutaties(artikel_id, tijd DESC)");
     }
+  },
+  {
+    v: 3,
+    naam: "inloggen met een pincode",
+    doe(){
+      kolomErbij("gebruikers", "pincode",    "pincode TEXT NOT NULL DEFAULT ''");
+      kolomErbij("gebruikers", "rol",        "rol TEXT NOT NULL DEFAULT 'medewerker'");
+      kolomErbij("gebruikers", "tijdelijk",  "tijdelijk INTEGER NOT NULL DEFAULT 0");
+      kolomErbij("gebruikers", "aangemaakt", "aangemaakt TEXT NOT NULL DEFAULT ''");
+      kolomErbij("gebruikers", "mislukt",    "mislukt INTEGER NOT NULL DEFAULT 0");
+      kolomErbij("gebruikers", "wacht_tot",  "wacht_tot TEXT");
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS sessies (
+          token     TEXT PRIMARY KEY,
+          gebruiker TEXT NOT NULL,
+          gemaakt   TEXT NOT NULL,
+          gezien    TEXT NOT NULL,
+          verloopt  TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_ses_geb ON sessies(gebruiker);
+      `);
+      /* Iedereen die er al was, krijgt een tijdelijke pincode. Die staat op het
+         inlogscherm en in het serververster, zodat niemand buitengesloten raakt.
+         Bij de eerste keer inloggen moet hij gewijzigd worden. */
+      gevenTijdelijkePincodes();
+      /* Zonder beheerder kan niemand meer bij de instellingen. Jesse is de
+         eigenaar; bestaat die naam niet, dan wordt de eerste gebruiker het. */
+      const namen = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").all().map(r => r.naam);
+      const albeheerder = db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
+      if(!albeheerder && namen.length){
+        const baas = namen.find(n => n.toLowerCase() === "jesse") || namen[0];
+        db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(baas);
+      }
+    }
   }
 ];
 
@@ -208,8 +244,10 @@ function transactie(fn){
   }
 }
 
+/* Een fout met een leesbare Nederlandse melding. Staat er een veldnaam bij,
+   dan zet het scherm de melding onder het juiste invoervak. */
 class Fout extends Error {
-  constructor(melding, code){ super(melding); this.code = code || 400; }
+  constructor(melding, code, veld){ super(melding); this.code = code || 400; this.veld = veld || null; }
 }
 
 const tekst = v => v === null || v === undefined ? "" : String(v);
@@ -504,22 +542,113 @@ function verwijderMutaties(ids){
   });
 }
 
-/* ---------------- Gebruikers ---------------- */
+/* ---------------- Gebruikers, pincodes en sessies ----------------
+   Elke medewerker heeft een eigen pincode van 4 tot 6 cijfers. Die wordt
+   nooit als leesbare tekst bewaard: er gaat een willekeurig "zoutje" bij en
+   daarna door scrypt heen — een rekenmethode die expres traag is, zodat
+   uitproberen niet loont. Uit de opgeslagen tekst is de pincode niet terug
+   te rekenen. scrypt zit in Node zelf, dus er hoeft niets geïnstalleerd te
+   worden; dat houdt de installatie op de magazijncomputer een dubbelklik. */
 
-function gebruikers(){
-  return db.prepare("SELECT naam FROM gebruikers").all()
-           .map(r => r.naam)
-           .sort((a,b) => a.localeCompare(b,"nl"));
+const SCRYPT = { N: 16384, r: 8, p: 1, len: 32 };
+
+function hashPincode(pincode){
+  const zout = crypto.randomBytes(16);
+  const h = crypto.scryptSync(String(pincode), zout, SCRYPT.len,
+    { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${zout.toString("base64")}$${h.toString("base64")}`;
 }
 
-function voegGebruikerToe(naam){
+/* Vergelijken gebeurt met timingSafeEqual: dan verraadt de tijd die het kost
+   niet hoeveel cijfers er goed waren. */
+function pincodeKlopt(pincode, opgeslagen){
+  const d = String(opgeslagen || "").split("$");
+  if(d.length !== 6 || d[0] !== "scrypt") return false;
+  try{
+    const zout = Buffer.from(d[4], "base64");
+    const doel = Buffer.from(d[5], "base64");
+    const h = crypto.scryptSync(String(pincode), zout, doel.length,
+      { N: Number(d[1]), r: Number(d[2]), p: Number(d[3]), maxmem: 64 * 1024 * 1024 });
+    return h.length === doel.length && crypto.timingSafeEqual(h, doel);
+  }catch(e){ return false; }
+}
+
+function controleerPincode(pincode){
+  const p = String(pincode == null ? "" : pincode).trim();
+  if(!/^[0-9]{4,6}$/.test(p))
+    throw new Fout("Een pincode bestaat uit 4 tot 6 cijfers.", 400, "pincode");
+  return p;
+}
+
+function nieuwePincode(){
+  /* Zes cijfers, echt willekeurig. Niet beginnend met 0, zodat hij nergens
+     als getal een cijfer kwijtraakt. */
+  return String(crypto.randomInt(100000, 999999));
+}
+
+/* Tijdelijke pincodes komen in meta te staan zodat het inlogscherm ze kan
+   tonen. Zodra iemand zijn pincode wijzigt, verdwijnt hij daar weer uit. */
+function tijdelijkePincodes(){
+  try{
+    const o = JSON.parse(meta("tijdelijkePincodes") || "{}");
+    return o && typeof o === "object" ? o : {};
+  }catch(e){ return {}; }
+}
+function zetTijdelijkePincode(naam, pincode){
+  const o = tijdelijkePincodes();
+  if(pincode) o[naam] = pincode; else delete o[naam];
+  zetMeta("tijdelijkePincodes", JSON.stringify(o));
+}
+function vergeetTijdelijkePincode(naam){ zetTijdelijkePincode(naam, null); }
+
+/* Iedereen zonder pincode er eentje geven (bij het bijwerken en na het
+   terugzetten van een oude back-up). */
+function gevenTijdelijkePincodes(){
+  const zonder = db.prepare("SELECT naam FROM gebruikers WHERE pincode = '' OR pincode IS NULL").all();
+  const o = tijdelijkePincodes();
+  for(const r of zonder){
+    const pin = nieuwePincode();
+    db.prepare("UPDATE gebruikers SET pincode = ?, tijdelijk = 1 WHERE naam = ?")
+      .run(hashPincode(pin), r.naam);
+    o[r.naam] = pin;
+  }
+  if(zonder.length) zetMeta("tijdelijkePincodes", JSON.stringify(o));
+  return zonder.map(r => r.naam);
+}
+
+function rijNaarGebruiker(r){
+  return {
+    naam: r.naam,
+    rol: r.rol === "beheerder" ? "beheerder" : "medewerker",
+    tijdelijk: !!r.tijdelijk
+  };
+}
+
+/* De lijst met namen zoals de app hem gebruikt. */
+function gebruikers(){
+  return db.prepare("SELECT naam, rol, tijdelijk FROM gebruikers").all()
+           .map(rijNaarGebruiker)
+           .sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
+}
+function gebruiker(naam){
+  const r = db.prepare("SELECT * FROM gebruikers WHERE lower(naam) = lower(?)").get(tekst(naam));
+  return r || null;
+}
+function aantalBeheerders(){
+  return db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
+}
+
+function voegGebruikerToe(naam, pincode, rol){
   const n = tekst(naam).trim();
-  if(!n) throw new Fout("Vul een naam in.");
-  if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.");
+  if(!n) throw new Fout("Vul een naam in.", 400, "naam");
+  if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
+  const p = controleerPincode(pincode);
+  const r = rol === "beheerder" ? "beheerder" : "medewerker";
   return transactie(() => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?)").get(n);
-    if(bestaat) throw new Fout(`${n} staat al in de lijst.`, 409);
-    db.prepare("INSERT INTO gebruikers(naam) VALUES(?)").run(n);
+    if(bestaat) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
+    db.prepare("INSERT INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt) VALUES(?,?,?,0,?)")
+      .run(n, hashPincode(p), r, nu());
     bumpVersie();
     return gebruikers();
   });
@@ -527,25 +656,74 @@ function voegGebruikerToe(naam){
 
 function hernoemGebruiker(oud, nieuw){
   const n = tekst(nieuw).trim();
-  if(!n) throw new Fout("De naam mag niet leeg zijn.");
+  if(!n) throw new Fout("De naam mag niet leeg zijn.", 400, "naam");
+  if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
   return transactie(() => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE naam = ?").get(oud);
     if(!bestaat) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
     const dubbel = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?) AND naam <> ?").get(n, oud);
-    if(dubbel) throw new Fout(`${n} staat al in de lijst.`, 409);
+    if(dubbel) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
     db.prepare("UPDATE gebruikers SET naam = ? WHERE naam = ?").run(n, oud);
     // historie meenemen zodat oude mutaties bij dezelfde persoon blijven horen
     db.prepare("UPDATE mutaties SET door = ? WHERE trim(door) = ?").run(n, oud);
     const aangepast = db.prepare("SELECT changes() c").get().c;
     db.prepare("UPDATE artikelen SET besteld_door = ? WHERE besteld_door = ?").run(n, oud);
+    db.prepare("UPDATE sessies SET gebruiker = ? WHERE gebruiker = ?").run(n, oud);
+    const tp = tijdelijkePincodes();
+    if(tp[oud]){ tp[n] = tp[oud]; delete tp[oud]; zetMeta("tijdelijkePincodes", JSON.stringify(tp)); }
     bumpVersie();
     return { gebruikers: gebruikers(), aangepast };
   });
 }
 
+/* Rol wisselen. De laatste beheerder mag niet verdwijnen, anders komt er
+   niemand meer bij de instellingen. */
+function zetRol(naam, rol){
+  const r = rol === "beheerder" ? "beheerder" : "medewerker";
+  return transactie(() => {
+    const g = gebruiker(naam);
+    if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+    if(g.rol === "beheerder" && r !== "beheerder" && aantalBeheerders() <= 1)
+      throw new Fout("Er moet minstens één beheerder blijven.", 409);
+    db.prepare("UPDATE gebruikers SET rol = ? WHERE naam = ?").run(r, g.naam);
+    bumpVersie();
+    return gebruikers();
+  });
+}
+
+/* Pincode zetten. tijdelijk = true betekent: bij de eerste keer inloggen
+   moet hij gewijzigd worden. */
+function zetPincode(naam, pincode, { tijdelijk = false } = {}){
+  const p = controleerPincode(pincode);
+  return transactie(() => {
+    const g = gebruiker(naam);
+    if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+    db.prepare("UPDATE gebruikers SET pincode = ?, tijdelijk = ?, mislukt = 0, wacht_tot = NULL WHERE naam = ?")
+      .run(hashPincode(p), tijdelijk ? 1 : 0, g.naam);
+    if(tijdelijk) zetTijdelijkePincode(g.naam, p);
+    else vergeetTijdelijkePincode(g.naam);
+    bumpVersie();
+    return gebruikers();
+  });
+}
+
+/* Iemand een nieuwe tijdelijke pincode geven (beheerder helpt een collega
+   die de zijne kwijt is). De code komt terug zodat hij te lezen is. */
+function resetPincode(naam){
+  const pin = nieuwePincode();
+  zetPincode(naam, pin, { tijdelijk: true });
+  return pin;
+}
+
 function verwijderGebruiker(naam){
   return transactie(() => {
-    db.prepare("DELETE FROM gebruikers WHERE naam = ?").run(tekst(naam));
+    const g = gebruiker(naam);
+    if(!g) return gebruikers();
+    if(g.rol === "beheerder" && aantalBeheerders() <= 1)
+      throw new Fout("Dit is de laatste beheerder — maak eerst iemand anders beheerder.", 409);
+    db.prepare("DELETE FROM gebruikers WHERE naam = ?").run(g.naam);
+    db.prepare("DELETE FROM sessies WHERE gebruiker = ?").run(g.naam);
+    vergeetTijdelijkePincode(g.naam);
     bumpVersie();
     return gebruikers();
   });
@@ -556,6 +734,98 @@ function mutatiesPerGebruiker(){
   db.prepare("SELECT trim(door) d, count(*) n FROM mutaties GROUP BY trim(door)")
     .all().forEach(r => { uit[r.d] = r.n; });
   return uit;
+}
+
+/* ---------------- Inloggen en sessies ----------------
+   Na het inloggen krijgt de browser een sleutel in een cookie. Die sleutel
+   staat ook in de database, met een vervalmoment. Bij elke handeling schuift
+   dat moment op; blijft het scherm een tijd onaangeroerd, dan verloopt de
+   sessie en moet er opnieuw ingelogd worden. */
+
+const MAX_MISLUKT = 5;          // zoveel misgeklikte pincodes achter elkaar
+const WACHT_MIN   = 1;          // en dan een minuut wachten
+
+function sessieUren(){
+  const u = Number(inst().sessieUren);
+  return Number.isFinite(u) && u > 0 ? Math.min(u, 24 * 30) : STD_INST.sessieUren;
+}
+function overUren(uren){
+  return new Date(Date.now() + uren * 3600 * 1000).toISOString();
+}
+
+function ruimSessiesOp(){
+  db.prepare("DELETE FROM sessies WHERE verloopt < ?").run(nu());
+}
+
+function inloggen(naam, pincode){
+  const g = gebruiker(naam);
+  const straf = () => { throw new Fout("Die pincode klopt niet.", 401, "pincode"); };
+  if(!g){
+    /* Even lang wachten als bij een bestaande naam, zodat niet te merken is
+       welke namen bestaan. */
+    hashPincode(String(pincode || ""));
+    straf();
+  }
+  if(g.wacht_tot && g.wacht_tot > nu()){
+    const sec = Math.max(1, Math.ceil((new Date(g.wacht_tot) - new Date()) / 1000));
+    throw new Fout(`Te vaak mis geklikt. Probeer het over ${sec} seconden nog eens.`, 429, "pincode");
+  }
+  if(!pincodeKlopt(pincode, g.pincode)){
+    const n = (Number(g.mislukt) || 0) + 1;
+    const wacht = n >= MAX_MISLUKT ? overUren(WACHT_MIN / 60) : null;
+    db.prepare("UPDATE gebruikers SET mislukt = ?, wacht_tot = ? WHERE naam = ?")
+      .run(n >= MAX_MISLUKT ? 0 : n, wacht, g.naam);
+    if(wacht) throw new Fout(`Te vaak mis geklikt. Probeer het over ${WACHT_MIN * 60} seconden nog eens.`, 429, "pincode");
+    straf();
+  }
+  return transactie(() => {
+    db.prepare("UPDATE gebruikers SET mislukt = 0, wacht_tot = NULL WHERE naam = ?").run(g.naam);
+    ruimSessiesOp();
+    const token = crypto.randomBytes(24).toString("base64url");
+    const t = nu();
+    db.prepare("INSERT INTO sessies(token,gebruiker,gemaakt,gezien,verloopt) VALUES(?,?,?,?,?)")
+      .run(token, g.naam, t, t, overUren(sessieUren()));
+    return { token, gebruiker: rijNaarGebruiker(g), uren: sessieUren() };
+  });
+}
+
+/* Hoort deze sleutel bij een geldige sessie? Zo ja, schuift het vervalmoment op. */
+function sessie(token){
+  const t = tekst(token);
+  if(!t) return null;
+  const r = db.prepare("SELECT * FROM sessies WHERE token = ?").get(t);
+  if(!r) return null;
+  if(r.verloopt <= nu()){
+    db.prepare("DELETE FROM sessies WHERE token = ?").run(t);
+    return null;
+  }
+  const g = gebruiker(r.gebruiker);
+  if(!g){
+    db.prepare("DELETE FROM sessies WHERE token = ?").run(t);
+    return null;
+  }
+  db.prepare("UPDATE sessies SET gezien = ?, verloopt = ? WHERE token = ?")
+    .run(nu(), overUren(sessieUren()), t);
+  return rijNaarGebruiker(g);
+}
+
+function uitloggen(token){
+  db.prepare("DELETE FROM sessies WHERE token = ?").run(tekst(token));
+  return true;
+}
+
+/* Eigen pincode wijzigen: de oude moet erbij, behalve als hij tijdelijk was
+   (dan is die code net op het scherm getoond en dwingen we de wijziging af). */
+function wijzigEigenPincode(naam, oud, nieuw){
+  const g = gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  if(!g.tijdelijk && !pincodeKlopt(oud, g.pincode))
+    throw new Fout("Je huidige pincode klopt niet.", 401, "oud");
+  const p = controleerPincode(nieuw);
+  if(pincodeKlopt(p, g.pincode) && !g.tijdelijk)
+    throw new Fout("Kies een andere pincode dan je huidige.", 400, "nieuw");
+  zetPincode(g.naam, p, { tijdelijk: false });
+  return gebruikers();
 }
 
 /* ---------------- Instellingen ---------------- */
@@ -577,7 +847,8 @@ function zetInst(v){
     skuStart:   Number(v.skuStart) > 0 ? Math.floor(Number(v.skuStart)) : huidig.skuStart,
     lbMagazijn: tekst(v.lbMagazijn).trim() || STD_INST.lbMagazijn,
     lbStelling: tekst(v.lbStelling).trim() || STD_INST.lbStelling,
-    lbVak:      tekst(v.lbVak).trim()      || STD_INST.lbVak
+    lbVak:      tekst(v.lbVak).trim()      || STD_INST.lbVak,
+    sessieUren: Number(v.sessieUren) > 0 ? Math.min(Math.floor(Number(v.sessieUren)), 720) : huidig.sessieUren
   };
   return transactie(() => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }
@@ -593,7 +864,8 @@ function state(){
     mutatieVenster: MUT_VENSTER,
     gebruikers: gebruikers(),
     volgnr: Number(meta("volgnr")) || 1,
-    inst: inst()
+    inst: inst(),
+    schemaversie: schemaVersie()
   };
 }
 
@@ -615,7 +887,10 @@ function backupJson({ metFotos = true } = {}){
     gemaakt: nu(),
     artikelen: arts,
     mutaties: mutaties(1000000, 0),
-    gebruikers: gebruikers(),
+    /* Rol en (versleutelde) pincode gaan mee, anders staat iedereen na het
+       terugzetten van een back-up buiten. */
+    gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode FROM gebruikers").all()
+                  .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk, pincode: r.pincode })),
     volgnr: Number(meta("volgnr")) || 1,
     inst: inst()
   };
@@ -628,7 +903,11 @@ function backupJson({ metFotos = true } = {}){
 function importeerBackup(p){
   if(!p || !Array.isArray(p.artikelen)) throw new Fout("Dit bestand is geen Stakkx-back-up.");
   return transactie(() => {
-    db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen; DELETE FROM gebruikers;");
+    /* Artikelen, foto's en historie gaan eruit en komen uit de back-up terug.
+       De gebruikerslijst blijft staan: pincodes en rollen zijn geen
+       magazijngegevens, en wie ze weggooit sluit iedereen buiten. Namen uit
+       de back-up die hier nog niet bestaan komen er hieronder bij. */
+    db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
 
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
@@ -672,17 +951,40 @@ function importeerBackup(p){
               tekst(m.door) || "—", tekst(m.notitie), tekst(m.tijd) || nu());
     }
 
-    const inG = db.prepare("INSERT OR IGNORE INTO gebruikers(naam) VALUES(?)");
-    const namen = new Set();
+    /* Gebruikers. Oude back-ups bevatten alleen namen; nieuwere ook de rol en
+       de versleutelde pincode. Wat we niet weten, vullen we aan met een
+       tijdelijke pincode die op het inlogscherm te zien is — zo sluit het
+       terugzetten van een back-up nooit iedereen buiten. */
+    const inG = db.prepare(
+      "INSERT OR IGNORE INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt) VALUES(?,?,?,?,?)");
+    const namen = new Map();
+    const onthoud = (naam, extra) => {
+      const n = tekst(naam).trim();
+      if(!n) return;
+      const b = namen.get(n.toLowerCase());
+      namen.set(n.toLowerCase(), Object.assign({ naam: n }, b, extra || {}));
+    };
     (Array.isArray(p.gebruikers) ? p.gebruikers : []).forEach(g => {
-      if(typeof g === "string" && g.trim()) namen.add(g.trim());
+      if(typeof g === "string") onthoud(g);
+      else if(g && typeof g === "object")
+        onthoud(g.naam, {
+          rol: g.rol === "beheerder" ? "beheerder" : "medewerker",
+          pincode: /^scrypt\$/.test(String(g.pincode||"")) ? g.pincode : "",
+          tijdelijk: g.tijdelijk ? 1 : 0
+        });
     });
-    if(typeof p.gebruiker === "string" && p.gebruiker.trim()) namen.add(p.gebruiker.trim());
+    if(typeof p.gebruiker === "string") onthoud(p.gebruiker);
     // namen die alleen in de historie voorkomen halen we er ook bij
     db.prepare("SELECT DISTINCT trim(door) d FROM mutaties").all().forEach(r => {
-      if(r.d && r.d !== "—") namen.add(r.d);
+      if(r.d && r.d !== "—") onthoud(r.d);
     });
-    namen.forEach(g => inG.run(g));
+    namen.forEach(g => inG.run(g.naam, g.pincode || "", g.rol || "medewerker",
+                               g.pincode ? (g.tijdelijk || 0) : 1, nu()));
+    gevenTijdelijkePincodes();
+    if(!aantalBeheerders()){
+      const eerste = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").get();
+      if(eerste) db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(eerste.naam);
+    }
 
     zetMeta("volgnr", Number(p.volgnr) > 0 ? Math.floor(Number(p.volgnr)) : n + 1);
     if(p.inst && typeof p.inst === "object")
@@ -752,7 +1054,10 @@ module.exports = {
   volgendeSku, foto,
   boek, boekEen, zetBesteld,
   mutaties, mutatiesVanArtikel, mutatiesTotaal, verwijderMutaties, mutatiesPerGebruiker,
-  gebruikers, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
+  gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
+  zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
+  inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,
+  tijdelijkePincodes, gevenTijdelijkePincodes, hashPincode, pincodeKlopt,
   inst, zetInst, state, backupJson,
   importeerBackup, importeerRijen, wis
 };

@@ -49,6 +49,8 @@
   html[data-thema="licht"] .nav-btn.active{color:var(--accent);font-weight:640}
   html[data-thema="licht"] .zk:hover,html[data-thema="licht"] .zk.sel{background:var(--accent-dim)}
   *{box-sizing:border-box;margin:0;padding:0}
+  /* hidden moet het altijd winnen, ook van display:flex hieronder */
+  [hidden]{display:none!important}
   body{
     background:var(--bg);color:var(--text);font-family:var(--font);
     font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
@@ -420,6 +422,45 @@
     .grid2,.grid3{grid-template-columns:1fr}
   }
 
+/* --- inlogscherm --- */
+.inlog{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;
+  align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.inlog[hidden]{display:none}
+.inlog-kaart{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:26px 24px 22px;margin:auto}
+.inlog-merk{font-size:22px;font-weight:680;display:flex;align-items:center;gap:9px;letter-spacing:-.3px}
+.inlog-merk .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.inlog-sub{color:var(--text-dim);font-size:13.5px;margin:6px 0 18px}
+.inlog-namen{display:flex;flex-direction:column;gap:8px}
+.naamknop{display:flex;align-items:center;gap:11px;width:100%;padding:13px 15px;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:16px;font-weight:600;text-align:left}
+.naamknop:hover{border-color:var(--accent);background:var(--rij-hover)}
+.naamknop .rond{width:34px;height:34px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:0 0 auto}
+.naamknop .rol{margin-left:auto;font-size:11.5px;color:var(--text-dim);font-weight:500}
+.inlog-wie{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:640;margin:14px 0 4px}
+.pin-punten{display:flex;gap:10px;justify-content:center;margin:16px 0 14px;min-height:18px}
+.pin-punt{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);background:none}
+.pin-punt.vol{background:var(--accent);border-color:var(--accent)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.pin-pad button{height:56px;font-size:21px;font-weight:640;border-radius:11px;border:1px solid var(--border);
+  background:var(--surface-2);cursor:pointer;font-variant-numeric:tabular-nums}
+.pin-pad button:hover{background:var(--rij-hover);border-color:var(--text-dim)}
+.pin-pad button.ok{background:var(--accent);border-color:var(--accent);color:var(--op-accent)}
+.pin-pad button.klein{font-size:16px}
+.inlog-tijdelijk{margin-top:18px;background:var(--warn-bg);border:1px solid var(--warn);
+  border-radius:10px;padding:12px 14px;font-size:13px}
+.inlog-tijdelijk h4{font-size:13px;margin-bottom:6px;color:var(--warn)}
+.inlog-tijdelijk .rij{display:flex;justify-content:space-between;gap:12px;padding:2px 0;
+  font-variant-numeric:tabular-nums}
+.inlog-tijdelijk .code{font-family:ui-monospace,Menlo,monospace;font-weight:700}
+.wie-ben-ik{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:2px 2px 0}
+.wie-ben-ik .rond{width:26px;height:26px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
+.wie-ben-ik .rol{font-size:10.5px;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.mini-knoppen{display:flex;gap:6px;flex-wrap:wrap}
+.mini-knoppen .btn{padding:4px 9px;font-size:12px}
+
 /* --- verbinding met de server --- */
 .verb{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-dim);
   padding:6px 2px 2px;letter-spacing:.2px}
@@ -466,9 +507,18 @@
       <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic">✕</span>Gegevens wissen</button>
     </nav>
     <div class="sidebar-foot">
-      <label style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.7px;font-weight:650">Ingelogd als</label>
-      <select class="field" id="actieveGebruiker" style="padding:7px 9px;font-size:13.5px"></select>
-      <button class="nav-btn" data-page="instellingen" style="margin-top:2px"><span class="ic">⚙</span>Instellingen</button>
+      <div class="wie-ben-ik" id="wieBenIk">
+        <span class="rond" id="wieLetter">?</span>
+        <span>
+          <span id="wieNaam">—</span>
+          <span class="rol" id="wieRol"></span>
+        </span>
+      </div>
+      <div class="mini-knoppen">
+        <button class="btn" id="btnPincode">Pincode wijzigen</button>
+        <button class="btn" id="btnUitloggen">Uitloggen</button>
+      </div>
+      <button class="nav-btn" data-page="instellingen" id="navInstellingen" style="margin-top:2px"><span class="ic">⚙</span>Instellingen</button>
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst">Verbonden</span></div>
     </div>
   </aside>
@@ -587,7 +637,8 @@
           </div>
           <div class="inp">
             <label>Uitgevoerd door</label>
-            <select class="field" id="boekDoor"></select>
+            <div class="field" id="boekDoor" style="background:var(--surface);color:var(--text-dim)">—</div>
+            <div class="hint">Dit is de naam waarmee je bent ingelogd; die komt in de historie te staan.</div>
           </div>
           <div class="inp">
             <label>Notitie <span style="font-weight:400">(optioneel)</span></label>
@@ -731,6 +782,22 @@
           Volgend nieuw artikel krijgt: <span class="mono" id="skuVoorbeeld"></span>
         </div>
 
+        <div class="scheiding" style="max-width:640px"><span>Inloggen</span></div>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label>Automatisch uitloggen na</label>
+            <select class="field" id="setSessie">
+              <option value="1">1 uur</option>
+              <option value="4">4 uur</option>
+              <option value="8">8 uur (een werkdag)</option>
+              <option value="12">12 uur</option>
+              <option value="24">1 dag</option>
+              <option value="168">1 week</option>
+            </select>
+            <div class="hint">Zonder handelingen. Daarna moet de pincode opnieuw ingetoetst worden.</div>
+          </div>
+        </div>
+
         <div class="scheiding" style="max-width:640px"><span>Namen van locatievelden</span></div>
         <div class="grid3" style="max-width:640px">
           <div class="inp">
@@ -758,11 +825,29 @@
 
       <div class="card inst-sectie" data-inst="gebruikers" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
-          De medewerkers die voorraad mogen boeken. Wie er actief is kies je linksonder in de zijbalk;
-          die naam komt bij elke mutatie in de historie te staan.
+          De medewerkers die mogen inloggen en voorraad boeken. Iedereen logt in met een eigen pincode;
+          die naam komt bij elke mutatie in de historie te staan. Een <strong>beheerder</strong> mag er
+          bovendien bij de instellingen, het importeren, de back-ups en het wissen.
         </p>
-        <div style="display:flex;gap:9px;max-width:460px;margin-bottom:14px">
-          <input class="field" id="nieuwGebruiker" placeholder="Naam van de medewerker" style="flex:1">
+        <div class="grid3" style="max-width:640px;align-items:end">
+          <div class="inp">
+            <label>Naam</label>
+            <input class="field" id="nieuwGebruiker" placeholder="Naam van de medewerker">
+          </div>
+          <div class="inp">
+            <label>Pincode (4–6 cijfers)</label>
+            <input class="field mono" id="nieuwPincode" inputmode="numeric" autocomplete="off"
+                   maxlength="6" placeholder="bv. 4821">
+          </div>
+          <div class="inp">
+            <label>Rol</label>
+            <select class="field" id="nieuwRol">
+              <option value="medewerker">Medewerker</option>
+              <option value="beheerder">Beheerder</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin:-4px 0 14px">
           <button class="btn primary" id="btnAddUser">+ Toevoegen</button>
         </div>
         <div class="err" id="userErr" style="margin:-6px 0 12px"></div>
@@ -987,6 +1072,76 @@
   </div>
 </div>
 
+<!-- ============ PINCODE WIJZIGEN ============ -->
+<div class="overlay" id="ovPincode">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head"><h3 id="pcTitel">Pincode wijzigen</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" id="pcUitleg">
+        Kies een eigen pincode van 4 tot 6 cijfers. Hou hem voor jezelf.
+      </p>
+      <div class="inp" id="pcOudVak">
+        <label>Huidige pincode</label>
+        <input class="field mono" id="pcOud" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      </div>
+      <div class="inp">
+        <label>Nieuwe pincode</label>
+        <input class="field mono" id="pcNieuw" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      </div>
+      <div class="inp">
+        <label>Nieuwe pincode nog een keer</label>
+        <input class="field mono" id="pcHerhaal" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      </div>
+      <div class="err" id="pcErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close id="pcAnnuleer">Annuleren</button>
+      <button class="btn primary" id="pcOk">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INLOGSCHERM ============ -->
+<div class="inlog" id="inlogScherm" hidden>
+  <div class="inlog-kaart">
+    <h1 class="inlog-merk"><span class="dot"></span><span id="inlogMerk">Stakkx</span></h1>
+    <p class="inlog-sub" id="inlogSub">Kies je naam</p>
+
+    <div class="inlog-namen" id="inlogNamen"></div>
+
+    <div id="inlogPin" hidden>
+      <div class="inlog-wie"><span class="rond" id="inlogLetter">?</span><span id="inlogNaam"></span></div>
+      <div class="pin-punten" id="pinPunten"></div>
+      <div class="pin-pad" id="pinPad"></div>
+      <div class="err" id="inlogErr" style="text-align:center"></div>
+      <button class="btn" id="inlogAnder" style="width:100%;justify-content:center;margin-top:12px">← Andere naam</button>
+    </div>
+
+    <div id="inlogEerste" hidden>
+      <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px">
+        Er is nog niemand aangemeld. Maak hieronder de eerste beheerder aan — die mag alles,
+        inclusief het toevoegen van collega's.
+      </p>
+      <div class="inp">
+        <label>Je naam</label>
+        <input class="field" id="eersteNaam" placeholder="bv. Jesse">
+      </div>
+      <div class="inp">
+        <label>Pincode (4–6 cijfers)</label>
+        <input class="field mono" id="eerstePin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      </div>
+      <div class="inp">
+        <label>Pincode nog een keer</label>
+        <input class="field mono" id="eersteHerhaal" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+      </div>
+      <div class="err" id="eersteErr"></div>
+      <button class="btn primary" id="eersteOk" style="width:100%;justify-content:center;padding:11px">Aanmaken en inloggen</button>
+    </div>
+
+    <div class="inlog-tijdelijk" id="inlogTijdelijk" hidden></div>
+  </div>
+</div>
+
 <div id="toasts"></div>
 
 <script>
@@ -1013,7 +1168,8 @@ const STD_INST = {
   skuStart: 1001,
   lbMagazijn: "Magazijn",
   lbStelling: "Stelling",
-  lbVak: "Vak"
+  lbVak: "Vak",
+  sessieUren: 8
 };
 
 /* ---------------- Praten met de server ---------------- */
@@ -1039,7 +1195,18 @@ async function api(pad, opties){
   zetVerbinding(true);
   let data = null;
   try{ data = await r.json(); }catch(e){ /* niet elk antwoord is json */ }
-  if(!r.ok) throw new Fout((data && data.fout) || ("Er ging iets mis (" + r.status + ")."));
+  if(r.status === 401 && data && data.inloggen){
+    /* Sessie verlopen of uitgelogd op een andere plek: terug naar het
+       inlogscherm, in plaats van een handeling die stilletjes niets doet. */
+    ikBenHet = null;
+    try{ toonInlog(await (await fetch("api/start")).json(), data.fout); }catch(e){}
+    throw new Fout(data.fout);
+  }
+  if(!r.ok){
+    const f = new Fout((data && data.fout) || ("Er ging iets mis (" + r.status + ")."));
+    if(data && data.veld) f.veld = data.veld;
+    throw f;
+  }
   return data || {};
 }
 
@@ -1066,21 +1233,9 @@ function verwerkState(s){
   db.volgnr         = Number(s.volgnr) || 1;
   db.inst           = Object.assign({}, STD_INST, (s.inst && typeof s.inst === "object") ? s.inst : {});
   if(Number(s.versie)) bekendeVersie = Number(s.versie);
-  kiesLokaleGebruiker();
-}
-
-/* Wie er werkt, is een keuze van DEZE computer. Zo kan je collega op de
-   andere pc als zichzelf boeken zonder jouw keuze te veranderen. */
-const KEY_LOKAAL = "stockflow.gebruiker";
-
-function kiesLokaleGebruiker(){
-  let opgeslagen = "";
-  try{ opgeslagen = localStorage.getItem(KEY_LOKAAL) || ""; }catch(e){}
-  const gevonden = db.gebruikers.find(g => g.toLowerCase() === opgeslagen.toLowerCase());
-  db.gebruiker = gevonden || db.gebruikers[0] || "";
-}
-function bewaarLokaleGebruiker(){
-  try{ localStorage.setItem(KEY_LOKAAL, db.gebruiker || ""); }catch(e){}
+  /* Wie er werkt komt niet meer uit deze computer maar uit de sessie: je bent
+     ingelogd, en die naam komt in de historie. */
+  if(ikBenHet) db.gebruiker = ikBenHet.naam;
 }
 
 /* Antwoord van de server in het scherm verwerken. */
@@ -2214,9 +2369,6 @@ $("#btnBoek").addEventListener("click", async () => {
   if(t === "uit" && n > a.aantal)
     return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. Gebruik een correctie als de telling niet klopt.`);
 
-  if(!db.gebruikers.length)
-    return fout("Voeg eerst een gebruiker toe bij Instellingen, zodat vastligt wie de mutatie boekt.");
-
   /* Het nieuwe aantal wordt op de server uitgerekend. Boekt een collega op
      hetzelfde moment, dan tellen beide boekingen mee. */
   const knop = $("#btnBoek");
@@ -2225,7 +2377,6 @@ $("#btnBoek").addEventListener("click", async () => {
   try{
     r = naSchrijven(await api("api/boekingen", { method:"POST", body: {
       artikelId: a.id, type: t, aantal: n,
-      door: $("#boekDoor").value || db.gebruiker || "—",
       notitie: $("#boekNotitie").value.trim()
     }}));
   }catch(ex){
@@ -2425,7 +2576,7 @@ $("#btOk").addEventListener("click", async () => {
   if(!a) return sluit("#ovBesteldTag");
   try{
     const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(a.id) + "/besteld",
-      { method:"POST", body: { notitie: $("#btNotitie").value.trim(), door: db.gebruiker || "—" } }));
+      { method:"POST", body: { notitie: $("#btNotitie").value.trim() } }));
     zetArtikel(r.artikel);
     sluit("#ovBesteldTag"); alles();
     toast(`${a.naam} gemarkeerd als besteld`, "ok");
@@ -2587,13 +2738,11 @@ async function snelBoekEen(id, type){
   const a = db.artikelen.find(x => x.id === id);
   if(!a) return;
   if(type === "uit" && a.aantal <= 0) return toast("Voorraad is al 0", "err");
-  if(!db.gebruikers.length)
-    return toast("Voeg eerst een gebruiker toe bij Instellingen", "err", 4500);
 
   let r;
   try{
     r = naSchrijven(await api("api/boekingen", { method:"POST", body: {
-      artikelId: id, type, aantal: 1, door: db.gebruiker || "—", notitie: "Snel geboekt"
+      artikelId: id, type, aantal: 1, notitie: "Snel geboekt"
     }}));
   }catch(e){
     synchroniseer();
@@ -2736,10 +2885,233 @@ $("#btnTemplate").addEventListener("click", () => {
   toast("Voorbeeldbestand gedownload", "ok");
 });
 
-/* ---------------- Gebruikers ---------------- */
-/* Wordt op true gezet als de actieve gebruiker wisselt, zodat het boekscherm
-   meebeweegt in plaats van op de oude naam te blijven staan. */
-let resetBoekDoor = false;
+/* ---------------- Inloggen, gebruikers en pincodes ----------------
+   Iedereen logt in met een eigen pincode. De naam waarmee je inlogt komt bij
+   elke boeking in de historie te staan — dat kan alleen kloppen als niemand
+   zomaar een andere naam kan kiezen. De server controleert het opnieuw; het
+   verbergen van knoppen hieronder is alleen om het scherm rustig te houden. */
+
+let ikBenHet = null;             // { naam, rol, tijdelijk } of null
+let inlogNaam = "";              // naam die op het inlogscherm gekozen is
+let pinInvoer = "";
+let bezigMetInloggen = false;
+let volgtAl = false;             // de meeluister-verbinding maar één keer openen
+
+const beheerder = () => !!(ikBenHet && ikBenHet.rol === "beheerder");
+const letter = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
+
+/* ---- inlogscherm ---- */
+
+function toonInlog(start, melding){
+  const el = $("#inlogScherm");
+  el.hidden = false;
+  $("#inlogMerk").textContent = (start && start.bedrijf) || "Stakkx";
+  const namen = (start && Array.isArray(start.gebruikers)) ? start.gebruikers : [];
+
+  const eerste = namen.length === 0;
+  $("#inlogEerste").hidden = !eerste;
+  $("#inlogNamen").hidden = eerste;
+  $("#inlogPin").hidden = true;
+  $("#inlogSub").textContent = eerste ? "Welkom bij Stakkx" : "Kies je naam";
+
+  $("#inlogNamen").innerHTML = namen.map(g => `
+    <button class="naamknop" data-naam="${esc(g.naam)}">
+      <span class="rond">${esc(letter(g.naam))}</span>
+      <span>${esc(g.naam)}</span>
+      <span class="rol">${g.rol === "beheerder" ? "beheerder" : ""}</span>
+    </button>`).join("");
+  $$("#inlogNamen .naamknop").forEach(b =>
+    b.addEventListener("click", () => kiesInlogNaam(b.dataset.naam)));
+
+  /* Tijdelijke pincodes staan hier expres leesbaar: anders raakt de eigenaar
+     buitengesloten na het bijwerken. Ze verdwijnen zodra iemand zijn eigen
+     pincode kiest. */
+  const tp = (start && start.tijdelijkePincodes) || {};
+  const rijen = Object.keys(tp);
+  const vak = $("#inlogTijdelijk");
+  vak.hidden = rijen.length === 0;
+  if(rijen.length){
+    vak.innerHTML = `<h4>Nog geen eigen pincode gekozen</h4>
+      <div style="color:var(--text-dim);margin-bottom:7px">
+        Log in met de code hieronder; je moet meteen een eigen pincode kiezen.
+      </div>
+      ${rijen.map(n => `<div class="rij"><span>${esc(n)}</span><span class="code">${esc(tp[n])}</span></div>`).join("")}`;
+  }
+  if(melding) toonInlogFout(melding);
+}
+
+function verbergInlog(){
+  $("#inlogScherm").hidden = true;
+  pinInvoer = ""; inlogNaam = "";
+}
+
+function toonInlogFout(m){
+  const e = $("#inlogErr");
+  e.textContent = m;
+  e.classList.toggle("show", !!m);
+}
+
+function kiesInlogNaam(naam){
+  inlogNaam = naam;
+  pinInvoer = "";
+  $("#inlogNamen").hidden = true;
+  $("#inlogPin").hidden = false;
+  $("#inlogSub").textContent = "Toets je pincode in";
+  $("#inlogNaam").textContent = naam;
+  $("#inlogLetter").textContent = letter(naam);
+  toonInlogFout("");
+  tekenPin();
+  bouwPinPad();
+}
+
+function tekenPin(){
+  $("#pinPunten").innerHTML = Array.from({length: Math.max(4, pinInvoer.length)},
+    (_, i) => `<span class="pin-punt${i < pinInvoer.length ? " vol" : ""}"></span>`).join("");
+}
+
+function bouwPinPad(){
+  const pad = $("#pinPad");
+  if(pad.dataset.klaar) return;
+  pad.dataset.klaar = "1";
+  pad.innerHTML =
+    [1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-cijfer="${n}" aria-label="${n}">${n}</button>`).join("") +
+    `<button type="button" class="klein" id="pinWis" aria-label="Laatste cijfer wissen">←</button>` +
+    `<button type="button" data-cijfer="0" aria-label="0">0</button>` +
+    `<button type="button" class="ok" id="pinOk" aria-label="Inloggen">✓</button>`;
+  pad.querySelectorAll("[data-cijfer]").forEach(b =>
+    b.addEventListener("click", () => pinCijfer(b.dataset.cijfer)));
+  $("#pinWis").addEventListener("click", () => { pinInvoer = pinInvoer.slice(0,-1); tekenPin(); });
+  $("#pinOk").addEventListener("click", doeInloggen);
+}
+
+function pinCijfer(c){
+  if(pinInvoer.length >= 6) return;
+  pinInvoer += c;
+  tekenPin();
+  toonInlogFout("");
+}
+
+async function doeInloggen(){
+  if(bezigMetInloggen) return;
+  if(pinInvoer.length < 4) return toonInlogFout("Een pincode heeft minstens 4 cijfers.");
+  bezigMetInloggen = true;
+  try{
+    const r = await api("api/inloggen", { method:"POST", body: { naam: inlogNaam, pincode: pinInvoer } });
+    ikBenHet = r.gebruiker;
+    pinInvoer = "";
+    await naInloggen();
+  }catch(e){
+    pinInvoer = ""; tekenPin();
+    toonInlogFout(e.message);
+  }finally{
+    bezigMetInloggen = false;
+  }
+}
+
+/* Toetsenbord: cijfers intoetsen werkt ook met een gewoon toetsenbord. */
+document.addEventListener("keydown", e => {
+  if($("#inlogScherm").hidden || $("#inlogPin").hidden) return;
+  if(/^[0-9]$/.test(e.key)){ e.preventDefault(); pinCijfer(e.key); }
+  else if(e.key === "Backspace"){ e.preventDefault(); pinInvoer = pinInvoer.slice(0,-1); tekenPin(); }
+  else if(e.key === "Enter"){ e.preventDefault(); doeInloggen(); }
+  else if(e.key === "Escape"){ e.preventDefault(); $("#inlogAnder").click(); }
+});
+
+$("#inlogAnder").addEventListener("click", async () => {
+  pinInvoer = "";
+  try{ toonInlog(await api("api/start")); }catch(e){ meldFout(e); }
+});
+
+/* Eerste beheerder op een verse installatie */
+$("#eersteOk").addEventListener("click", async () => {
+  const err = $("#eersteErr");
+  const fout = m => { err.textContent = m; err.classList.add("show"); };
+  err.classList.remove("show");
+  const naam = $("#eersteNaam").value.trim();
+  const pin = $("#eerstePin").value.trim();
+  if(!naam) return fout("Vul je naam in.");
+  if(!/^[0-9]{4,6}$/.test(pin)) return fout("Een pincode bestaat uit 4 tot 6 cijfers.");
+  if(pin !== $("#eersteHerhaal").value.trim()) return fout("De twee pincodes zijn niet gelijk.");
+  try{
+    const r = await api("api/eerste-beheerder", { method:"POST", body: { naam, pincode: pin } });
+    ikBenHet = r.gebruiker;
+    await naInloggen();
+  }catch(e){ fout(e.message); }
+});
+
+/* ---- na het inloggen ---- */
+
+async function naInloggen(){
+  verbergInlog();
+  verwerkState(await api("api/state"));
+  pasInstellingenToe();
+  pasRolToe();
+  vulInstFormulier();
+  alles();
+  if(!volgtAl){ volgtAl = true; volgWijzigingen(); }
+  if(beheerder()) misschienOvernemen();
+  if(ikBenHet && ikBenHet.tijdelijk) openPincode(true);
+}
+
+/* Wat mag deze persoon zien? Een medewerker krijgt de instellingen niet. */
+function pasRolToe(){
+  const naam = ikBenHet ? ikBenHet.naam : "—";
+  db.gebruiker = naam;
+  $("#wieNaam").textContent = naam;
+  $("#wieLetter").textContent = letter(naam);
+  $("#wieRol").textContent = beheerder() ? "beheerder" : "medewerker";
+  $("#boekDoor").textContent = naam;
+  $("#navInstellingen").style.display = beheerder() ? "" : "none";
+  if(!beheerder() && ($(".page.active")||{}).id === "page-instellingen") ga("dashboard");
+}
+
+$("#btnUitloggen").addEventListener("click", () => {
+  bevestig("Uitloggen", "Je wordt uitgelogd. Je collega's blijven gewoon doorwerken.", async () => {
+    try{ await api("api/uitloggen", { method:"POST" }); }catch(e){}
+    ikBenHet = null;
+    try{ toonInlog(await api("api/start")); }catch(e){ meldFout(e); }
+  });
+});
+
+/* ---- eigen pincode wijzigen ---- */
+let pincodeVerplicht = false;
+
+function openPincode(verplicht){
+  pincodeVerplicht = !!verplicht;
+  $("#pcTitel").textContent = verplicht ? "Kies je eigen pincode" : "Pincode wijzigen";
+  $("#pcUitleg").textContent = verplicht
+    ? "Je logde in met een tijdelijke pincode. Kies nu een eigen code van 4 tot 6 cijfers die alleen jij kent."
+    : "Kies een eigen pincode van 4 tot 6 cijfers. Hou hem voor jezelf.";
+  $("#pcOudVak").style.display = verplicht ? "none" : "";
+  $("#pcAnnuleer").style.display = verplicht ? "none" : "";
+  $("#pcOud").value = ""; $("#pcNieuw").value = ""; $("#pcHerhaal").value = "";
+  $("#pcErr").classList.remove("show");
+  open_("#ovPincode");
+  setTimeout(() => $(verplicht ? "#pcNieuw" : "#pcOud").focus(), 80);
+}
+
+$("#btnPincode").addEventListener("click", () => openPincode(false));
+
+$("#pcOk").addEventListener("click", async () => {
+  const err = $("#pcErr");
+  const fout = m => { err.textContent = m; err.classList.add("show"); };
+  err.classList.remove("show");
+  const nieuw = $("#pcNieuw").value.trim();
+  if(!/^[0-9]{4,6}$/.test(nieuw)) return fout("Een pincode bestaat uit 4 tot 6 cijfers.");
+  if(nieuw !== $("#pcHerhaal").value.trim()) return fout("De twee pincodes zijn niet gelijk.");
+  try{
+    const r = naSchrijven(await api("api/pincode", { method:"POST",
+      body: { oud: $("#pcOud").value.trim(), nieuw } }));
+    if(r.gebruiker) ikBenHet = r.gebruiker;
+    if(Array.isArray(r.gebruikers)) db.gebruikers = r.gebruikers;
+    pincodeVerplicht = false;
+    sluit("#ovPincode");
+    tekenGebruikers();
+    toast("Je pincode is gewijzigd", "ok");
+  }catch(e){ fout(e.message); }
+});
+
+/* ---- gebruikersbeheer (alleen beheerders) ---- */
 
 /* Hoeveel mutaties er per persoon in de database staan. Het scherm heeft
    maar een deel van de historie, dus dit vragen we aan de server. */
@@ -2751,31 +3123,14 @@ function haalTellingen(){
   }).catch(() => {});
 }
 
+function namenVanGebruikers(){ return db.gebruikers.map(g => g.naam); }
+
 function tekenGebruikers(){
-  // zijbalk: actieve gebruiker
-  const sel = $("#actieveGebruiker");
-  sel.innerHTML = db.gebruikers.length
-    ? db.gebruikers.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("")
-    : `<option value="">— nog geen gebruikers —</option>`;
-  if(db.gebruiker) sel.value = db.gebruiker;
-
-  /* Boekscherm: wie voert de mutatie uit. Standaard de actieve gebruiker, maar
-     een handmatig gekozen naam blijft staan (je kunt namens een collega boeken). */
-  const bd = $("#boekDoor");
-  const huidig = bd.value;
-  bd.innerHTML = db.gebruikers.length
-    ? db.gebruikers.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("")
-    : `<option value="">— voeg eerst een gebruiker toe —</option>`;
-  bd.value = (!resetBoekDoor && db.gebruikers.includes(huidig))
-    ? huidig
-    : (db.gebruiker || db.gebruikers[0] || "");
-  resetBoekDoor = false;
-
   // historie: filter op persoon
   const hd = $("#histDoor");
   const hHuidig = hd.value;
-  const inHist = [...new Set(db.mutaties.map(m => String(m.door||"").trim()).filter(n => n && n !== "—"))].sort((a,b)=>a.localeCompare(b,"nl"));
-  const namen = [...new Set([...db.gebruikers, ...inHist,
+  const inHist = [...new Set(db.mutaties.map(m => String(m.door||"").trim()).filter(n => n && n !== "—"))];
+  const namen = [...new Set([...namenVanGebruikers(), ...inHist,
     ...(mutTellingen ? Object.keys(mutTellingen).filter(x => x && x !== "—") : [])])]
     .sort((a,b)=>a.localeCompare(b,"nl"));
   hd.innerHTML = `<option value="">Alle personen</option>` +
@@ -2784,51 +3139,61 @@ function tekenGebruikers(){
 
   // instellingen: beheerlijst
   const lijst = $("#userLijst");
+  if(!lijst) return;
   if(!db.gebruikers.length){
     lijst.innerHTML = `<div class="empty" style="padding:26px 12px">
       <div class="big">☺</div>Nog geen gebruikers. Voeg hierboven je eerste medewerker toe.</div>`;
     return;
   }
   lijst.innerHTML = `<div class="table-wrap"><table>
-    <thead><tr><th class="nosort">Naam</th><th class="nosort num">Mutaties</th><th class="nosort"></th></tr></thead>
+    <thead><tr><th class="nosort" scope="col">Naam</th><th class="nosort" scope="col">Rol</th>
+      <th class="nosort num" scope="col">Mutaties</th><th class="nosort" scope="col"></th></tr></thead>
     <tbody>${db.gebruikers.map(g => {
       const n = mutTellingen
-        ? (mutTellingen[g] || 0)
-        : db.mutaties.filter(m => String(m.door||"").trim().toLowerCase() === g.toLowerCase()).length;
-      const actief = g === db.gebruiker;
+        ? (mutTellingen[g.naam] || 0)
+        : db.mutaties.filter(m => String(m.door||"").trim().toLowerCase() === g.naam.toLowerCase()).length;
+      const ik = ikBenHet && g.naam === ikBenHet.naam;
       /* Naam via data-attribuut, niet in een onclick-string: namen met een
          apostrof (O'Brien) braken anders de knoppen. */
       return `<tr>
-        <td><strong>${esc(g)}</strong>${actief ? ` <span class="pill ok" style="margin-left:6px">actief</span>` : ""}</td>
+        <td><strong>${esc(g.naam)}</strong>${ik ? ` <span class="pill ok" style="margin-left:6px">jij</span>` : ""}
+          ${g.tijdelijk ? ` <span class="pill low" style="margin-left:6px">tijdelijke pincode</span>` : ""}</td>
+        <td>${g.rol === "beheerder" ? "Beheerder" : "Medewerker"}</td>
         <td class="num" style="color:var(--text-dim)">${n}</td>
         <td><div class="row-actions">
-          ${actief ? "" : `<button class="btn sm gb-actief" data-naam="${esc(g)}">Maak actief</button>`}
-          <button class="btn sm gb-hernoem" data-naam="${esc(g)}">Hernoem</button>
-          <button class="btn sm danger gb-weg" data-naam="${esc(g)}">✕</button>
+          <button class="btn sm gb-rol" data-naam="${esc(g.naam)}" data-rol="${g.rol === "beheerder" ? "medewerker" : "beheerder"}">${
+            g.rol === "beheerder" ? "Maak medewerker" : "Maak beheerder"}</button>
+          <button class="btn sm gb-pin" data-naam="${esc(g.naam)}">Pincode wijzigen</button>
+          <button class="btn sm gb-hernoem" data-naam="${esc(g.naam)}">Hernoem</button>
+          <button class="btn sm danger gb-weg" data-naam="${esc(g.naam)}" aria-label="${esc(g.naam)} verwijderen">✕</button>
         </div></td></tr>`;
     }).join("")}</tbody></table></div>`;
 
-  lijst.querySelectorAll(".gb-actief").forEach(b =>
-    b.addEventListener("click", () => kiesGebruiker(b.dataset.naam)));
+  lijst.querySelectorAll(".gb-rol").forEach(b =>
+    b.addEventListener("click", () => zetRol(b.dataset.naam, b.dataset.rol)));
+  lijst.querySelectorAll(".gb-pin").forEach(b =>
+    b.addEventListener("click", () => nieuwePincodeVoor(b.dataset.naam)));
   lijst.querySelectorAll(".gb-hernoem").forEach(b =>
     b.addEventListener("click", () => hernoemGebruiker(b.dataset.naam)));
   lijst.querySelectorAll(".gb-weg").forEach(b =>
     b.addEventListener("click", () => verwijderGebruiker(b.dataset.naam)));
 }
 
-async function voegGebruikerToe(naam){
+async function voegGebruikerToe(naam, pincode, rol){
   const n = String(naam||"").trim();
   const err = $("#userErr");
   const fout = m => { err.textContent = m; err.classList.add("show"); return false; };
   err.classList.remove("show");
   if(!n) return fout("Vul een naam in.");
   if(n.length > 40) return fout("Die naam is wel erg lang — houd het onder de 40 tekens.");
-  if(db.gebruikers.some(g => g.toLowerCase() === n.toLowerCase()))
+  if(!/^[0-9]{4,6}$/.test(String(pincode||"").trim()))
+    return fout("Vul een pincode van 4 tot 6 cijfers in.");
+  if(namenVanGebruikers().some(g => g.toLowerCase() === n.toLowerCase()))
     return fout(`${n} staat al in de lijst.`);
   try{
-    const r = naSchrijven(await api("api/gebruikers", { method:"POST", body:{ naam: n } }));
+    const r = naSchrijven(await api("api/gebruikers", { method:"POST",
+      body:{ naam: n, pincode: String(pincode).trim(), rol } }));
     db.gebruikers = r.gebruikers;
-    if(!db.gebruiker){ db.gebruiker = n; bewaarLokaleGebruiker(); resetBoekDoor = true; }
     tekenGebruikers();
     toast(`${n} toegevoegd`, "ok");
     return true;
@@ -2838,24 +3203,43 @@ async function voegGebruikerToe(naam){
 }
 
 $("#btnAddUser").addEventListener("click", async () => {
-  if(await voegGebruikerToe($("#nieuwGebruiker").value)) $("#nieuwGebruiker").value = "";
+  if(await voegGebruikerToe($("#nieuwGebruiker").value, $("#nieuwPincode").value, $("#nieuwRol").value)){
+    $("#nieuwGebruiker").value = "";
+    $("#nieuwPincode").value = "";
+    $("#nieuwRol").value = "medewerker";
+  }
 });
-$("#nieuwGebruiker").addEventListener("keydown", e => {
+["#nieuwGebruiker","#nieuwPincode"].forEach(sel => $(sel).addEventListener("keydown", e => {
   if(e.key === "Enter"){ e.preventDefault(); $("#btnAddUser").click(); }
-});
+}));
 
-/* Alleen op deze computer: je collega blijft op zijn pc gewoon zichzelf. */
-function kiesGebruiker(naam){
-  if(!db.gebruikers.includes(naam)) return;
-  db.gebruiker = naam;
-  bewaarLokaleGebruiker();
-  resetBoekDoor = true;
-  tekenGebruikers();
-  toast(`Je werkt op deze computer nu als ${naam}`, "ok");
+async function zetRol(naam, rol){
+  try{
+    const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(naam) + "/rol",
+      { method:"PUT", body:{ rol } }));
+    db.gebruikers = r.gebruikers;
+    if(ikBenHet && ikBenHet.naam === naam){ ikBenHet.rol = rol; pasRolToe(); }
+    tekenGebruikers();
+    toast(`${naam} is nu ${rol}`, "ok");
+  }catch(e){ meldFout(e); }
 }
-$("#actieveGebruiker").addEventListener("change", e => {
-  if(e.target.value) kiesGebruiker(e.target.value);
-});
+
+/* Beheerder geeft een collega een nieuwe pincode; die moet hem daarna zelf
+   wijzigen. De code komt in beeld zodat hij doorgegeven kan worden. */
+function nieuwePincodeVoor(naam){
+  bevestig("Nieuwe pincode",
+    `${naam} krijgt een nieuwe tijdelijke pincode. Die komt daarna in beeld en op het inlogscherm te staan, ` +
+    `totdat ${naam} zelf een eigen pincode kiest.`,
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(naam) + "/pincode",
+          { method:"POST", body:{} }));
+        db.gebruikers = r.gebruikers;
+        tekenGebruikers();
+        toast(`Nieuwe pincode voor ${naam}: ${r.pincode}`, "ok", 15000);
+      }catch(e){ meldFout(e); }
+    });
+}
 
 async function hernoemGebruiker(oud){
   const nieuw = prompt(`Nieuwe naam voor ${oud}:`, oud);
@@ -2867,7 +3251,7 @@ async function hernoemGebruiker(oud){
     const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(oud),
       { method:"PUT", body:{ naam: n } }));
     db.gebruikers = r.gebruikers;
-    if(db.gebruiker === oud){ db.gebruiker = n; bewaarLokaleGebruiker(); }
+    if(ikBenHet && ikBenHet.naam === oud){ ikBenHet.naam = n; pasRolToe(); }
     mutTellingen = null;
     haalTellingen();
     await synchroniseer();
@@ -2880,14 +3264,13 @@ async function verwijderGebruiker(naam){
     ? (mutTellingen[naam] || 0)
     : db.mutaties.filter(m => String(m.door||"").trim() === naam).length;
   bevestig("Gebruiker verwijderen",
-    `${naam} wordt uit de lijst gehaald.` +
+    `${naam} kan daarna niet meer inloggen.` +
     (n ? ` De ${n} mutaties op zijn/haar naam blijven in de historie staan.` : ""),
     async () => {
       try{
         const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(naam),
           { method:"DELETE" }));
         db.gebruikers = r.gebruikers;
-        if(db.gebruiker === naam){ kiesLokaleGebruiker(); bewaarLokaleGebruiker(); }
         alles();
         toast(`${naam} verwijderd`, "ok");
       }catch(e){ meldFout(e); }
@@ -2954,6 +3337,7 @@ function vulInstFormulier(){
   $("#setLbStel").value  = i.lbStelling === STD_INST.lbStelling ? "" : (i.lbStelling||"");
   $("#setLbVak").value   = i.lbVak === STD_INST.lbVak ? "" : (i.lbVak||"");
   $$('input[name="thema"]').forEach(r => r.checked = (r.value === (i.thema||"donker")));
+  $("#setSessie").value = String(i.sessieUren || STD_INST.sessieUren);
   kleurKeuze = i.accent || STD_INST.accent;
   tekenKleuren();
   tekenSkuVoorbeeld();
@@ -2984,7 +3368,8 @@ $("#btnInstOpslaan").addEventListener("click", async () => {
     skuStart:   Number.isFinite(start) && start > 0 ? Math.floor(start) : (db.inst.skuStart || STD_INST.skuStart),
     lbMagazijn: $("#setLbMag").value.trim()  || STD_INST.lbMagazijn,
     lbStelling: $("#setLbStel").value.trim() || STD_INST.lbStelling,
-    lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak
+    lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak,
+    sessieUren: Number($("#setSessie").value) || STD_INST.sessieUren
   };
   // leeg ondertitelveld betekent: verbergen
   if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";
@@ -3104,16 +3489,26 @@ async function misschienOvernemen(){
 }
 
 (async function begin(){
+  let start;
   try{
-    verwerkState(await api("api/state"));
+    start = await api("api/start");
   }catch(e){
     return toonStartFout(e.message || "Onbekende fout.");
   }
+  /* Merknaam, thema en kleur alvast goed zetten, zodat het inlogscherm er
+     meteen uitziet zoals de rest van de app. */
+  db.inst = Object.assign({}, STD_INST, {
+    bedrijf: start.bedrijf, ondertitel: start.ondertitel,
+    thema: start.thema, accent: start.accent
+  });
   pasInstellingenToe();
-  vulInstFormulier();
-  alles();
-  volgWijzigingen();
-  misschienOvernemen();
+  if(start.ingelogd){
+    ikBenHet = start.ingelogd;
+    try{ await naInloggen(); }
+    catch(e){ return toonStartFout(e.message || "Onbekende fout."); }
+  }else{
+    toonInlog(start);
+  }
 })();
 
 window.openArtikel = openArtikel;
@@ -3125,7 +3520,6 @@ window.openDetail = openDetail;
 window.toonFoto = toonFoto;
 window.zetBesteld = zetBesteld;
 window.zetBesteldUitDetail = zetBesteldUitDetail;
-window.kiesGebruiker = kiesGebruiker;
 window.hernoemGebruiker = hernoemGebruiker;
 window.verwijderGebruiker = verwijderGebruiker;
 </script>

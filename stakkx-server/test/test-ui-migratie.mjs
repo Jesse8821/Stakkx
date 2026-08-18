@@ -71,7 +71,19 @@ const OUD = {
   inst: { bedrijf:"Magazijn Jansen", ondertitel:"VOORRAAD", thema:"licht", accent:"#2ecc71", skuPrefix:"MJ-" }
 };
 
+/* Verse installatie: eerst een beheerder aanmaken, want zonder inloggen komt
+   er niets binnen. Daarna pas de oude gegevens in de browser zetten. */
+async function eersteBeheerder(p, naam, pincode){
+  await p.waitForSelector("#inlogEerste:not([hidden])");
+  await p.fill("#eersteNaam", naam);
+  await p.fill("#eerstePin", pincode);
+  await p.fill("#eersteHerhaal", pincode);
+  await p.click("#eersteOk");
+  await p.waitForSelector("#dashStats .stat");
+}
+
 await pagina.goto(URL);
+await eersteBeheerder(pagina, "Jesse", "1234");
 await pagina.evaluate(o => localStorage.setItem("stockflow.v1", JSON.stringify(o)), OUD);
 await pagina.reload();
 await pagina.waitForSelector("#dashStats .stat");
@@ -85,10 +97,12 @@ await test("de app biedt aan de oude gegevens over te nemen", async () => {
 await test("overnemen zet alles op de server", async () => {
   await pagina.click("#cfOk");
   await pagina.waitForFunction(() => db.artikelen.length === 2, null, { timeout: 10000 });
-  const st = await (await fetch(URL + "api/state")).json();
+  const st = await pagina.evaluate(() => api("api/state"));
   eis(st.artikelen.length === 2, "twee artikelen");
   eis(st.mutatiesTotaal === 2, "twee mutaties, kreeg " + st.mutatiesTotaal);
-  eis(st.gebruikers.includes("Kees") && st.gebruikers.includes("Wim"), "beide gebruikers");
+  const namen = st.gebruikers.map(g => g.naam);
+  eis(namen.includes("Kees") && namen.includes("Wim"), "beide gebruikers: " + namen);
+  eis(namen.includes("Jesse"), "en de beheerder die al was ingelogd blijft bestaan");
   eis(st.inst.bedrijf === "Magazijn Jansen", "instellingen mee");
   const tape = st.artikelen.find(a => a.sku === "SF-1002");
   eis(tape.besteld && tape.besteld.notitie === "spoed", "besteld-tag mee");
@@ -129,9 +143,14 @@ await test("een foto uploaden slaat op in de database", async () => {
 
   const a = await pagina.evaluate(() => db.artikelen.find(x => x.foto));
   eis(/^api\/foto\//.test(a.foto), "foto is een adres: " + a.foto);
-  const r = await fetch(URL + a.foto);
-  eis(r.ok && Number(r.headers.get("content-length")) > 100, "foto is op te halen");
-  const st = await (await fetch(URL + "api/state")).json();
+  /* Ophalen gebeurt vanuit het scherm: de foto zit achter het inloggen, dus
+     zonder sessie krijg je hem niet. */
+  const uit = await pagina.evaluate(async adres => {
+    const r = await fetch(adres);
+    return { ok: r.ok, lengte: (await r.blob()).size };
+  }, a.foto);
+  eis(uit.ok && uit.lengte > 100, "foto is op te halen: " + JSON.stringify(uit));
+  const st = await pagina.evaluate(() => api("api/state"));
   eis(JSON.stringify(st).length < 60000, "de fotogegevens zitten niet in elke pagina-lading");
 });
 
@@ -186,9 +205,30 @@ await test("back-up terugzetten herstelt alles", async () => {
   await pagina.waitForSelector("#ovConfirm.open");
   await pagina.click("#cfOk");
   await pagina.waitForFunction(() => db.artikelen.length === 3, null, { timeout: 10000 });
-  const st = await (await fetch(URL + "api/state")).json();
+  const st = await pagina.evaluate(() => api("api/state"));
   eis(st.artikelen.length === 3, "artikelen terug");
   eis(st.artikelen.some(a => a.foto), "foto terug");
+});
+
+await test("na het terugzetten van een back-up kan iedereen weer inloggen", async () => {
+  /* De back-up bevat de gebruikers met hun versleutelde pincode. Wie er in de
+     back-up nog geen pincode had (Kees en Wim komen uit de oude losse versie)
+     krijgt een tijdelijke code te zien op het inlogscherm. */
+  const start = await pagina.evaluate(() => api("api/start"));
+  const namen = start.gebruikers.map(g => g.naam);
+  eis(namen.includes("Jesse"), "de beheerder staat er nog: " + namen);
+  eis(start.gebruikers.some(g => g.rol === "beheerder"), "er is een beheerder");
+  eis(Object.keys(start.tijdelijkePincodes).length > 0,
+      "gebruikers zonder pincode (Kees en Wim) krijgen een tijdelijke code te zien");
+  const p = await (await browser.newContext()).newPage();
+  await p.goto(URL);
+  await p.waitForSelector("#inlogScherm:not([hidden])");
+  eis((await p.locator("#inlogTijdelijk").isVisible()), "de tijdelijke codes staan op het inlogscherm");
+  await p.click('.naamknop[data-naam="Jesse"]');
+  for(const c of "1234") await p.click(`.pin-pad [data-cijfer="${c}"]`);
+  await p.click("#pinOk");
+  await p.waitForSelector("#dashStats .stat");
+  await p.close();
 });
 
 await test("wissen maakte eerst een veiligheidskopie", () => {

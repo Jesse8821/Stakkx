@@ -41,7 +41,9 @@ function stuur(res, code, data, kop){
 function fout(res, e){
   const code = e && e.code >= 400 && e.code < 600 ? e.code : 500;
   if(code >= 500) console.error("[fout]", e);
-  stuur(res, code, { fout: (e && e.message) || "Er ging iets mis op de server." });
+  const uit = { fout: (e && e.message) || "Er ging iets mis op de server." };
+  if(e && e.veld) uit.veld = e.veld;          // zodat het scherm de melding bij het juiste vak zet
+  stuur(res, code, uit);
 }
 
 function lees(req){
@@ -63,6 +65,51 @@ function lees(req){
     });
     req.on("error", reject);
   });
+}
+
+/* ---------------- Inloggen bewaken ----------------
+   Elke browser krijgt na het inloggen een sleutel in een koekje. Zonder
+   geldige sleutel doet de server niets — het is dus niet genoeg om de
+   knoppen in het scherm te verbergen. */
+
+const KOEKJE = "stakkx_sessie";
+
+function koekjes(req){
+  const uit = {};
+  const rauw = req.headers.cookie || "";
+  for(const deel of rauw.split(";")){
+    const i = deel.indexOf("=");
+    if(i < 0) continue;
+    uit[deel.slice(0, i).trim()] = decodeURIComponent(deel.slice(i + 1).trim());
+  }
+  return uit;
+}
+
+function zetKoekje(res, token, uren){
+  const delen = [
+    `${KOEKJE}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    token ? `Max-Age=${Math.round(uren * 3600)}` : "Max-Age=0"
+  ];
+  res.setHeader("Set-Cookie", delen.join("; "));
+}
+
+/* Adressen waar je zonder inloggen bij mag: het inlogscherm zelf. */
+const PUBLIEK = new Set(["/api/start", "/api/inloggen", "/api/eerste-beheerder"]);
+
+/* Alles wat alleen een beheerder mag. Medewerkers krijgen deze knoppen niet
+   te zien, maar dat is niet waar de beveiliging zit — die zit hier. */
+function alleenBeheerder(p, m){
+  if(p === "/api/inst" && m === "PUT") return true;
+  if(p === "/api/wissen") return true;
+  if(p.startsWith("/api/import/")) return true;
+  if(p.startsWith("/api/backup")) return true;
+  if(p === "/api/volgnr") return true;
+  if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
+  if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
+  return false;
 }
 
 /* ---------------- Meeluisteren (server-sent events) ----------------
@@ -125,6 +172,67 @@ async function route(req, res, url){
   const m = req.method;
   const deel = n => decodeURIComponent(p.split("/")[n] || "");
 
+  /* --- app zelf: het scherm mag geladen worden, daarin staat het inlogscherm --- */
+  if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
+  if(!p.startsWith("/api/"))           return bestand(res, p.slice(1));
+
+  /* --- wie is dit? --- */
+  const token = koekjes(req)[KOEKJE] || "";
+  const wie = token ? db.sessie(token) : null;
+
+  if(p === "/api/start" && m === "GET"){
+    const i = db.inst();
+    return stuur(res, 200, {
+      bedrijf: i.bedrijf, ondertitel: i.ondertitel, thema: i.thema, accent: i.accent,
+      gebruikers: db.gebruikers(),
+      tijdelijkePincodes: db.tijdelijkePincodes(),
+      ingelogd: wie,
+      sessieUren: db.sessieUren()
+    });
+  }
+
+  /* Verse installatie: er is nog niemand, dus mag de eerste persoon zichzelf
+     aanmelden als beheerder. Zodra er één gebruiker is, kan dit niet meer. */
+  if(p === "/api/eerste-beheerder" && m === "POST"){
+    if(db.gebruikers().length)
+      throw new db.Fout("Er zijn al gebruikers — vraag een beheerder om je toe te voegen.", 409);
+    const { naam, pincode } = await lees(req);
+    db.voegGebruikerToe(naam, pincode, "beheerder");
+    const uit = db.inloggen(naam, pincode);
+    zetKoekje(res, uit.token, uit.uren);
+    meld();
+    return stuur(res, 200, { gebruiker: uit.gebruiker, uren: uit.uren, versie: db.versie() });
+  }
+
+  if(p === "/api/inloggen" && m === "POST"){
+    const { naam, pincode } = await lees(req);
+    const uit = db.inloggen(naam, pincode);
+    zetKoekje(res, uit.token, uit.uren);
+    return stuur(res, 200, { gebruiker: uit.gebruiker, uren: uit.uren });
+  }
+
+  if(!PUBLIEK.has(p) && !wie)
+    return stuur(res, 401, { fout: "Je bent niet (meer) ingelogd. Log opnieuw in met je pincode.", inloggen: true });
+
+  if(alleenBeheerder(p, m) && wie.rol !== "beheerder")
+    return stuur(res, 403, { fout: "Hier mag alleen een beheerder bij." });
+
+  if(p === "/api/uitloggen" && m === "POST"){
+    db.uitloggen(token);
+    zetKoekje(res, "", 0);
+    return stuur(res, 200, { ok: true });
+  }
+
+  if(p === "/api/sessie" && m === "GET")
+    return stuur(res, 200, { gebruiker: wie, uren: db.sessieUren() });
+
+  if(p === "/api/pincode" && m === "POST"){
+    const { oud, nieuw } = await lees(req);
+    const lijst = db.wijzigEigenPincode(wie.naam, oud, nieuw);
+    meld();
+    return stuur(res, 200, { gebruikers: lijst, gebruiker: db.sessie(token), versie: db.versie() });
+  }
+
   /* --- lezen --- */
   if(p === "/api/state" && m === "GET")   return stuur(res, 200, db.state());
   if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: db.versie() });
@@ -171,7 +279,9 @@ async function route(req, res, url){
 
   if(p === "/api/artikelen" && m === "POST"){
     const v = await lees(req);
-    const uit = db.nieuwArtikel(v, v.door);
+    /* Wie het doet bepaalt de server aan de hand van de sessie. Anders zou
+       iemand een andere naam kunnen meesturen en klopt de historie niet. */
+    const uit = db.nieuwArtikel(v, wie.naam);
     meld();
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
   }
@@ -197,13 +307,13 @@ async function route(req, res, url){
 
   if(/^\/api\/artikelen\/[^/]+\/besteld$/.test(p) && (m === "POST" || m === "DELETE")){
     const body = m === "POST" ? await lees(req) : {};
-    const a = db.zetBesteld(deel(3), m === "POST", body);
+    const a = db.zetBesteld(deel(3), m === "POST", Object.assign(body, { door: wie.naam }));
     meld();
     return stuur(res, 200, { artikel: a, versie: db.versie() });
   }
 
   if(p === "/api/boekingen" && m === "POST"){
-    const uit = db.boek(await lees(req));
+    const uit = db.boek(Object.assign(await lees(req), { door: wie.naam }));
     meld();
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
   }
@@ -222,8 +332,8 @@ async function route(req, res, url){
   }
 
   if(p === "/api/gebruikers" && m === "POST"){
-    const { naam } = await lees(req);
-    const lijst = db.voegGebruikerToe(naam);
+    const { naam, pincode, rol } = await lees(req);
+    const lijst = db.voegGebruikerToe(naam, pincode, rol);
     meld();
     return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
   }
@@ -233,6 +343,26 @@ async function route(req, res, url){
     const uit = db.hernoemGebruiker(deel(3), naam);
     meld();
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(/^\/api\/gebruikers\/[^/]+\/rol$/.test(p) && m === "PUT"){
+    const { rol } = await lees(req);
+    const lijst = db.zetRol(deel(3), rol);
+    meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+  }
+
+  /* Beheerder zet een pincode voor een collega. Zonder pincode in het verzoek
+     maakt de server er zelf een en geeft hem terug, zodat hij voorgelezen kan
+     worden. In beide gevallen moet de collega hem bij het inloggen wijzigen. */
+  if(/^\/api\/gebruikers\/[^/]+\/pincode$/.test(p) && m === "POST"){
+    const { pincode } = await lees(req);
+    const naam = deel(3);
+    let code = null;
+    if(pincode){ db.zetPincode(naam, pincode, { tijdelijk: true }); code = String(pincode); }
+    else code = db.resetPincode(naam);
+    meld();
+    return stuur(res, 200, { gebruikers: db.gebruikers(), pincode: code, versie: db.versie() });
   }
 
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "DELETE"){
@@ -274,10 +404,6 @@ async function route(req, res, url){
     const naam = backup.maak(DBFILE, DATA, "handmatig");
     return stuur(res, 200, { bestand: naam });
   }
-
-  /* --- app zelf --- */
-  if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
-  if(!p.startsWith("/api/"))           return bestand(res, p.slice(1));
 
   return stuur(res, 404, { fout: "Onbekend adres." });
 }
@@ -327,6 +453,14 @@ function start(poort){
     console.log("  Gegevens  : " + DBFILE);
     console.log("  Back-ups  : " + path.join(DATA, "backups"));
     console.log("");
+    const tp = db.tijdelijkePincodes();
+    const namen = Object.keys(tp);
+    if(namen.length){
+      console.log("  LET OP — deze medewerkers moeten nog een eigen pincode kiezen:");
+      namen.forEach(n => console.log(`     ${n}: ${tp[n]}`));
+      console.log("  Deze codes staan ook op het inlogscherm en verdwijnen zodra ze gewijzigd zijn.");
+      console.log("");
+    }
     console.log("  Laat dit venster open staan. Stoppen: Ctrl + C");
     console.log("");
   });

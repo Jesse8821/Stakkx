@@ -13,25 +13,69 @@ const server = require("../server.js");
 const db = require("../db.js");
 
 let basisUrl = "";
+let koekje = "";          // de sleutel van de sessie, net als in een browser
 
-async function vraag(pad, opties){
+async function rauw(pad, opties){
   const o = Object.assign({}, opties || {});
   o.headers = Object.assign({}, o.headers);
+  if(koekje) o.headers["Cookie"] = koekje;
   if(o.body !== undefined && typeof o.body !== "string"){
     o.body = JSON.stringify(o.body);
     o.headers["Content-Type"] = "application/json";
   }
   const r = await fetch(basisUrl + pad, o);
+  const k = r.headers.get("set-cookie");
+  if(k) koekje = k.split(";")[0];
   let data = null;
   try{ data = await r.json(); }catch(e){}
-  if(!r.ok) throw new Error((data && data.fout) || ("status " + r.status));
-  return data;
+  return { status: r.status, data };
+}
+
+async function vraag(pad, opties){
+  const r = await rauw(pad, opties);
+  if(r.status < 200 || r.status >= 300)
+    throw new Error((r.data && r.data.fout) || ("status " + r.status));
+  return r.data;
 }
 
 (async () => {
   const s = server.start(0);
   await new Promise(res => s.once("listening", res));
   basisUrl = "http://127.0.0.1:" + s.address().port + "/";
+
+  await test("zonder inloggen komt er niets binnen", async () => {
+    const r = await rauw("api/state");
+    eisGelijk(r.status, 401, "state is dicht");
+    eis(r.data.inloggen, "het scherm weet dat het moet inloggen");
+    const w = await rauw("api/wissen", { method:"POST", body:{ wat:"alles" } });
+    eisGelijk(w.status, 401, "wissen is dicht");
+    const v = await rauw("api/artikelen/verwijder", { method:"POST", body:{ ids:["x"] } });
+    eisGelijk(v.status, 401, "verwijderen is dicht");
+  });
+
+  await test("de eerste beheerder maakt zichzelf aan en is daarna ingelogd", async () => {
+    const r = await vraag("api/eerste-beheerder", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    eisGelijk(r.gebruiker.rol, "beheerder", "de eerste is beheerder");
+    eis(koekje.startsWith("stakkx_sessie="), "er is een sessiekoekje: " + koekje.slice(0,20));
+    const st = await vraag("api/state");
+    eis(Array.isArray(st.artikelen), "state komt nu wel binnen");
+    const nog = await rauw("api/eerste-beheerder", { method:"POST", body:{ naam:"Indringer", pincode:"9999" } });
+    eisGelijk(nog.status, 409, "een tweede keer kan niet meer");
+  });
+
+  await test("een medewerker komt niet bij de instellingen en het wissen", async () => {
+    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Anke", pincode:"5678", rol:"medewerker" } });
+    const baas = koekje;
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Anke", pincode:"5678" } });
+    eisGelijk((await rauw("api/inst", { method:"PUT", body:{ bedrijf:"Hack" } })).status, 403, "instellingen");
+    eisGelijk((await rauw("api/wissen", { method:"POST", body:{ wat:"alles" } })).status, 403, "wissen");
+    eisGelijk((await rauw("api/import/rijen", { method:"POST", body:{ rijen:[] } })).status, 403, "importeren");
+    eisGelijk((await rauw("api/backup.json")).status, 403, "back-up downloaden");
+    eisGelijk((await rauw("api/gebruikers", { method:"POST", body:{ naam:"X", pincode:"1111" } })).status, 403, "gebruikers");
+    // een medewerker mag wél gewoon boeken
+    eisGelijk((await rauw("api/state")).status, 200, "voorraad bekijken mag");
+    koekje = baas;   // verder als beheerder
+  });
 
   await test("de app zelf wordt geserveerd", async () => {
     const r = await fetch(basisUrl);
@@ -95,11 +139,12 @@ async function vraag(pad, opties){
     const r = await vraag("api/artikelen/" + art.id, { method:"PUT", body:{
       sku:"SF-1001", naam:"Kartonnen doos", min:20, eenheid:"stuks", foto: gif } });
     eis(/^api\/foto\//.test(r.artikel.foto), "adres van de foto: " + r.artikel.foto);
-    const f = await fetch(basisUrl + r.artikel.foto);
+    const f = await fetch(basisUrl + r.artikel.foto, { headers:{ Cookie: koekje } });
     eis(f.ok, "foto komt binnen");
     eis(f.headers.get("content-type") === "image/gif", "juiste soort");
     const etag = f.headers.get("etag");
-    const nogmaals = await fetch(basisUrl + r.artikel.foto, { headers:{ "If-None-Match": etag } });
+    const nogmaals = await fetch(basisUrl + r.artikel.foto,
+      { headers:{ "If-None-Match": etag, Cookie: koekje } });
     eis(nogmaals.status === 304, "tweede keer uit de cache van de browser");
   });
 
@@ -112,20 +157,38 @@ async function vraag(pad, opties){
   });
 
   await test("gebruikers via de API", async () => {
-    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Jesse" } });
-    const r = await vraag("api/gebruikers", { method:"POST", body:{ naam:"Anna" } });
-    eisGelijk(r.gebruikers, ["Anna","Jesse"]);
+    const r = await vraag("api/gebruikers", { method:"POST", body:{ naam:"Anna", pincode:"3333" } });
+    const namen = r.gebruikers.map(g => g.naam);
+    eis(namen.includes("Anna") && namen.includes("Jesse"), "beiden in de lijst: " + namen);
     const h = await vraag("api/gebruikers/Anna", { method:"PUT", body:{ naam:"Anna de Vries" } });
-    eis(h.gebruikers.includes("Anna de Vries"), "hernoemd");
+    eis(h.gebruikers.some(g => g.naam === "Anna de Vries"), "hernoemd");
+    const rol = await vraag("api/gebruikers/" + encodeURIComponent("Anna de Vries") + "/rol",
+      { method:"PUT", body:{ rol:"beheerder" } });
+    eis(rol.gebruikers.find(g => g.naam === "Anna de Vries").rol === "beheerder", "rol gewijzigd");
     const tel = await vraag("api/gebruikers/tellingen");
     eis(typeof tel === "object", "tellingen komen binnen");
   });
 
+  await test("een beheerder kan een collega een nieuwe pincode geven", async () => {
+    const r = await vraag("api/gebruikers/Anke/pincode", { method:"POST", body:{} });
+    eis(/^[0-9]{6}$/.test(String(r.pincode)), "er komt een leesbare tijdelijke pincode terug: " + r.pincode);
+    eis(r.gebruikers.find(g => g.naam === "Anke").tijdelijk, "Anke moet hem zelf wijzigen");
+    const start = await vraag("api/start");
+    eisGelijk(start.tijdelijkePincodes.Anke, r.pincode, "en hij staat op het inlogscherm");
+    const baas = koekje;
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Anke", pincode:r.pincode } });
+    await vraag("api/pincode", { method:"POST", body:{ nieuw:"246810" } });
+    const na = await vraag("api/start");
+    eis(!na.tijdelijkePincodes.Anke, "zodra Anke zelf kiest, verdwijnt de code van het scherm");
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Anke", pincode:"246810" } });
+    koekje = baas;
+  });
+
   await test("naam met apostrof overleeft de reis heen en terug", async () => {
-    const r = await vraag("api/gebruikers", { method:"POST", body:{ naam:"O'Brien" } });
-    eis(r.gebruikers.includes("O'Brien"), "O'Brien staat erin");
+    const r = await vraag("api/gebruikers", { method:"POST", body:{ naam:"O'Brien", pincode:"4444" } });
+    eis(r.gebruikers.some(g => g.naam === "O'Brien"), "O'Brien staat erin");
     const weg = await vraag("api/gebruikers/" + encodeURIComponent("O'Brien"), { method:"DELETE" });
-    eis(!weg.gebruikers.includes("O'Brien"), "en is weer weg");
+    eis(!weg.gebruikers.some(g => g.naam === "O'Brien"), "en is weer weg");
   });
 
   await test("instellingen opslaan", async () => {
@@ -155,7 +218,7 @@ async function vraag(pad, opties){
   });
 
   await test("back-up downloaden bevat alles", async () => {
-    const r = await fetch(basisUrl + "api/backup.json");
+    const r = await fetch(basisUrl + "api/backup.json", { headers:{ Cookie: koekje } });
     eis(r.headers.get("content-disposition").includes("stakkx-backup"), "wordt als bestand aangeboden");
     const b = await r.json();
     eis(b.artikelen.length >= 3, "artikelen erin");
@@ -165,13 +228,13 @@ async function vraag(pad, opties){
 
   await test("een wijziging bereikt de andere computers (server-sent events)", async () => {
     const ac = new AbortController();
-    const r = await fetch(basisUrl + "api/events", { signal: ac.signal });
+    const r = await fetch(basisUrl + "api/events", { signal: ac.signal, headers:{ Cookie: koekje } });
     const lezer = r.body.getReader();
     const eerste = new TextDecoder().decode((await lezer.read()).value);
     eis(eerste.includes("versie"), "eerste bericht bevat het versienummer");
 
     const wacht = lezer.read();
-    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Testpersoon" } });
+    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Testpersoon", pincode:"7777" } });
     const tweede = new TextDecoder().decode((await wacht).value);
     const nieuw = JSON.parse(tweede.replace(/^data: /, "").trim());
     const nu = await vraag("api/versie");
@@ -187,7 +250,7 @@ async function vraag(pad, opties){
   });
 
   await test("back-up terugzetten herstelt de hele stand", async () => {
-    const back = await (await fetch(basisUrl + "api/backup.json")).json();
+    const back = await (await fetch(basisUrl + "api/backup.json", { headers:{ Cookie: koekje } })).json();
     const aantal = back.artikelen.length;
     await vraag("api/wissen", { method:"POST", body:{ wat:"alles" } });
     eisGelijk((await vraag("api/state")).artikelen, [], "leeg na wissen");
@@ -197,14 +260,32 @@ async function vraag(pad, opties){
     eis(st.artikelen.length === aantal, "ook echt in de state");
   });
 
+  await test("de naam bij een boeking komt uit de sessie, niet uit het verzoek", async () => {
+    const a = await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"SES-1", naam:"Sessietest", aantal:1, door:"Iemand Anders" } });
+    eisGelijk(a.mutatie.door, "Jesse", "de beginvoorraad staat op naam van wie is ingelogd");
+    const b = await vraag("api/boekingen", { method:"POST",
+      body:{ artikelId:a.artikel.id, type:"in", aantal:2, door:"Iemand Anders" } });
+    eisGelijk(b.mutatie.door, "Jesse", "ook bij een gewone boeking");
+  });
+
+  await test("uitloggen maakt de sleutel ongeldig", async () => {
+    const oud = koekje;
+    await vraag("api/uitloggen", { method:"POST" });
+    koekje = oud;
+    eisGelijk((await rauw("api/state")).status, 401, "de oude sleutel doet niets meer");
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    eisGelijk((await rauw("api/state")).status, 200, "opnieuw inloggen werkt");
+  });
+
   await test("onbekend adres geeft 404, geen crash", async () => {
-    const r = await fetch(basisUrl + "api/bestaat-niet");
+    const r = await fetch(basisUrl + "api/bestaat-niet", { headers:{ Cookie: koekje } });
     eis(r.status === 404, "404");
   });
 
   await test("onleesbare invoer geeft een nette fout", async () => {
     const r = await fetch(basisUrl + "api/artikelen",
-      { method:"POST", headers:{ "Content-Type":"application/json" }, body:"{kapot" });
+      { method:"POST", headers:{ "Content-Type":"application/json", Cookie: koekje }, body:"{kapot" });
     eis(r.status === 400, "400, kreeg " + r.status);
     const d = await r.json();
     eis(d.fout, "met uitleg");

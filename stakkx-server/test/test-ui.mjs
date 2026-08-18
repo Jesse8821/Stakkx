@@ -55,6 +55,24 @@ async function naar(p, pagina_naam){
 async function kiesType(p, waarde){
   await p.click(`.mut label:has(input[name="mtype"][value="${waarde}"])`);
 }
+/* Inloggen zoals een medewerker dat doet: naam aantikken, pincode op het
+   cijferblok intoetsen. */
+async function inloggen(p, naam, pincode){
+  await p.waitForSelector("#inlogScherm:not([hidden])");
+  await p.click(`.naamknop[data-naam="${naam}"]`);
+  for(const c of String(pincode)) await p.click(`.pin-pad [data-cijfer="${c}"]`);
+  await p.click("#pinOk");
+  await p.waitForSelector("#dashStats .stat");
+}
+/* De allereerste keer: er is nog niemand, dus maakt de eerste zichzelf aan. */
+async function eersteBeheerder(p, naam, pincode){
+  await p.waitForSelector("#inlogEerste:not([hidden])");
+  await p.fill("#eersteNaam", naam);
+  await p.fill("#eerstePin", pincode);
+  await p.fill("#eersteHerhaal", pincode);
+  await p.click("#eersteOk");
+  await p.waitForSelector("#dashStats .stat");
+}
 async function naarInst(p, sectie){
   if(!(await p.locator("#page-instellingen.active").count()))
     await p.click('.sidebar-foot .nav-btn[data-page="instellingen"]');
@@ -75,7 +93,7 @@ pagina.on("console", m => { if(m.type() === "error") consoleFouten.push(m.text()
 
 globalThis.pagina = pagina;
 await pagina.goto(URL);
-await pagina.waitForSelector("#dashStats .stat");
+await eersteBeheerder(pagina, "Jesse", "1234");
 
 const toastTekst = () => pagina.locator("#toasts .toast").last().textContent();
 
@@ -84,13 +102,48 @@ await test("de app laadt zonder fouten en is verbonden", async () => {
   eis(!(await pagina.locator(".startfout").count()), "geen startfout");
 });
 
-await test("gebruiker toevoegen", async () => {
+await test("de eerste beheerder is ingelogd en ziet de instellingen", async () => {
+  eis((await pagina.locator("#wieNaam").textContent()) === "Jesse", "naam staat in de zijbalk");
+  eis((await pagina.locator("#wieRol").textContent()) === "beheerder", "en de rol erbij");
+  eis(await pagina.locator("#navInstellingen").isVisible(), "een beheerder ziet Instellingen");
+});
+
+await test("een medewerker toevoegen met pincode en rol", async () => {
   await naarInst(pagina, "gebruikers");
-  await pagina.fill("#nieuwGebruiker", "Jesse");
+  await pagina.fill("#nieuwGebruiker", "Anna");
+  await pagina.fill("#nieuwPincode", "5678");
+  await pagina.selectOption("#nieuwRol", "medewerker");
   await pagina.click("#btnAddUser");
   await pagina.waitForSelector("#userLijst table");
-  eis((await pagina.locator("#userLijst").textContent()).includes("Jesse"), "Jesse staat in de lijst");
-  eis((await pagina.locator("#actieveGebruiker").inputValue()) === "Jesse", "meteen de actieve gebruiker");
+  eis((await pagina.locator("#userLijst").textContent()).includes("Anna"), "Anna staat in de lijst");
+});
+
+await test("een verkeerde pincode komt er niet in", async () => {
+  const p = await (await browser.newContext()).newPage();
+  await p.goto(URL);
+  await p.waitForSelector("#inlogScherm:not([hidden])");
+  await p.click('.naamknop[data-naam="Anna"]');
+  for(const c of "9999") await p.click(`.pin-pad [data-cijfer="${c}"]`);
+  await p.click("#pinOk");
+  await p.waitForSelector("#inlogErr.show");
+  eis((await p.locator("#inlogErr").textContent()).includes("klopt niet"), "duidelijke melding");
+  await p.close();
+});
+
+await test("een medewerker ziet de instellingen niet", async () => {
+  const p = await (await browser.newContext()).newPage();
+  await p.goto(URL);
+  await inloggen(p, "Anna", "5678");
+  eis(!(await p.locator("#navInstellingen").isVisible()), "geen knop Instellingen");
+  eis((await p.locator("#wieRol").textContent()) === "medewerker", "rol klopt");
+  /* En ook langs de knoppen om is er niets te halen: de server weigert het. */
+  const status = await p.evaluate(async () => {
+    const r = await fetch("api/wissen", { method:"POST",
+      headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ wat:"alles" }) });
+    return r.status;
+  });
+  eis(status === 403, "de server weigert wissen door een medewerker, kreeg " + status);
+  await p.close();
 });
 
 await test("artikel aanmaken met beginvoorraad", async () => {
@@ -148,6 +201,7 @@ pagina2.setDefaultTimeout(8000);
 pagina2.on("pageerror", e => consoleFouten.push("pc2: " + e));
 globalThis.pagina2 = pagina2;
 await pagina2.goto(URL);
+await inloggen(pagina2, "Jesse", "1234");
 await pagina2.waitForSelector("#dashStats .stat");
 
 await test("de tweede computer ziet dezelfde voorraad", async () => {
@@ -182,20 +236,27 @@ await test("twee mensen tegelijk boeken: geen enkele boeking gaat verloren", asy
     }, id)
   ]);
   await pagina.waitForFunction(() => db.artikelen[0].aantal === 75, null, { timeout: 8000 });
-  const opServer = await (await fetch(URL + "api/state")).json();
-  eis(opServer.artikelen[0].aantal === 75, "server staat op 75, kreeg " + opServer.artikelen[0].aantal);
+  /* Rechtstreeks in de database kijken: dat is de echte stand, los van wat
+     welk scherm dan ook laat zien. */
+  const opServer = db.artikelen();
+  eis(opServer[0].aantal === 75, "server staat op 75, kreeg " + opServer[0].aantal);
 });
 
-await test("wie er werkt is per computer, niet voor iedereen", async () => {
-  await naarInst(pagina2, "gebruikers");
-  await pagina2.fill("#nieuwGebruiker", "Anna");
-  await pagina2.click("#btnAddUser");
-  await pagina2.waitForFunction(() => document.querySelector("#userLijst").textContent.includes("Anna"));
-  await pagina2.selectOption("#actieveGebruiker", "Anna");
-  await pagina2.waitForFunction(() => document.querySelector("#actieveGebruiker").value === "Anna");
-  await pagina.waitForTimeout(600);
-  eis(await pagina.locator("#actieveGebruiker").inputValue() === "Jesse",
-      "pc 1 blijft Jesse, kreeg " + await pagina.locator("#actieveGebruiker").inputValue());
+await test("een boeking staat op naam van wie er is ingelogd", async () => {
+  /* Anna logt in op haar eigen computer en boekt; in de historie komt haar
+     naam te staan, niet die van Jesse. De naam komt van de server. */
+  const pAnna = await (await browser.newContext()).newPage();
+  await pAnna.goto(URL);
+  await inloggen(pAnna, "Anna", "5678");
+  const id = await pAnna.evaluate(() => db.artikelen[0].id);
+  await pAnna.evaluate(async (id) => {
+    await api("api/boekingen", { method:"POST", body:{ artikelId:id, type:"in", aantal:1, door:"Jesse" } });
+  }, id);
+  await pagina.waitForFunction(() =>
+    (db.mutaties[0] || {}).door === "Anna", null, { timeout: 8000 });
+  eis(await pagina.evaluate(() => db.mutaties[0].door) === "Anna",
+      "de laatste mutatie staat op naam van Anna");
+  await pAnna.close();
 });
 
 await test("besteld-tag zetten werkt op beide computers", async () => {
@@ -264,7 +325,7 @@ await test("historie blijft staan na het verwijderen van het artikel", async () 
 await test("gegevens overleven een herstart van de browser", async () => {
   const pagina3 = await (await browser.newContext()).newPage();
   await pagina3.goto(URL);
-  await pagina3.waitForSelector("#dashStats .stat");
+  await inloggen(pagina3, "Jesse", "1234");
   eis(await pagina3.locator("#merkNaam").textContent() === "Magazijn Jansen", "instellingen bewaard");
   const n = await pagina3.evaluate(() => db.mutatiesTotaal);
   eis(n > 5, "historie bewaard: " + n);
@@ -275,6 +336,7 @@ await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");
   await pagina.fill("#nieuwGebruiker", "Test");
+  await pagina.fill("#nieuwPincode", "1357");
   await pagina.click("#btnAddUser");
   await pagina.waitForSelector("#userErr.show");
   const t = await pagina.locator("#userErr").textContent();
