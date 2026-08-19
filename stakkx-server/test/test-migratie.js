@@ -55,9 +55,9 @@ function maakOudeDatabase(bestand){
   d.exec(`
     INSERT INTO artikelen (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,
       leverancier,bestelaantal,inkoop,verkoop,btw,aangemaakt)
-    VALUES ('a1','SF-1001','Kartonnen doos 40x30x30','8712345678904','A','12','3',250,50,'stuks',
+    VALUES ('a1','SF-1001','Kartonnen doos 40x30x30','8712345678906','A','12','3',250,50,'stuks',
             'Verpakking BV',500,0.85,1.95,21,'2026-08-17T09:00:00.000Z'),
-           ('a2','SF-1002','Tape transparant 50mm','8712345678911','A','12','4',69,24,'rollen',
+           ('a2','SF-1002','Tape transparant 50mm','8712345678913','A','12','4',69,24,'rollen',
             'Verpakking BV',72,1.2,2.75,21,'2026-08-17T09:01:00.000Z'),
            ('a3','SF-1003','Pallet europallet','','B','1','1',64,20,'stuks',
             'Houthandel Jansen',40,12.5,24.95,21,'2026-08-17T09:02:00.000Z');

@@ -437,6 +437,12 @@
   details.help p{font-size:13px;color:var(--text-dim);margin-top:9px}
 
   @media print{
+    /* etiketten printen: alleen het vel, verder niets */
+    body.print-etiket > *{display:none!important}
+    body.print-etiket #etiketVel{display:grid!important}
+    body.print-etiket .etiket{border:1px solid #ccc;background:#fff;color:#000;break-inside:avoid}
+    body.print-etiket .etiket svg{shape-rendering:crispEdges}
+    @page{margin:8mm}
     :root{--text:#000;--text-dim:#555;--border:#bbb}
     body{background:#fff;color:#000}
     .sidebar,.head-actions,.toolbar,#toasts,.overlay{display:none!important}
@@ -456,28 +462,56 @@
       width:100%;height:auto;position:static;
       display:grid;grid-template-columns:auto 1fr;align-items:center;
     }
-    .brand{border-bottom:0;border-right:1px solid var(--border);white-space:nowrap;grid-row:1}
+    .brand{border-bottom:0;white-space:nowrap;grid-row:1;grid-column:1/-1;padding:12px 14px 8px}
     .brand p{display:none}
-    /* zoekbalk krijgt een eigen regel onder logo en menu */
-    .zoekwrap{grid-column:1/-1;grid-row:2;padding:8px 10px;border-top:1px solid var(--border)}
-    #navZoekLijst.open{left:10px;right:10px;width:auto;max-width:none}
-    /* menu blijft naast het logo en mag horizontaal scrollen */
-    nav{display:flex;gap:4px;padding:8px;overflow-x:auto;grid-row:1}
+    /* Menu op een eigen regel over de volle breedte, met omslaan in plaats van
+       zijwaarts scrollen: zo staat elk scherm gewoon in beeld op een telefoon. */
+    nav{display:flex;gap:5px;padding:0 10px 8px;grid-row:2;grid-column:1/-1;flex-wrap:wrap;overflow:visible}
     .nav-btn{width:auto;white-space:nowrap;flex-shrink:0}
     /* het kopje kost te veel breedte in de horizontale balk */
     .nav-kop{display:none}
+    /* zoekbalk onder het menu */
+    .zoekwrap{grid-column:1/-1;grid-row:3;padding:8px 10px;border-top:1px solid var(--border)}
+    #navZoekLijst.open{left:10px;right:10px;width:auto;max-width:none}
     /* gebruiker + instellingen op een eigen regel eronder */
     .sidebar-foot{
-      grid-column:1/-1;grid-row:3;
-      flex-direction:row;align-items:center;gap:8px;padding:8px 10px;
+      grid-column:1/-1;grid-row:4;
+      flex-direction:row;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap;
       border-top:1px solid var(--border);
     }
+    .sidebar-foot .mini-knoppen{margin-left:auto}
+    .wie-ben-ik{padding:0}
     .sidebar-foot label{display:none}
     .sidebar-foot select{flex:1;min-width:0}
     .sidebar-foot .nav-btn{margin-top:0!important;flex-shrink:0}
     main{padding:18px 15px 50px}
-    .grid2,.grid3{grid-template-columns:1fr}
+    .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+    /* boekscherm: formulier en recente mutaties onder elkaar in plaats van
+       naast elkaar, anders wordt het formulier onbruikbaar smal */
+    #boekGrid{grid-template-columns:minmax(0,1fr)!important}
+    /* op een telefoon zijn twee knoppen per regel prettiger dan vier */
+    .mut label{flex:1 1 100%}
+    .etiket-vel{grid-template-columns:repeat(2,1fr)!important}
   }
+
+/* --- scannen --- */
+.scanvak{position:relative;border-radius:11px;overflow:hidden;background:#000;border:1px solid var(--border)}
+#scanVid{width:100%;max-height:340px;object-fit:cover;display:block}
+.scanlijn{position:absolute;left:8%;right:8%;top:50%;height:2px;background:var(--danger);
+  box-shadow:0 0 10px var(--danger);opacity:.8}
+
+/* --- etiketten --- */
+.etiket-vel{display:grid;gap:4px}
+.etiket{border:1px dashed var(--border);border-radius:6px;padding:6px 8px;display:flex;
+  flex-direction:column;justify-content:center;gap:2px;background:var(--surface);overflow:hidden}
+.etiket .et-sku{font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700}
+.etiket .et-naam{font-size:11px;line-height:1.2;overflow:hidden;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical}
+.etiket .et-loc{font-size:20px;font-weight:700;letter-spacing:1px;text-align:center;
+  font-family:ui-monospace,Menlo,monospace}
+.etiket svg{width:100%;height:auto;display:block;margin-top:2px}
+.etiket .et-code{font-family:ui-monospace,Menlo,monospace;font-size:9px;text-align:center;letter-spacing:.5px}
+.print-alleen{display:none}
 
 /* --- inlogscherm --- */
 .inlog{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;
@@ -654,6 +688,7 @@
           <button class="btn sm" data-bulk="min">Minimum instellen</button>
           <button class="btn sm" data-bulk="leverancier">Leverancier toewijzen</button>
           <button class="btn sm" data-bulk="export">Alleen selectie exporteren</button>
+          <button class="btn sm" data-bulk="etiket">Etiketten printen</button>
           <button class="btn sm" id="vrdBalkArchief">Geselecteerde archiveren</button>
         </span>
       </div>
@@ -685,8 +720,11 @@
         <div class="card">
           <div class="inp">
             <label>Artikel</label>
-            <input class="field" id="boekZoek" placeholder="Zoek op naam, SKU, barcode of locatie…"
-                   autocomplete="off" style="margin-bottom:8px">
+            <div style="display:flex;gap:8px;margin-bottom:8px">
+              <input class="field" id="boekZoek" placeholder="Zoek op naam, SKU, barcode of locatie…"
+                     autocomplete="off" style="flex:1;min-width:0">
+              <button class="btn" type="button" id="btnScanBoek" title="Scan een barcode met de camera">▣ Scannen</button>
+            </div>
             <select class="field" id="boekArtikel" size="1"><option value="">— kies een artikel —</option></select>
             <div class="hint" id="boekZoekInfo"></div>
           </div>
@@ -1029,8 +1067,11 @@
         </div>
         <div class="inp">
           <label>Barcode</label>
-          <input class="field mono" id="artBarcode" placeholder="scan of typ de code">
-          <div class="hint">Klik hier en scan met je USB-scanner, of typ de code over.</div>
+          <div style="display:flex;gap:8px">
+            <input class="field mono" id="artBarcode" placeholder="scan of typ de code" style="flex:1;min-width:0">
+            <button class="btn" type="button" id="btnScanArt" title="Scannen met de camera">▣ Scannen</button>
+          </div>
+          <div class="hint">Scan met de camera, met je USB-scanner (klik eerst in het veld), of typ de code over.</div>
         </div>
       </div>
       <div class="inp">
@@ -1160,6 +1201,7 @@
       <button class="btn" id="dtArchief" style="margin-right:auto">Archiveren</button>
       <button class="btn danger" id="dtWeg" style="display:none">Definitief verwijderen</button>
       <button class="btn" data-close>Sluiten</button>
+      <button class="btn" id="dtEtiket">⎙ Etiket</button>
       <button class="btn" id="dtBewerk">Bewerken</button>
       <button class="btn primary" id="dtBoek">Voorraad boeken</button>
     </div>
@@ -1207,6 +1249,84 @@
     </div>
   </div>
 </div>
+
+<!-- ============ SCANNEN MET DE CAMERA ============ -->
+<div class="overlay" id="ovScan">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <h3 id="scanTitel">Barcode scannen</h3>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="scanvak">
+        <video id="scanVid" playsinline muted></video>
+        <div class="scanlijn"></div>
+      </div>
+      <div class="hint" id="scanUitleg" style="margin-top:10px">
+        Houd de barcode in beeld. Het gaat vanzelf zodra hij scherp is.
+      </div>
+      <div class="err" id="scanErr"></div>
+      <div id="scanHandmatig" style="margin-top:12px;display:none">
+        <div class="inp" style="margin-bottom:0">
+          <label>Of typ de code over</label>
+          <input class="field mono" id="scanTyp" placeholder="bv. 8712345678906">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn" id="scanCamWissel" style="display:none">Andere camera</button>
+      <button class="btn primary" id="scanTypOk" style="display:none">Gebruik deze code</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ETIKETTEN ============ -->
+<div class="overlay" id="ovEtiket">
+  <div class="modal wide">
+    <div class="modal-head">
+      <h3 id="etiketTitel">Etiketten printen</h3>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="toolbar" style="margin-bottom:14px">
+        <div class="inp" style="margin:0">
+          <label>Wat komt er op het etiket?</label>
+          <select class="field" id="etiketSoort">
+            <option value="artikel">Artikel (nummer, naam en barcode)</option>
+            <option value="locatie">Locatie (magazijn, stelling en vak)</option>
+          </select>
+        </div>
+        <div class="inp" style="margin:0">
+          <label>Etiketten per vel</label>
+          <select class="field" id="etiketPerVel">
+            <option value="8">8 (groot)</option>
+            <option value="12">12</option>
+            <option value="21" selected>21</option>
+            <option value="24">24</option>
+            <option value="40">40 (klein)</option>
+          </select>
+        </div>
+        <div class="inp" style="margin:0">
+          <label>Aantal per artikel</label>
+          <input class="field" type="number" id="etiketHerhaal" min="1" max="50" value="1" style="width:90px">
+        </div>
+      </div>
+      <div class="hint" style="margin:-8px 0 12px">
+        De barcodes worden hier gemaakt, zonder internet. Print op etikettenvellen of gewoon papier
+        en knip ze uit. Controleer eerst met je scanner of een testetiket goed leest.
+      </div>
+      <div id="etiketVoorbeeld" class="etiket-vel"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Sluiten</button>
+      <button class="btn primary" id="etiketPrint">⎙ Afdrukken</button>
+    </div>
+  </div>
+</div>
+
+<!-- het vel dat daadwerkelijk geprint wordt -->
+<div id="etiketVel" class="etiket-vel print-alleen"></div>
 
 <!-- ============ LEVERANCIER ============ -->
 <div class="overlay" id="ovLeverancier">
@@ -2857,6 +2977,7 @@ function openBulk(soort){
 $$("[data-bulk]").forEach(knop => knop.addEventListener("click", () => {
   const soort = knop.dataset.bulk;
   if(soort === "export") return exportSelectie();
+  if(soort === "etiket") return openEtiketten(db.artikelen.filter(a => gekozenArt.has(a.id)));
   openBulk(soort);
 }));
 
@@ -3714,7 +3835,206 @@ $("#btnHistCsv").addEventListener("click", async () => {
   toast("Historie geëxporteerd", "ok");
 });
 
-/* ---------------- Scanner ---------------- */
+/* ---------------- Scannen met de camera ----------------
+   Moderne browsers kunnen zelf barcodes lezen (BarcodeDetector). Kan de
+   browser dat niet — Chrome op Windows bijvoorbeeld — dan gebruiken we de
+   meegeleverde zxing-bibliotheek. Die staat in deze map, dus scannen werkt
+   ook zonder internet.
+
+   Let op: browsers geven alleen toegang tot de camera op https of op
+   localhost. Werk je vanaf een andere computer via http, dan zegt de app dat
+   eerlijk en kun je nog steeds met een USB-scanner of met de hand invoeren. */
+
+let scanStream = null, scanStop = null, scanDoel = null, scanBezig = false;
+let zxingLezer = null;
+
+function piep(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.value = 1180;
+    gain.gain.value = 0.06;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    setTimeout(() => { osc.stop(); ctx.close().catch(() => {}); }, 110);
+  }catch(e){}
+}
+function tril(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms || 60); }catch(e){} }
+
+function laadZxing(){
+  if(window.ZXing) return Promise.resolve(window.ZXing);
+  return new Promise((klaar, mis) => {
+    const el = document.createElement("script");
+    el.src = "zxing.min.js";
+    el.onload = () => window.ZXing ? klaar(window.ZXing) : mis(new Error("scanbibliotheek onvolledig"));
+    el.onerror = () => mis(new Error("De scanbibliotheek kon niet geladen worden."));
+    document.head.appendChild(el);
+  });
+}
+
+function scanFout(m, metTypen){
+  const e = $("#scanErr");
+  e.textContent = m;
+  e.classList.add("show");
+  if(metTypen !== false){
+    $("#scanHandmatig").style.display = "";
+    $("#scanTypOk").style.display = "";
+    focusStraks("#scanTyp");
+  }
+}
+
+async function startScan(titel, opVondst){
+  scanDoel = opVondst;
+  $("#scanTitel").textContent = titel || "Barcode scannen";
+  $("#scanErr").classList.remove("show");
+  $("#scanHandmatig").style.display = "none";
+  $("#scanTypOk").style.display = "none";
+  $("#scanTyp").value = "";
+  $("#scanUitleg").textContent = "Houd de barcode in beeld. Het gaat vanzelf zodra hij scherp is.";
+  open_("#ovScan");
+
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    return scanFout("Deze browser geeft geen toegang tot de camera (dat kan alleen via https of op de " +
+                    "computer zelf). Gebruik je USB-scanner of typ de code over.");
+  }
+
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+  }catch(e){
+    const n = e && e.name;
+    return scanFout(
+      n === "NotAllowedError" ? "Je hebt geen toegang tot de camera gegeven. Sta camera toe in je browser, of typ de code over."
+      : n === "NotFoundError" ? "Er is geen camera gevonden op dit apparaat."
+      : n === "NotReadableError" ? "De camera is in gebruik door een ander programma."
+      : "De camera kon niet gestart worden (" + (n || "fout") + ").");
+  }
+
+  const vid = $("#scanVid");
+  vid.srcObject = scanStream;
+  await vid.play().catch(() => {});
+
+  if("BarcodeDetector" in window){
+    try{
+      const soorten = await window.BarcodeDetector.getSupportedFormats();
+      const detector = new window.BarcodeDetector({
+        formats: soorten.filter(f => f !== "qr_code" ? true : true)
+      });
+      let stoppen = false;
+      scanStop = () => { stoppen = true; };
+      const kijk = async () => {
+        if(stoppen || !scanStream) return;
+        try{
+          const gevonden = await detector.detect(vid);
+          if(gevonden && gevonden.length && gevonden[0].rawValue){
+            return gevondenCode(gevonden[0].rawValue);
+          }
+        }catch(e){ /* een enkel beeld kan mislukken; gewoon doorkijken */ }
+        setTimeout(kijk, 160);
+      };
+      kijk();
+      return;
+    }catch(e){ /* dan maar met de meegeleverde bibliotheek */ }
+  }
+
+  $("#scanUitleg").textContent = "Bezig met voorbereiden…";
+  try{
+    const ZX = await laadZxing();
+    zxingLezer = zxingLezer || new ZX.BrowserMultiFormatReader();
+    $("#scanUitleg").textContent = "Houd de barcode in beeld. Het gaat vanzelf zodra hij scherp is.";
+    zxingLezer.decodeFromStream(scanStream, vid, (uitslag, fout) => {
+      if(uitslag && uitslag.getText) gevondenCode(uitslag.getText());
+    });
+    scanStop = () => { try{ zxingLezer.reset(); }catch(e){} };
+  }catch(e){
+    scanFout("Scannen met de camera lukt niet op dit apparaat (" + e.message + "). " +
+             "Gebruik je USB-scanner of typ de code over.");
+  }
+}
+
+function stopScan(){
+  if(scanStop){ try{ scanStop(); }catch(e){} scanStop = null; }
+  if(scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const v = $("#scanVid");
+  if(v){ v.pause && v.pause(); v.srcObject = null; }
+}
+
+function gevondenCode(code){
+  const c = String(code || "").trim();
+  if(!c || scanBezig) return;
+  scanBezig = true;
+  piep(); tril(70);
+  stopScan();
+  sluit("#ovScan");
+  const doel = scanDoel;
+  scanDoel = null;
+  setTimeout(() => { scanBezig = false; }, 400);
+  if(doel) doel(c);
+}
+
+$("#scanTypOk").addEventListener("click", () => {
+  const c = $("#scanTyp").value.trim();
+  if(!c) return;
+  gevondenCode(c);
+});
+$("#scanTyp").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); $("#scanTypOk").click(); }
+});
+
+/* Het venster sluiten zet de camera altijd uit. */
+$("#ovScan").addEventListener("transitionend", () => {});
+const scanSluit = new MutationObserver(() => {
+  if(!$("#ovScan").classList.contains("open")) stopScan();
+});
+scanSluit.observe($("#ovScan"), { attributes:true, attributeFilter:["class"] });
+window.addEventListener("beforeunload", stopScan);
+
+/* --- scannen vanuit het artikelvenster --- */
+$("#btnScanArt").addEventListener("click", () => {
+  startScan("Barcode van dit artikel scannen", code => {
+    $("#artBarcode").value = code;
+    const dubbel = db.artikelen.find(a => a.id !== $("#artId").value && (a.barcode||"").trim() === code);
+    if(dubbel) zetVeldFout(ART_VAKKEN, "barcode",
+      `Deze barcode hoort al bij ${dubbel.naam} (${dubbel.sku}).`);
+    else toast("Barcode gescand: " + code, "ok");
+  });
+});
+
+/* --- scannen vanaf het boekscherm --- */
+$("#btnScanBoek").addEventListener("click", () => {
+  startScan("Artikel scannen", code => {
+    const a = db.artikelen.find(x => String(x.barcode||"").trim() === code && !x.gearchiveerd);
+    if(a){
+      $("#boekZoek").value = "";
+      vulBoekSelect(a.id);
+      $("#boekArtikel").value = a.id;
+      $("#boekArtikel").size = 1;
+      tekenBoekPreview();
+      $("#boekAantal").focus();
+      $("#boekAantal").select();
+      toast(`${a.naam} — ${a.aantal} ${a.eenheid || "stuks"} op voorraad`, "ok");
+      return;
+    }
+    const gearchiveerd = db.artikelen.find(x => String(x.barcode||"").trim() === code);
+    if(gearchiveerd){
+      return bevestig("Gearchiveerd artikel",
+        `${gearchiveerd.naam} (${gearchiveerd.sku}) hoort bij deze barcode, maar is gearchiveerd. ` +
+        `Wil je het weer activeren?`,
+        () => archiveerArtikel(gearchiveerd.id, false));
+    }
+    bevestig("Onbekende barcode",
+      `De code ${code} staat nog bij geen enkel artikel. Wil je nu een nieuw artikel aanmaken ` +
+      `met deze barcode?`,
+      () => {
+        openArtikel(null);
+        $("#artBarcode").value = code;
+        focusStraks("#artNaam");
+      });
+  });
+});
+
+/* ---------------- Snel boeken ---------------- */
 
 async function snelBoekEen(id, type){
   const a = db.artikelen.find(x => x.id === id);
@@ -3741,6 +4061,184 @@ async function snelBoekEen(id, type){
   // staat het detailscherm open voor dit artikel? Dan meteen bijwerken.
   if(detailId === id && $("#ovDetail").classList.contains("open")) openDetail(id);
 }
+
+/* ---------------- Etiketten ----------------
+   De barcodes maken we zelf, zonder internet en zonder externe dienst: Code
+   128 voor artikelnummers en locaties, EAN-13 als de barcode dertien cijfers
+   heeft (dat is de streepjescode die op winkelverpakkingen staat). */
+
+/* Elk teken in Code 128 is een patroon van zes breedtes (streep, wit, streep,
+   wit, streep, wit). Dit is de officiële tabel. */
+const C128 = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 " +
+  "221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 " +
+  "221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 " +
+  "212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 " +
+  "231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 " +
+  "231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 " +
+  "314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 " +
+  "112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 " +
+  "111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 " +
+  "214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 " +
+  "114131 311141 411131 211412 211214 211232 2331112").split(" ");
+
+/* Tekst -> reeks van zwarte en witte breedtes (Code 128, tekenset B). */
+function code128Balken(tekst){
+  const t = String(tekst || "");
+  const waarden = [104];                       // start B
+  for(const teken of t){
+    const c = teken.charCodeAt(0);
+    if(c < 32 || c > 126) throw new Error("teken past niet in een barcode: " + teken);
+    waarden.push(c - 32);
+  }
+  let som = 104;
+  for(let i = 1; i < waarden.length; i++) som += waarden[i] * i;
+  waarden.push(som % 103);                     // controlegetal
+  waarden.push(106);                           // stop
+  return waarden.map(v => C128[v]).join("");
+}
+
+/* EAN-13: de coderingen per cijfer, en welke helft welke codering krijgt. */
+const EAN_L = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+const EAN_G = ["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
+const EAN_R = ["1110010","1100110","1101100","1000010","1011100","1001110","1010000","1000100","1001000","1110100"];
+const EAN_PARITEIT = ["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
+
+function eanControlecijfer(twaalf){
+  let som = 0;
+  for(let i = 0; i < 12; i++) som += Number(twaalf[i]) * (i % 2 === 0 ? 1 : 3);
+  return String((10 - (som % 10)) % 10);
+}
+
+function eanGeldig(code){
+  return /^[0-9]{13}$/.test(code) && eanControlecijfer(code.slice(0,12)) === code[12];
+}
+
+function ean13Bits(code){
+  const c = /^[0-9]{12}$/.test(code) ? code + eanControlecijfer(code) : code;
+  const par = EAN_PARITEIT[Number(c[0])];
+  let bits = "101";
+  for(let i = 1; i <= 6; i++) bits += (par[i-1] === "L" ? EAN_L : EAN_G)[Number(c[i])];
+  bits += "01010";
+  for(let i = 7; i <= 12; i++) bits += EAN_R[Number(c[i])];
+  bits += "101";
+  return { bits, code: c };
+}
+
+/* Maakt een svg-plaatje van de barcode. Zwarte balken op wit, met de code
+   eronder — precies wat een scanner nodig heeft. */
+function barcodeSvg(waarde, { hoogte = 34, module = 2 } = {}){
+  const code = String(waarde || "").trim();
+  if(!code) return "";
+  try{
+    /* Links en rechts moet wit blijven, anders vindt een scanner het begin
+       van de code niet. Dat heet de rustzone: tien maal de smalste streep. */
+    const rust = module * 10;
+    let rechthoeken = [], breedte = 0;
+    let x = rust;
+    /* Dertien cijfers met een kloppend controlecijfer is een echte EAN-13.
+       Klopt het cijfer niet (dat gebeurt bij zelfbedachte codes), dan maken we
+       er gewoon een Code 128 van — anders zou geen enkele scanner hem lezen. */
+    if(/^[0-9]{12}$/.test(code) || eanGeldig(code)){
+      const { bits } = ean13Bits(code);
+      breedte = bits.length * module + rust * 2;
+      for(const bit of bits){
+        if(bit === "1") rechthoeken.push(`<rect x="${x}" y="0" width="${module}" height="${hoogte}"/>`);
+        x += module;
+      }
+    }else{
+      const balken = code128Balken(code);
+      breedte = [...balken].reduce((n, b) => n + Number(b), 0) * module + rust * 2;
+      let zwart = true;
+      for(const b of balken){
+        const w = Number(b) * module;
+        if(zwart) rechthoeken.push(`<rect x="${x}" y="0" width="${w}" height="${hoogte}"/>`);
+        x += w; zwart = !zwart;
+      }
+    }
+    return `<svg viewBox="0 0 ${breedte} ${hoogte}" width="${breedte}" height="${hoogte}"
+      preserveAspectRatio="none" role="img" aria-label="barcode ${esc(code)}"
+      xmlns="http://www.w3.org/2000/svg"><rect width="${breedte}" height="${hoogte}" fill="#fff"/><g fill="#000">${rechthoeken.join("")}</g></svg>`;
+  }catch(e){
+    return `<div style="font-size:9px;color:#900">geen barcode mogelijk</div>`;
+  }
+}
+
+/* --- het vel met etiketten --- */
+const VEL_KOLOMMEN = { 8:2, 12:3, 21:3, 24:3, 40:4 };
+let etiketArtikelen = [];
+
+function openEtiketten(artikelen){
+  etiketArtikelen = (artikelen || []).filter(Boolean);
+  if(!etiketArtikelen.length) return toast("Geen artikelen gekozen", "warn");
+  $("#etiketTitel").textContent = etiketArtikelen.length === 1
+    ? "Etiket printen" : `Etiketten printen (${etiketArtikelen.length} artikelen)`;
+  tekenEtiketten();
+  open_("#ovEtiket");
+}
+
+function etiketHtml(a, soort){
+  if(soort === "locatie"){
+    const loc = locatie(a);
+    return `<div class="etiket">
+      <div class="et-loc">${esc(loc)}</div>
+      ${barcodeSvg(loc === "—" ? a.sku : loc, { hoogte: 26 })}
+      <div class="et-code">${esc(loc === "—" ? a.sku : loc)}</div>
+    </div>`;
+  }
+  const code = String(a.barcode || "").trim() || a.sku;
+  return `<div class="etiket">
+    <div class="et-sku">${esc(a.sku)}</div>
+    <div class="et-naam">${esc(a.naam)}</div>
+    ${barcodeSvg(code, { hoogte: 30 })}
+    <div class="et-code">${esc(code)}</div>
+  </div>`;
+}
+
+function tekenEtiketten(){
+  const soort = $("#etiketSoort").value;
+  const perVel = Number($("#etiketPerVel").value) || 21;
+  const herhaal = Math.min(50, Math.max(1, Math.floor(Number($("#etiketHerhaal").value) || 1)));
+  const kolommen = VEL_KOLOMMEN[perVel] || 3;
+  const hoogte = Math.max(60, Math.round(1000 / (perVel / kolommen)) / 10);
+
+  const stuks = [];
+  for(const a of etiketArtikelen){
+    for(let i = 0; i < herhaal; i++) stuks.push(etiketHtml(a, soort));
+  }
+  const stijl = `grid-template-columns:repeat(${kolommen},1fr);grid-auto-rows:${hoogte}px`;
+  const voorbeeld = $("#etiketVoorbeeld");
+  voorbeeld.setAttribute("style", stijl);
+  voorbeeld.innerHTML = stuks.slice(0, perVel).join("") +
+    (stuks.length > perVel
+      ? `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);font-size:12.5px;padding:8px">
+           Voorbeeld van het eerste vel — in totaal ${stuks.length} etiketten
+           (${Math.ceil(stuks.length / perVel)} vel${Math.ceil(stuks.length / perVel) === 1 ? "" : "len"}).
+         </div>`
+      : "");
+
+  const vel = $("#etiketVel");
+  vel.setAttribute("style", stijl);
+  vel.innerHTML = stuks.join("");
+}
+
+["#etiketSoort","#etiketPerVel","#etiketHerhaal"].forEach(sel =>
+  $(sel).addEventListener("input", tekenEtiketten));
+
+$("#etiketPrint").addEventListener("click", () => {
+  document.body.classList.add("print-etiket");
+  const opruimen = () => {
+    document.body.classList.remove("print-etiket");
+    window.removeEventListener("afterprint", opruimen);
+  };
+  window.addEventListener("afterprint", opruimen);
+  setTimeout(() => { window.print(); setTimeout(opruimen, 1500); }, 60);
+});
+
+$("#dtEtiket").addEventListener("click", () => {
+  const a = db.artikelen.find(x => x.id === detailId);
+  sluit("#ovDetail");
+  if(a) openEtiketten([a]);
+});
 
 /* ---------------- Export / import ---------------- */
 function exportCsv(){
@@ -3861,8 +4359,8 @@ $("#fileCsv").addEventListener("change", e => {
 $("#btnTemplate").addEventListener("click", () => {
   download("stakkx-voorbeeld.csv",
     naarCsv(["sku","naam","magazijn","stelling","vak","aantal","min","eenheid","barcode","leverancier","bestelaantal","verpakking","inkoop","verkoop","btw"],
-    [["SF-1001","Kartonnen doos 40x30x30","A","12","3","250","50","stuks","8712345678904","Verpakking BV","500","25","0,85","1,95","21"],
-     ["SF-1002","Tape transparant 50mm","A","12","4","18","24","rollen","8712345678911","Verpakking BV","72","6","1,20","2,75","21"],
+    [["SF-1001","Kartonnen doos 40x30x30","A","12","3","250","50","stuks","8712345678906","Verpakking BV","500","25","0,85","1,95","21"],
+     ["SF-1002","Tape transparant 50mm","A","12","4","18","24","rollen","8712345678913","Verpakking BV","72","6","1,20","2,75","21"],
      ["SF-1003","Pallet europallet","B","1","1","64","20","stuks","","Houthandel Jansen","40","0","12,50","24,95","21"]]),
     "text/csv;charset=utf-8");
   toast("Voorbeeldbestand gedownload", "ok");

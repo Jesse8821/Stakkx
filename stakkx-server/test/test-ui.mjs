@@ -755,6 +755,103 @@ await test("boeken per verpakking rekent de stuks uit", async () => {
   eis(rij.includes("3 verpakkingen van 6"), "de historie legt uit hoe het geboekt is: " + rij.slice(0,110));
 });
 
+await test("de zelfgemaakte barcodes zijn echt te scannen", async () => {
+  /* De sterkste controle die er is: we tekenen de barcode zoals hij op het
+     etiket komt en laten hem daarna door een scanner-bibliotheek teruglezen.
+     Komt er hetzelfde uit, dan werkt hij ook op de werkvloer. */
+  const uitslag = await pagina.evaluate(async () => {
+    await new Promise((klaar, mis) => {
+      const el = document.createElement("script");
+      el.src = "zxing.min.js"; el.onload = klaar; el.onerror = mis;
+      document.head.appendChild(el);
+    });
+    const lees = async (waarde, module) => {
+      const svg = barcodeSvg(waarde, { hoogte: 90, module });
+      const blob = new Blob([svg], { type: "image/svg+xml" });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      await new Promise((k, m) => { img.onload = k; img.onerror = m; img.src = url; });
+      const c = document.createElement("canvas");
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      const lezer = new ZXing.BrowserMultiFormatReader();
+      try{
+        const r = await lezer.decodeFromImageUrl(c.toDataURL("image/png"));
+        return { tekst: r.getText(), formaat: String(r.getBarcodeFormat()) };
+      }catch(e){
+        return { fout: String(e && e.message || e) };
+      }
+    };
+    return {
+      sku:   await lees("SF-1001", 3),
+      lang:  await lees("STAKKX-LOC-A-12-3", 3),
+      ean:   await lees("8712345678906", 3),
+      /* dertien cijfers met een fout controlecijfer: dan moet de app er een
+         Code 128 van maken, want als EAN-13 zou niemand hem kunnen lezen */
+      onecht: await lees("8712345678904", 3)
+    };
+  });
+  eis(uitslag.sku.tekst === "SF-1001", "artikelnummer: " + JSON.stringify(uitslag.sku));
+  eis(uitslag.lang.tekst === "STAKKX-LOC-A-12-3", "langere code: " + JSON.stringify(uitslag.lang));
+  eis(uitslag.ean.tekst === "8712345678906", "EAN-13: " + JSON.stringify(uitslag.ean));
+  eis(uitslag.ean.formaat === "7", "en wordt als EAN-13 herkend (formaat 7), kreeg " + uitslag.ean.formaat);
+  eis(uitslag.onecht.tekst === "8712345678904" && uitslag.onecht.formaat === "4",
+      "een code met een fout controlecijfer wordt Code 128 (formaat 4): " + JSON.stringify(uitslag.onecht));
+});
+
+await test("etiketten printen vanuit het artikeldetail", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.click("#dtEtiket");
+  await pagina.waitForSelector("#ovEtiket.open");
+  eis((await pagina.locator("#etiketVoorbeeld .etiket").count()) === 1, "één etiket in het voorbeeld");
+  eis((await pagina.locator("#etiketVoorbeeld .etiket svg").count()) === 1, "met een barcode erop");
+  await pagina.fill("#etiketHerhaal", "4");
+  await pagina.waitForFunction(() => document.querySelectorAll("#etiketVoorbeeld .etiket").length === 4);
+  await pagina.selectOption("#etiketSoort", "locatie");
+  await pagina.waitForFunction(() => !!document.querySelector("#etiketVoorbeeld .et-loc"));
+  eis((await pagina.locator("#etiketVel .etiket").count()) === 4, "het printvel is gevuld");
+  await pagina.click('#ovEtiket [data-close]');
+});
+
+await test("etiketten printen voor een hele selectie", async () => {
+  await naar(pagina, "voorraad");
+  const vinkjes = await pagina.locator("#tbodyVoorraad .kiesArt").all();
+  for(const v of vinkjes) await v.check();
+  await pagina.click('[data-bulk="etiket"]');
+  await pagina.waitForSelector("#ovEtiket.open");
+  const titel = await pagina.locator("#etiketTitel").textContent();
+  eis(titel.includes(String(vinkjes.length)), "de titel noemt het aantal: " + titel);
+  await pagina.click('#ovEtiket [data-close]');
+  await pagina.click("#vrdBalkNiets");
+});
+
+await test("scannen zegt eerlijk wat er kan en biedt intypen aan", async () => {
+  /* In de testbrowser is er geen camera; dan moet de app dat netjes melden en
+     een uitweg bieden in plaats van vast te lopen. */
+  await naar(pagina, "boeken");
+  await pagina.click("#btnScanBoek");
+  await pagina.waitForSelector("#ovScan.open");
+  await pagina.waitForSelector("#scanHandmatig:visible", { timeout: 10000 });
+  const melding = await pagina.locator("#scanErr").textContent();
+  eis(/camera/i.test(melding), "duidelijke melding: " + melding);
+  const code = await pagina.evaluate(() => (db.artikelen.find(a => a.barcode) || {}).barcode || "");
+  if(code){
+    await pagina.fill("#scanTyp", code);
+    await pagina.click("#scanTypOk");
+    await pagina.waitForSelector("#ovScan.open", { state:"detached" }).catch(() => {});
+    await pagina.waitForFunction(c => {
+      const gekozen = document.querySelector("#boekArtikel").value;
+      const a = db.artikelen.find(x => x.id === gekozen);
+      return a && a.barcode === c;
+    }, code, { timeout: 8000 });
+  }
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");
