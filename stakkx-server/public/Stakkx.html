@@ -155,6 +155,12 @@
   }
   .field:focus{border-color:var(--accent);background:var(--surface-2)}
   .search{flex:1;min-width:200px}
+  /* aanvinkveld in een werkbalk, met de tekst ernaast */
+  .vinkje{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--text-dim);
+    cursor:pointer;white-space:nowrap;padding:0 2px}
+  .vinkje:hover{color:var(--text)}
+  .pill.archief{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);font-size:10.5px}
+  tr.gearchiveerd td:not(:last-child){opacity:.6}
   select.field{cursor:pointer}
 
   table{width:100%;border-collapse:collapse;font-size:14px}
@@ -366,6 +372,11 @@
   .calc .arrow{color:var(--text-dim);font-size:15px}
   .calc .to{color:var(--accent)}
   .calc .to.bad{color:var(--danger)} .calc .to.warn{color:var(--warn)}
+
+  /* teruggedraaide boekingen en de terugdraaiing zelf */
+  .pill.teruggedraaid{background:var(--warn-bg);color:var(--warn);font-size:10.5px}
+  .pill.terugdraaiing{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);font-size:10.5px}
+  tr.mut-terug td:not(:last-child){opacity:.72}
 
   .type-tag{padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:650}
   .type-in{background:var(--ok-bg);color:var(--ok)}
@@ -583,11 +594,14 @@
           <option value="low">Laag</option>
           <option value="out">Niet op voorraad</option>
         </select>
+        <label class="vinkje" title="Gearchiveerde artikelen zijn uit het zicht gehaald, maar niet weg">
+          <input type="checkbox" id="toonArchief"> Toon gearchiveerd
+        </label>
       </div>
       <div class="balk" id="vrdBalk">
         <strong id="vrdBalkTekst"></strong>
         <button class="btn sm" id="vrdBalkNiets">Selectie wissen</button>
-        <button class="btn sm danger" id="vrdBalkWeg" style="margin-left:auto">Geselecteerde verwijderen</button>
+        <button class="btn sm" id="vrdBalkArchief" style="margin-left:auto">Geselecteerde archiveren</button>
       </div>
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table id="tblVoorraad">
@@ -702,20 +716,21 @@
         </select>
         <select class="field" id="histDoor"><option value="">Alle personen</option></select>
       </div>
-      <div class="balk" id="histBalk">
-        <strong id="histBalkTekst"></strong>
-        <button class="btn sm" id="histBalkNiets">Selectie wissen</button>
-        <button class="btn sm danger" id="histBalkWeg" style="margin-left:auto">Geselecteerde verwijderen</button>
-      </div>
+      <p style="color:var(--text-dim);font-size:13.5px;margin:-8px 0 14px">
+        De historie is het logboek van je magazijn: regels verdwijnen er niet uit. Klopt een boeking niet,
+        gebruik dan <strong>Terugdraaien</strong> — dan komt er een tegenboeking bij en blijft zichtbaar
+        wat er gebeurd is.
+      </p>
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table>
           <thead><tr>
-            <th class="nosort vink"><input type="checkbox" id="histAlles" title="Alles selecteren"></th>
-            <th class="nosort">Wanneer</th><th class="nosort">SKU</th><th class="nosort">Artikel</th>
-            <th class="nosort">Type</th><th class="nosort num">Aantal</th>
-            <th class="nosort num">Van</th><th class="nosort num">Naar</th>
-            <th class="nosort">Door</th><th class="nosort">Notitie</th>
-            <th class="nosort"></th>
+            <th class="nosort" scope="col">Nr.</th>
+            <th class="nosort" scope="col">Wanneer</th><th class="nosort" scope="col">SKU</th>
+            <th class="nosort" scope="col">Artikel</th>
+            <th class="nosort" scope="col">Type</th><th class="nosort num" scope="col">Aantal</th>
+            <th class="nosort num" scope="col">Van</th><th class="nosort num" scope="col">Naar</th>
+            <th class="nosort" scope="col">Door</th><th class="nosort" scope="col">Notitie</th>
+            <th class="nosort" scope="col"></th>
           </tr></thead>
           <tbody id="tbodyHist"></tbody>
         </table></div>
@@ -1022,7 +1037,8 @@
     </div>
     <div class="modal-body" id="dtBody"></div>
     <div class="modal-foot">
-      <button class="btn danger" id="dtVerwijder" style="margin-right:auto">Verwijderen</button>
+      <button class="btn" id="dtArchief" style="margin-right:auto">Archiveren</button>
+      <button class="btn danger" id="dtWeg" style="display:none">Definitief verwijderen</button>
       <button class="btn" data-close>Sluiten</button>
       <button class="btn" id="dtBewerk">Bewerken</button>
       <button class="btn primary" id="dtBoek">Voorraad boeken</button>
@@ -1068,6 +1084,28 @@
     <div class="modal-foot">
       <button class="btn" data-close>Annuleren</button>
       <button class="btn danger" id="cfOk">Bevestigen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MUTATIE TERUGDRAAIEN ============ -->
+<div class="overlay" id="ovTerugdraai">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head"><h3>Mutatie terugdraaien</h3><button class="x" data-close aria-label="Sluiten">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="tdId">
+      <div id="tdPreview"></div>
+      <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" id="tdUitleg"></p>
+      <div class="inp">
+        <label>Waarom draai je dit terug? <span style="font-weight:400">(mag leeg blijven)</span></label>
+        <input class="field" id="tdNotitie" placeholder="bv. verkeerd artikel gescand">
+        <div class="hint">Dit komt in de historie te staan, achter de automatische tekst.</div>
+      </div>
+      <div class="err" id="tdErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn primary" id="tdOk">Terugdraaien</button>
     </div>
   </div>
 </div>
@@ -1337,6 +1375,12 @@ function status(a){
   if(m > 0 && n <= m) return "low";
   return "ok";
 }
+/* Gearchiveerde artikelen tellen nergens meer mee: niet in de voorraadlijst,
+   niet op het dashboard, niet in de bestellijst en niet bij het boeken. Hun
+   historie blijft wel gewoon staan. */
+function actieveArtikelen(){
+  return db.artikelen.filter(a => !a.gearchiveerd);
+}
 const STAT_LBL = { ok:"Op voorraad", low:"Laag", out:"Niet op voorraad" };
 function statPill(a){
   const s = status(a);
@@ -1427,7 +1471,7 @@ function waardeVan(a){
   return p * (Number(a.aantal)||0);
 }
 function totaleWaarde(){
-  return db.artikelen.reduce((s,a) => s + waardeVan(a), 0);
+  return actieveArtikelen().reduce((s,a) => s + waardeVan(a), 0);
 }
 function marge(a){
   const i = Number(a.inkoop), v = Number(a.verkoop);
@@ -1578,6 +1622,7 @@ function tekenZk(){
         <span class="mono">${esc(a.sku)}</span>
         <span>·</span><span>${esc(locatie(a))}</span>
         <span>·</span><span>${a.aantal} ${esc(a.eenheid||"")}</span>
+        ${a.gearchiveerd ? `<span class="pill archief">gearchiveerd</span>` : ""}
       </div>
     </button>`).join("");
   box.classList.add("open");
@@ -1623,6 +1668,19 @@ $("#navZoek").addEventListener("focus", () => { if($("#navZoek").value.trim()) t
 
 /* ---------------- Modals ---------------- */
 function open_(id){ $(id).classList.add("open"); }
+
+/* De cursor in het eerste vak zetten, maar hem niet weghalen als er al
+   ergens getypt wordt. Zonder die controle sprong de cursor terug naar het
+   eerste vak terwijl iemand (of een test) al in een volgend vak bezig was. */
+function focusStraks(sel){
+  const el = $(sel);
+  if(!el) return;
+  setTimeout(() => {
+    const nu = document.activeElement;
+    const bezig = nu && /^(INPUT|SELECT|TEXTAREA)$/.test(nu.tagName);
+    if(!bezig) el.focus();
+  }, 60);
+}
 function sluitOverlay(o){
   o.classList.remove("open");
   // camera nooit laten doorlopen als het artikelvenster dichtgaat
@@ -1879,7 +1937,7 @@ function openArtikel(id){
   $("#artAantal").disabled = !!a;
   $("#artAantal").title = a ? "Wijzig de voorraad via het scherm Boeken, zodat het in de historie komt" : "";
   open_("#ovArtikel");
-  setTimeout(() => $("#artNaam").focus(), 80);
+  focusStraks("#artNaam");
 }
 
 $("#btnArtOpslaan").addEventListener("click", async () => {
@@ -1941,11 +1999,35 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
   }
 });
 
+/* Archiveren is de gewone weg: het artikel gaat uit het zicht, maar alles
+   blijft bewaard en het kan altijd terug. */
+function archiveerArtikel(id, aan){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  bevestig(aan ? "Artikel archiveren" : "Artikel weer activeren",
+    aan
+      ? `"${a.naam}" (${a.sku}) verdwijnt uit de voorraadlijst, de bestellijst en de tellers. ` +
+        `De mutaties blijven in de historie staan en je kunt het artikel altijd weer activeren.`
+      : `"${a.naam}" (${a.sku}) komt weer in de voorraadlijst te staan en telt weer mee.`,
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/artikelen/archiveren",
+          { method:"POST", body:{ ids:[id], aan: !!aan } }));
+        (r.artikelen || []).forEach(zetArtikel);
+        alles();
+        toast(aan ? "Artikel gearchiveerd" : "Artikel weer actief", "ok");
+      }catch(e){ meldFout(e); }
+    });
+}
+
+/* Echt verwijderen kan alleen een beheerder, en alleen bij een artikel zonder
+   historie. In alle andere gevallen weigert de server het met uitleg. */
 function verwijderArtikel(id){
   const a = db.artikelen.find(x => x.id === id);
   if(!a) return;
-  bevestig("Artikel verwijderen",
-    `"${a.naam}" (${a.sku}) wordt verwijderd. De mutatiehistorie blijft bewaard. Doorgaan?`,
+  bevestig("Artikel definitief verwijderen",
+    `"${a.naam}" (${a.sku}) wordt echt verwijderd. Dit kan niet ongedaan gemaakt worden. ` +
+    `Twijfel je? Archiveer het artikel dan in plaats daarvan.`,
     async () => {
       try{
         naSchrijven(await api("api/artikelen/" + encodeURIComponent(id), { method:"DELETE" }));
@@ -2062,6 +2144,13 @@ async function openDetail(id){
         : `<div style="color:var(--text-dim);font-size:13.5px">Nog geen mutaties voor dit artikel.</div>`}
     </div>`;
 
+  /* Knoppen onderin: archiveren of weer activeren. Echt verwijderen mag
+     alleen een beheerder, en alleen als er nog geen historie aan hangt. */
+  $("#dtArchief").textContent = a.gearchiveerd ? "Weer activeren" : "Archiveren";
+  $("#dtBoek").style.display = a.gearchiveerd ? "none" : "";
+  $("#dtWeg").style.display = (beheerder() && mutTotaal === 0) ? "" : "none";
+  $("#dtWeg").title = "Dit artikel heeft nog geen mutaties en kan daarom echt weg";
+
   open_("#ovDetail");
 }
 
@@ -2088,7 +2177,13 @@ $("#dtBoek").addEventListener("click", () => {
   sluit("#ovDetail");
   snelBoek(id);
 });
-$("#dtVerwijder").addEventListener("click", () => {
+$("#dtArchief").addEventListener("click", () => {
+  const id = detailId;
+  const a = db.artikelen.find(x => x.id === id);
+  sluit("#ovDetail");
+  if(a) archiveerArtikel(id, !a.gearchiveerd);
+});
+$("#dtWeg").addEventListener("click", () => {
   const id = detailId;
   sluit("#ovDetail");
   verwijderArtikel(id);
@@ -2100,7 +2195,9 @@ let sortKey = "naam", sortAsc = true;
 function gefilterd(){
   const q = $("#zoek").value.trim().toLowerCase();
   const fl = $("#filtLoc").value, fs = $("#filtStat").value;
+  const metArchief = $("#toonArchief").checked;
   let lijst = db.artikelen.filter(a => {
+    if(a.gearchiveerd && !metArchief) return false;
     if(fs && status(a) !== fs) return false;
     if(fl && (a.magazijn||"") !== fl) return false;
     if(!q) return true;
@@ -2141,9 +2238,14 @@ function tekenVoorraad(){
       Nog geen artikelen.<br><button class="btn primary sm" style="margin-top:11px" onclick="openArtikel(null)">+ Voeg je eerste artikel toe</button>
       </div></td></tr>`;
   }else if(!lijst.length){
-    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">⌕</div>Geen artikelen gevonden met deze filters.</div></td></tr>`;
+    const verborgen = db.artikelen.length - actieveArtikelen().length;
+    const tip = verborgen && !$("#toonArchief").checked
+      ? `<div style="margin-top:8px">${verborgen} artikel${verborgen===1?" is":"en zijn"} gearchiveerd —
+         zet hierboven <strong>Toon gearchiveerd</strong> aan om ${verborgen===1?"het":"ze"} te zien.</div>`
+      : "";
+    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">⌕</div>Geen artikelen gevonden met deze filters.${tip}</div></td></tr>`;
   }else{
-    tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}" onclick="openDetail('${a.id}')">
+    tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}${a.gearchiveerd?" gearchiveerd":""}" onclick="openDetail('${a.id}')">
       <td class="vink" onclick="event.stopPropagation()">
         <input type="checkbox" class="kiesArt" data-id="${a.id}"${gekozenArt.has(a.id)?" checked":""}>
       </td>
@@ -2158,6 +2260,7 @@ function tekenVoorraad(){
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
               ${a.barcode ? `<span class="mono" style="color:var(--text-dim);font-size:11.5px">${esc(a.barcode)}</span>` : ""}
               ${a.besteld ? `<span class="pill besteld" style="font-size:10.5px">✓ Besteld</span>` : ""}
+              ${a.gearchiveerd ? `<span class="pill archief">gearchiveerd</span>` : ""}
             </div>
           </div>
         </div>
@@ -2196,12 +2299,16 @@ function tekenVoorraad(){
   tekenVrdBalk();
 
   const w = totaleWaarde();
+  const actief = actieveArtikelen();
+  const gearchiveerd = db.artikelen.length - actief.length;
+  const totaal = $("#toonArchief").checked ? db.artikelen.length : actief.length;
   $("#voorraadSub").textContent =
     db.artikelen.length
-      ? `${lijst.length} van ${db.artikelen.length} artikel${db.artikelen.length===1?"":"en"}` +
+      ? `${lijst.length} van ${totaal} artikel${totaal===1?"":"en"}` +
         (lijst.length > toon.length ? ` · ${toon.length} in beeld` : "") + ` · ` +
-        `${db.artikelen.reduce((s,a)=>s+(Number(a.aantal)||0),0).toLocaleString("nl-NL")} stuks` +
-        (w > 0 ? ` · voorraadwaarde ${euro(w)}` : "")
+        `${actief.reduce((s,a)=>s+(Number(a.aantal)||0),0).toLocaleString("nl-NL")} stuks` +
+        (w > 0 ? ` · voorraadwaarde ${euro(w)}` : "") +
+        (gearchiveerd && !$("#toonArchief").checked ? ` · ${gearchiveerd} gearchiveerd` : "")
       : "Nog geen artikelen";
 }
 
@@ -2219,21 +2326,30 @@ $("#vrdAlles").addEventListener("change", e => {
 });
 $("#vrdBalkNiets").addEventListener("click", () => { gekozenArt.clear(); tekenVoorraad(); });
 
-$("#vrdBalkWeg").addEventListener("click", () => {
+$("#vrdBalkArchief").addEventListener("click", () => {
   const n = gekozenArt.size;
   if(!n) return;
-  const namen = db.artikelen.filter(a => gekozenArt.has(a.id)).slice(0,4).map(a => a.naam);
-  bevestig("Artikelen verwijderen",
-    `${n} artikel${n===1?"":"en"} worden verwijderd${namen.length ? " (" + namen.join(", ") + (n > namen.length ? " en nog " + (n-namen.length) : "") + ")" : ""}. ` +
-    `De mutatiehistorie blijft bewaard. Dit kan niet ongedaan gemaakt worden.`,
+  const gekozen = db.artikelen.filter(a => gekozenArt.has(a.id));
+  /* Staan er alleen gearchiveerde artikelen in de selectie, dan is de knop
+     juist bedoeld om ze weer actief te maken. */
+  const terug = gekozen.length > 0 && gekozen.every(a => a.gearchiveerd);
+  const namen = gekozen.slice(0,4).map(a => a.naam);
+  const lijstje = namen.length
+    ? " (" + namen.join(", ") + (n > namen.length ? " en nog " + (n - namen.length) : "") + ")" : "";
+  bevestig(terug ? "Artikelen weer activeren" : "Artikelen archiveren",
+    terug
+      ? `${n} artikel${n===1?"":"en"}${lijstje} komen weer in de voorraadlijst te staan.`
+      : `${n} artikel${n===1?"":"en"}${lijstje} verdwijnen uit de voorraadlijst, de bestellijst en de tellers. ` +
+        `De historie blijft staan en je kunt ze altijd weer activeren.`,
     async () => {
       const ids = [...gekozenArt];
       try{
-        naSchrijven(await api("api/artikelen/verwijder", { method:"POST", body:{ ids } }));
-        haalArtikelenWeg(ids);
+        const r = naSchrijven(await api("api/artikelen/archiveren",
+          { method:"POST", body:{ ids, aan: !terug } }));
+        (r.artikelen || []).forEach(zetArtikel);
         gekozenArt.clear();
         alles();
-        toast(`${n} artikel${n===1?"":"en"} verwijderd`, "ok");
+        toast(`${n} artikel${n===1?"":"en"} ${terug ? "weer actief" : "gearchiveerd"}`, "ok");
       }catch(e){ meldFout(e); }
     });
 });
@@ -2245,7 +2361,7 @@ $$("#tblVoorraad thead th[data-sort]").forEach(th => {
     tekenVoorraad();
   });
 });
-["#zoek","#filtLoc","#filtStat"].forEach(s =>
+["#zoek","#filtLoc","#filtStat","#toonArchief"].forEach(s =>
   $(s).addEventListener("input", () => { vrdLimiet = VRD_STAP; tekenVoorraad(); }));
 $("#btnNieuw").addEventListener("click", () => openArtikel(null));
 
@@ -2263,7 +2379,7 @@ function vulBoekSelect(behoud){
   const huidig = behoud || sel.value;
   const q = $("#boekZoek").value.trim().toLowerCase();
 
-  let lijst = [...db.artikelen].sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
+  let lijst = actieveArtikelen().sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
   if(q){
     lijst = lijst.filter(a =>
       [a.sku, a.naam, a.barcode, locatie(a), a.leverancier]
@@ -2407,18 +2523,27 @@ function mutRij(m, kolommen){
   const d = m.naar - m.van;
   const dc = d > 0 ? "p" : d < 0 ? "n" : "";
   const teken = d > 0 ? "+" : "";
+  /* Een teruggedraaide boeking en de terugdraaiing zelf krijgen een merkje,
+     zodat het paar in de lijst te herkennen is. */
+  const merk = m.teruggedraaidDoor
+    ? ` <span class="pill teruggedraaid" title="Deze mutatie is teruggedraaid">teruggedraaid</span>`
+    : m.terugdraaiingVan
+      ? ` <span class="pill terugdraaiing" title="Deze regel maakt een eerdere mutatie ongedaan">terugdraaiing</span>`
+      : "";
   const c = {
+    nr:      `<td class="num mono" style="color:var(--text-dim)">${m.nr ? "#" + m.nr : "—"}</td>`,
     wanneer: `<td style="color:var(--text-dim);font-size:13px;white-space:nowrap">${datum(m.tijd)}</td>`,
     sku:     `<td class="mono sku">${esc(m.sku)}</td>`,
     artikel: `<td>${esc(m.naam)}</td>`,
-    type:    `<td><span class="type-tag ${tag}">${lbl}</span></td>`,
+    type:    `<td><span class="type-tag ${tag}">${lbl}</span>${merk}</td>`,
     aantal:  `<td class="num"><span class="delta ${dc}">${teken}${d}</span></td>`,
     van:     `<td class="num" style="color:var(--text-dim)">${m.van}</td>`,
     naar:    `<td class="num"><strong>${m.naar}</strong></td>`,
     door:    `<td style="color:var(--text-dim)">${esc(m.door)}</td>`,
     notitie: `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
   };
-  return "<tr>" + kolommen.map(k => c[k]).join("") + "</tr>";
+  return `<tr${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
+         kolommen.map(k => c[k]).join("") + "</tr>";
 }
 
 function tekenBoekRecent(){
@@ -2431,7 +2556,8 @@ function tekenBoekRecent(){
 
 /* ---------------- Dashboard ---------------- */
 function tekenDash(){
-  const arts = db.artikelen;
+  const arts = actieveArtikelen();
+  const gearchiveerd = db.artikelen.length - arts.length;
   const out = arts.filter(a => status(a) === "out");
   const low = arts.filter(a => status(a) === "low");
   const stuks = arts.reduce((s,a) => s + (Number(a.aantal)||0), 0);
@@ -2483,7 +2609,8 @@ function tekenDash(){
       (aandacht === 0 ? "alles op voorraad"
        : aandacht === 1 ? "1 vraagt aandacht"
        : `${aandacht} vragen aandacht`) +
-      (besteldAantal ? ` · ${besteldAantal} besteld` : "")
+      (besteldAantal ? ` · ${besteldAantal} besteld` : "") +
+      (gearchiveerd ? ` · ${gearchiveerd} gearchiveerd` : "")
     : "Overzicht van je magazijn";
 
   tekenBadge();
@@ -2491,7 +2618,7 @@ function tekenDash(){
 
 /* ---------------- Bestellijst ---------------- */
 function bestelLijst(){
-  return db.artikelen
+  return actieveArtikelen()
     .filter(a => status(a) !== "ok")
     .map(a => {
       const tekort = Math.max(0, (Number(a.min)||0) - (Number(a.aantal)||0));
@@ -2526,7 +2653,7 @@ function tekenBestel(){
             : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
         </div></td></tr>`).join("")
     : `<tr><td colspan="9"><div class="empty"><div class="big">✓</div>${
-        db.artikelen.length ? "Niets te bestellen — alles is voldoende op voorraad." : "Nog geen artikelen"}</div></td></tr>`;
+        actieveArtikelen().length ? "Niets te bestellen — alles is voldoende op voorraad." : "Nog geen artikelen"}</div></td></tr>`;
 
   const nBesteld = lijst.filter(r => r.a.besteld).length;
   $("#bestelSub").textContent = lijst.length
@@ -2569,7 +2696,7 @@ async function zetBesteld(id, aan){
       a.leverancier ? " · " + esc(a.leverancier) : ""}</div>
   </div>`;
   open_("#ovBesteldTag");
-  setTimeout(() => $("#btNotitie").focus(), 80);
+  focusStraks("#btNotitie");
 }
 $("#btOk").addEventListener("click", async () => {
   const a = db.artikelen.find(x => x.id === $("#btId").value);
@@ -2613,39 +2740,30 @@ function filterMutaties(bron){
   });
 }
 function histLijst(){ return filterMutaties(db.mutaties); }
-let gekozenMut = new Set();
 
 function tekenHist(){
   const lijst = histLijst();
   const toon = lijst.slice(0,400);
   const KOL = 11;
-  gekozenMut.forEach(id => { if(!db.mutaties.some(m => m.id === id)) gekozenMut.delete(id); });
 
   $("#tbodyHist").innerHTML = toon.length
     ? toon.map(m => {
-        const rij = mutRij(m, ["wanneer","sku","artikel","type","aantal","van","naar","door","notitie"]);
-        const kop = `<tr${gekozenMut.has(m.id) ? ' class="gekozen"' : ""}>` +
-          `<td class="vink"><input type="checkbox" class="kiesMut" data-id="${m.id}"${gekozenMut.has(m.id)?" checked":""}></td>`;
+        const rij = mutRij(m, ["nr","wanneer","sku","artikel","type","aantal","van","naar","door","notitie"]);
+        const kan = !m.teruggedraaidDoor && !m.terugdraaiingVan && m.artikelId;
         const staart = `<td><div class="row-actions">
-            <button class="btn sm danger" onclick="verwijderMutatie('${m.id}')" title="Verwijder deze regel">✕</button>
+            <button class="btn sm td-knop" data-id="${m.id}"${kan ? "" : " disabled"}
+              title="${m.teruggedraaidDoor ? "Deze mutatie is al teruggedraaid"
+                     : m.terugdraaiingVan ? "Een terugdraaiing kun je niet nog eens terugdraaien"
+                     : !m.artikelId ? "Het artikel van deze regel bestaat niet meer"
+                     : "Maak een tegenboeking die deze mutatie ongedaan maakt"}">Terugdraaien</button>
           </div></td></tr>`;
-        return kop + rij.replace(/^<tr>/, "").replace(/<\/tr>$/, "") + staart;
+        return rij.replace(/<\/tr>$/, "") + staart;
       }).join("")
     : `<tr><td colspan="${KOL}"><div class="empty"><div class="big">↻</div>${
         db.mutaties.length ? "Geen mutaties gevonden" : "Nog geen mutaties geboekt"}</div></td></tr>`;
 
-  $$(".kiesMut").forEach(c => c.addEventListener("change", () => {
-    if(c.checked) gekozenMut.add(c.dataset.id); else gekozenMut.delete(c.dataset.id);
-    c.closest("tr").classList.toggle("gekozen", c.checked);
-    tekenHistBalk();
-    const zicht = toon.map(m => m.id);
-    $("#histAlles").checked = zicht.length > 0 && zicht.every(id => gekozenMut.has(id));
-  }));
-
-  const zichtbaar = toon.map(m => m.id);
-  $("#histAlles").checked = zichtbaar.length > 0 && zichtbaar.every(id => gekozenMut.has(id));
-  $("#histAlles").disabled = !zichtbaar.length;
-  tekenHistBalk();
+  $$("#tbodyHist .td-knop").forEach(b =>
+    b.addEventListener("click", () => openTerugdraai(b.dataset.id)));
 
   const meer = db.mutatiesTotaal > db.mutaties.length;
   $("#histSub").textContent = db.mutatiesTotaal
@@ -2655,57 +2773,59 @@ function tekenHist(){
     : "Nog geen mutaties";
 }
 
-function tekenHistBalk(){
-  const n = gekozenMut.size;
-  $("#histBalk").classList.toggle("on", n > 0);
-  if(n) $("#histBalkTekst").textContent = `${n} regel${n===1?"":"s"} geselecteerd`;
-}
+/* ---------------- Terugdraaien ----------------
+   In plaats van een regel weg te gooien, boeken we het tegenovergestelde.
+   Beide regels blijven staan en verwijzen naar elkaar, zodat altijd te zien
+   is wat er gebeurd is en wie het rechtgezet heeft. */
 
-$("#histAlles").addEventListener("change", e => {
-  const zicht = histLijst().slice(0,400).map(m => m.id);
-  if(e.target.checked) zicht.forEach(id => gekozenMut.add(id));
-  else zicht.forEach(id => gekozenMut.delete(id));
-  tekenHist();
-});
-$("#histBalkNiets").addEventListener("click", () => { gekozenMut.clear(); tekenHist(); });
-
-/* Historie verwijderen verandert de voorraad NIET — daar waarschuwen we voor. */
-const HIST_WAARSCHUWING =
-  "De voorraadaantallen veranderen hier niet van; alleen het logboek wordt korter.";
-
-function verwijderMutatie(id){
+function openTerugdraai(id){
   const m = db.mutaties.find(x => x.id === id);
   if(!m) return;
-  bevestig("Regel verwijderen",
-    `De mutatie van ${m.naam} (${datum(m.tijd)}) wordt uit de historie gehaald. ${HIST_WAARSCHUWING}`,
-    async () => {
-      try{
-        naSchrijven(await api("api/mutaties/" + encodeURIComponent(id), { method:"DELETE" }));
-        db.mutaties = db.mutaties.filter(x => x.id !== id);
-        db.mutatiesTotaal = Math.max(0, db.mutatiesTotaal - 1);
-        gekozenMut.delete(id);
-        alles();
-        toast("Regel verwijderd", "ok");
-      }catch(e){ meldFout(e); }
-    });
+  const a = db.artikelen.find(x => x.id === m.artikelId);
+  const verschil = m.naar - m.van;
+  const nu = a ? a.aantal : null;
+  const straks = nu === null ? null : nu - verschil;
+
+  $("#tdId").value = id;
+  $("#tdNotitie").value = "";
+  $("#tdErr").classList.remove("show");
+  $("#tdPreview").innerHTML = `<div class="preview">
+    <div class="nm">${esc(m.naam)}</div>
+    <div class="meta">Mutatie #${m.nr} · ${esc(datum(m.tijd))} · ${esc(m.door)} ·
+      ${verschil > 0 ? "+" : ""}${verschil} ${esc(a ? (a.eenheid||"") : "")}</div>
+    ${nu === null ? "" : `<div class="calc"><span>${nu}</span><span class="arrow">→</span>
+      <span class="to${straks < 0 ? " bad" : ""}">${straks}</span></div>`}
+  </div>`;
+  $("#tdUitleg").textContent =
+    "Er komt een tegenboeking (type Correctie) bij die deze mutatie ongedaan maakt. " +
+    "Beide regels blijven in de historie staan.";
+  open_("#ovTerugdraai");
+  focusStraks("#tdNotitie");
 }
 
-$("#histBalkWeg").addEventListener("click", () => {
-  const n = gekozenMut.size;
-  if(!n) return;
-  bevestig("Regels verwijderen",
-    `${n} regel${n===1?"":"s"} worden uit de historie gehaald. ${HIST_WAARSCHUWING} Dit kan niet ongedaan gemaakt worden.`,
-    async () => {
-      const ids = [...gekozenMut];
-      try{
-        const r = naSchrijven(await api("api/mutaties/verwijder", { method:"POST", body:{ ids } }));
-        db.mutaties = db.mutaties.filter(m => !gekozenMut.has(m.id));
-        db.mutatiesTotaal = Math.max(0, db.mutatiesTotaal - (Number(r.verwijderd) || ids.length));
-        gekozenMut.clear();
-        alles();
-        toast(`${n} regel${n===1?"":"s"} verwijderd`, "ok");
-      }catch(e){ meldFout(e); }
-    });
+$("#tdOk").addEventListener("click", async () => {
+  const knop = $("#tdOk");
+  const err = $("#tdErr");
+  err.classList.remove("show");
+  const id = $("#tdId").value;
+  knop.disabled = true;
+  try{
+    const r = naSchrijven(await api("api/mutaties/" + encodeURIComponent(id) + "/terugdraaien",
+      { method:"POST", body:{ notitie: $("#tdNotitie").value.trim() } }));
+    zetArtikel(r.artikel);
+    zetMutatie(r.mutatie);
+    // de oorspronkelijke regel is nu gemarkeerd als teruggedraaid
+    const i = db.mutaties.findIndex(x => x.id === id);
+    if(i >= 0) db.mutaties[i] = r.origineel;
+    sluit("#ovTerugdraai");
+    alles();
+    toast(`Mutatie #${r.origineel.nr} teruggedraaid — nieuwe voorraad ${r.artikel.aantal}`, "ok", 5000);
+  }catch(e){
+    err.textContent = e.message;
+    err.classList.add("show");
+  }finally{
+    knop.disabled = false;
+  }
 });
 
 ["#histZoek","#histType","#histDoor"].forEach(s => $(s).addEventListener("input", tekenHist));
@@ -2722,11 +2842,12 @@ $("#btnHistCsv").addEventListener("click", async () => {
   }
   if(!lijst.length) return toast("Geen mutaties om te exporteren", "warn");
   download(`historie-${new Date().toISOString().slice(0,10)}.csv`,
-    naarCsv(["Datum","Tijd","SKU","Artikel","Type","Aantal","Van","Naar","Door","Notitie"],
+    naarCsv(["Nr","Datum","Tijd","SKU","Artikel","Type","Aantal","Van","Naar","Door","Notitie","Teruggedraaid"],
       lijst.map(m => {
         const d = new Date(m.tijd);
-        return [d.toLocaleDateString("nl-NL"), d.toLocaleTimeString("nl-NL"),
-                m.sku, m.naam, m.type, m.naar-m.van, m.van, m.naar, m.door, m.notitie];
+        return [m.nr || "", d.toLocaleDateString("nl-NL"), d.toLocaleTimeString("nl-NL"),
+                m.sku, m.naam, m.type, m.naar-m.van, m.van, m.naar, m.door, m.notitie,
+                m.teruggedraaidDoor ? "ja" : (m.terugdraaiingVan ? "is een terugdraaiing" : "")];
       })),
     "text/csv;charset=utf-8");
   toast("Historie geëxporteerd", "ok");
@@ -2765,13 +2886,13 @@ function exportCsv(){
   if(!db.artikelen.length) return toast("Geen artikelen om te exporteren", "warn");
   download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
     naarCsv(["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
-             "leverancier","bestelaantal","inkoop","verkoop","btw","waarde","besteld","status"],
+             "leverancier","bestelaantal","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
       db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
         a.leverancier,a.bestelaantal,
         a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
         a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
         btwVan(a), waardeVan(a) || "",
-        a.besteld ? "ja" : "", STAT_LBL[status(a)]])),
+        a.besteld ? "ja" : "", STAT_LBL[status(a)], a.gearchiveerd ? "ja" : ""])),
     "text/csv;charset=utf-8");
   toast("Voorraad geëxporteerd", "ok");
 }
@@ -3087,7 +3208,7 @@ function openPincode(verplicht){
   $("#pcOud").value = ""; $("#pcNieuw").value = ""; $("#pcHerhaal").value = "";
   $("#pcErr").classList.remove("show");
   open_("#ovPincode");
-  setTimeout(() => $(verplicht ? "#pcNieuw" : "#pcOud").focus(), 80);
+  focusStraks(verplicht ? "#pcNieuw" : "#pcOud");
 }
 
 $("#btnPincode").addEventListener("click", () => openPincode(false));
@@ -3442,7 +3563,7 @@ function alles(){
 
 /* Het cijfertje bij Bestellijst: telt wat nog besteld moet worden. */
 function tekenBadge(){
-  const teBestellen = db.artikelen.filter(a => status(a) !== "ok" && !a.besteld).length;
+  const teBestellen = actieveArtikelen().filter(a => status(a) !== "ok" && !a.besteld).length;
   $("#navBadge").textContent = teBestellen ? teBestellen : "";
 }
 
@@ -3513,9 +3634,9 @@ async function misschienOvernemen(){
 
 window.openArtikel = openArtikel;
 window.verwijderArtikel = verwijderArtikel;
+window.archiveerArtikel = archiveerArtikel;
 window.snelBoek = snelBoek;
 window.snelBoekEen = snelBoekEen;
-window.verwijderMutatie = verwijderMutatie;
 window.openDetail = openDetail;
 window.toonFoto = toonFoto;
 window.zetBesteld = zetBesteld;

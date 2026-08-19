@@ -12,6 +12,12 @@ db.open(path.join(map, "test.db"));
 
 const basis = (v) => Object.assign({ sku:"A-1", naam:"Doos", aantal:0, min:0, eenheid:"stuks" }, v);
 
+/* De database werkt zonder wachten, dus fouten vangen we hier direct op. Dat
+   houdt de tests in volgorde: een test met await zou verderop pas afronden. */
+function foutMelding(fn){
+  try{ fn(); return ""; }catch(e){ return e.message; }
+}
+
 test("lege database heeft standaardinstellingen", () => {
   const s = db.state();
   eisGelijk(s.artikelen, []);
@@ -99,12 +105,72 @@ test("foto's worden apart bewaard en het artikel houdt een adres", () => {
   eis(db.foto(a.id) === null, "foto ook uit de database");
 });
 
-test("artikel verwijderen laat de historie staan", () => {
+test("een artikel met historie kan niet verwijderd worden", () => {
   const a = db.nieuwArtikel(basis({ sku:"SF-4000", aantal:3 })).artikel;
+  const m = foutMelding(() => db.verwijderArtikelen([a.id]));
+  eis(m.includes("kan daarom niet verwijderd worden"), "duidelijke melding, kreeg: " + m);
+  eis(db.artikel(a.id) !== null, "het artikel staat er nog");
+});
+
+test("een artikel zonder historie mag wel echt weg", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4001", aantal:0 })).artikel;
+  eisGelijk(db.mutatiesVanArtikel(a.id).totaal, 0, "geen mutaties (beginvoorraad was 0)");
+  eisGelijk(db.verwijderArtikelen([a.id]), 1, "verwijderd");
+  eisGelijk(db.artikel(a.id), null, "artikel is weg");
+});
+
+test("archiveren haalt het artikel uit beeld maar laat de historie staan", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4002", aantal:5 })).artikel;
   const voor = db.mutatiesTotaal();
-  db.verwijderArtikelen([a.id]);
-  eis(db.mutatiesTotaal() === voor, "mutaties blijven bestaan");
-  eis(db.artikel(a.id) === null, "artikel is weg");
+  db.zetArchief([a.id], true);
+  eis(db.artikel(a.id).gearchiveerd, "staat op gearchiveerd");
+  eisGelijk(db.mutatiesTotaal(), voor, "historie blijft compleet");
+  eis(foutMelding(() => db.boek({ artikelId:a.id, type:"in", aantal:1, door:"test" })).includes("gearchiveerd"),
+      "boeken op een gearchiveerd artikel wordt geweigerd");
+  db.zetArchief([a.id], false);
+  eis(!db.artikel(a.id).gearchiveerd, "weer actief");
+  eis(db.boek({ artikelId:a.id, type:"in", aantal:1, door:"test" }).artikel.aantal === 6, "en er kan weer op geboekt worden");
+});
+
+test("een boeking terugdraaien maakt een tegenboeking", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4100", aantal:100 })).artikel;
+  const b = db.boek({ artikelId:a.id, type:"uit", aantal:30, door:"jesse" });
+  eisGelijk(b.artikel.aantal, 70, "eerst 70");
+  const t = db.draaiTerug(b.mutatie.id, { door:"anke", notitie:"verkeerd gescand" });
+  eisGelijk(t.artikel.aantal, 100, "voorraad staat weer op 100");
+  eisGelijk(t.mutatie.type, "correctie", "de tegenboeking is een correctie");
+  eis(t.mutatie.notitie.includes("Terugdraaiing van mutatie #" + b.mutatie.nr), "verwijst naar het nummer: " + t.mutatie.notitie);
+  eis(t.mutatie.notitie.includes("verkeerd gescand"), "de reden staat erbij");
+  eisGelijk(t.mutatie.terugdraaiingVan, b.mutatie.id, "verwijst naar de oorspronkelijke mutatie");
+  eisGelijk(t.origineel.teruggedraaidDoor, t.mutatie.id, "en andersom");
+  eis(db.mutatie(b.mutatie.id) !== null, "de oorspronkelijke regel blijft in de historie staan");
+  eis(foutMelding(() => db.draaiTerug(b.mutatie.id, { door:"anke" })).includes("al teruggedraaid"),
+      "een tweede keer terugdraaien wordt geweigerd");
+  eis(foutMelding(() => db.draaiTerug(t.mutatie.id, { door:"anke" })).includes("niet nog eens"),
+      "een terugdraaiing kun je niet terugdraaien");
+});
+
+test("terugdraaien houdt rekening met wat er daarna geboekt is", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4101", aantal:50 })).artikel;
+  const b = db.boek({ artikelId:a.id, type:"in", aantal:10, door:"jesse" });   // 60
+  db.boek({ artikelId:a.id, type:"uit", aantal:20, door:"jesse" });            // 40
+  const t = db.draaiTerug(b.mutatie.id, { door:"jesse" });
+  eisGelijk(t.artikel.aantal, 30, "de latere uitboeking blijft meetellen");
+});
+
+test("terugdraaien dat de voorraad negatief zou maken wordt geweigerd", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4102", aantal:0 })).artikel;
+  const b = db.boek({ artikelId:a.id, type:"in", aantal:10, door:"jesse" });
+  db.boek({ artikelId:a.id, type:"uit", aantal:10, door:"jesse" });
+  const m = foutMelding(() => db.draaiTerug(b.mutatie.id, { door:"jesse" }));
+  eis(m.includes("Terugdraaien kan niet"), "duidelijke melding, kreeg: " + m);
+});
+
+test("mutaties krijgen oplopende nummers", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-4200", aantal:1 })).artikel;
+  const b = db.boek({ artikelId:a.id, type:"in", aantal:1, door:"jesse" });
+  const c = db.boek({ artikelId:a.id, type:"in", aantal:1, door:"jesse" });
+  eis(c.mutatie.nr === b.mutatie.nr + 1, `${b.mutatie.nr} dan ${c.mutatie.nr}`);
 });
 
 test("besteld-tag aan en uit", () => {

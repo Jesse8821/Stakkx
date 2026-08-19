@@ -278,6 +278,48 @@ async function vraag(pad, opties){
     eisGelijk((await rauw("api/state")).status, 200, "opnieuw inloggen werkt");
   });
 
+  await test("een mutatie terugdraaien via de API", async () => {
+    const a = await vraag("api/artikelen", { method:"POST", body:{ sku:"TD-1", naam:"Terugdraaitest", aantal:20 } });
+    const b = await vraag("api/boekingen", { method:"POST",
+      body:{ artikelId:a.artikel.id, type:"uit", aantal:5 } });
+    eisGelijk(b.artikel.aantal, 15, "eerst 15");
+    const t = await vraag("api/mutaties/" + b.mutatie.id + "/terugdraaien",
+      { method:"POST", body:{ notitie:"toch niet" } });
+    eisGelijk(t.artikel.aantal, 20, "weer 20");
+    eis(t.mutatie.notitie.includes("toch niet"), "de reden staat in de notitie");
+    eisGelijk(t.mutatie.door, "Jesse", "op naam van wie is ingelogd");
+    const nog = await rauw("api/mutaties/" + b.mutatie.id + "/terugdraaien", { method:"POST", body:{} });
+    eisGelijk(nog.status, 409, "een tweede keer kan niet");
+  });
+
+  await test("mutaties verwijderen bestaat niet meer", async () => {
+    const st = await vraag("api/state");
+    const m = st.mutaties[0];
+    eisGelijk((await rauw("api/mutaties/" + m.id, { method:"DELETE" })).status, 404, "losse regel");
+    eisGelijk((await rauw("api/mutaties/verwijder", { method:"POST", body:{ ids:[m.id] } })).status, 404, "meerdere regels");
+    const na = await vraag("api/state");
+    eisGelijk(na.mutatiesTotaal, st.mutatiesTotaal, "er is niets verdwenen");
+  });
+
+  await test("archiveren en weer activeren via de API", async () => {
+    const a = await vraag("api/artikelen", { method:"POST", body:{ sku:"ARCH-1", naam:"Archieftest", aantal:4 } });
+    const r = await vraag("api/artikelen/archiveren", { method:"POST", body:{ ids:[a.artikel.id], aan:true } });
+    eis(r.artikelen[0].gearchiveerd, "staat op gearchiveerd");
+    const boek = await rauw("api/boekingen", { method:"POST",
+      body:{ artikelId:a.artikel.id, type:"in", aantal:1 } });
+    eisGelijk(boek.status, 409, "boeken op een gearchiveerd artikel wordt geweigerd");
+    const terug = await vraag("api/artikelen/archiveren", { method:"POST", body:{ ids:[a.artikel.id], aan:false } });
+    eis(!terug.artikelen[0].gearchiveerd, "weer actief");
+  });
+
+  await test("een artikel met historie verwijderen wordt geweigerd", async () => {
+    const st = await vraag("api/state");
+    const metHistorie = st.artikelen.find(x => x.sku === "TD-1");
+    const r = await rauw("api/artikelen/" + metHistorie.id, { method:"DELETE" });
+    eisGelijk(r.status, 409, "geweigerd");
+    eis(String(r.data.fout).includes("Archiveer"), "met de tip om te archiveren: " + r.data.fout);
+  });
+
   await test("onbekend adres geeft 404, geen crash", async () => {
     const r = await fetch(basisUrl + "api/bestaat-niet", { headers:{ Cookie: koekje } });
     eis(r.status === 404, "404");

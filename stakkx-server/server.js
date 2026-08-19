@@ -108,7 +108,9 @@ function alleenBeheerder(p, m){
   if(p.startsWith("/api/backup")) return true;
   if(p === "/api/volgnr") return true;
   if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
+  /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
+  if(p === "/api/artikelen/verwijder") return true;
   return false;
 }
 
@@ -305,6 +307,15 @@ async function route(req, res, url){
     return stuur(res, 200, { verwijderd: n, versie: db.versie() });
   }
 
+  /* Archiveren mag iedereen die is ingelogd: het is geen verlies van gegevens,
+     alleen opruimen. Terugzetten kan altijd. */
+  if(p === "/api/artikelen/archiveren" && m === "POST"){
+    const { ids, aan } = await lees(req);
+    const uit = db.zetArchief(ids, aan !== false);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
   if(/^\/api\/artikelen\/[^/]+\/besteld$/.test(p) && (m === "POST" || m === "DELETE")){
     const body = m === "POST" ? await lees(req) : {};
     const a = db.zetBesteld(deel(3), m === "POST", Object.assign(body, { door: wie.naam }));
@@ -318,17 +329,13 @@ async function route(req, res, url){
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
   }
 
-  if(p === "/api/mutaties/verwijder" && m === "POST"){
-    const { ids } = await lees(req);
-    const n = db.verwijderMutaties(ids);
+  /* Mutaties verwijderen bestaat niet meer: terugdraaien maakt een
+     tegengestelde regel, zodat de historie blijft kloppen met de voorraad. */
+  if(/^\/api\/mutaties\/[^/]+\/terugdraaien$/.test(p) && m === "POST"){
+    const { notitie } = await lees(req);
+    const uit = db.draaiTerug(deel(3), { door: wie.naam, notitie });
     meld();
-    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
-  }
-
-  if(/^\/api\/mutaties\/[^/]+$/.test(p) && m === "DELETE"){
-    const n = db.verwijderMutaties([deel(3)]);
-    meld();
-    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
   }
 
   if(p === "/api/gebruikers" && m === "POST"){

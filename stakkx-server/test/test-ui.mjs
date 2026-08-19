@@ -305,19 +305,72 @@ await test("instellingen gelden voor iedereen", async () => {
     null, { timeout: 8000 });
 });
 
-await test("artikel verwijderen vraagt om bevestiging en werkt", async () => {
+await test("een mutatie terugdraaien in plaats van weggooien", async () => {
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(pagina, "in");
+  await pagina.fill("#boekAantal", "7");
+  await pagina.click("#btnBoek");
+  const voor = await pagina.evaluate(() => db.artikelen[0].aantal);
+  await naar(pagina, "historie");
+  await pagina.click("#tbodyHist tr:first-child .td-knop");
+  await pagina.waitForSelector("#ovTerugdraai.open");
+  await pagina.fill("#tdNotitie", "verkeerd geteld");
+  await pagina.click("#tdOk");
+  await pagina.waitForFunction(v => db.artikelen[0].aantal === v - 7, voor, { timeout: 8000 });
+  const hist = await pagina.locator("#tbodyHist").textContent();
+  eis(hist.includes("teruggedraaid"), "de oude regel is gemarkeerd als teruggedraaid");
+  eis(hist.includes("Terugdraaiing van mutatie #"), "de tegenboeking verwijst naar het nummer");
+  eis(hist.includes("verkeerd geteld"), "de reden staat erbij");
+  const uit = await pagina.locator("#tbodyHist tr:nth-child(2) .td-knop").isDisabled();
+  eis(uit, "de knop van de teruggedraaide regel is uitgeschakeld");
+});
+
+await test("archiveren haalt het artikel uit de lijst, terugzetten brengt het terug", async () => {
   await naar(pagina, "voorraad");
   await pagina.click("#tbodyVoorraad tr");
   await pagina.waitForSelector("#ovDetail.open");
-  await pagina.click("#dtVerwijder");
+  await pagina.click("#dtArchief");
   await pagina.waitForSelector("#ovConfirm.open");
   await pagina.click("#cfOk");
-  await pagina.waitForFunction(() => db.artikelen.length === 0);
-  const leeg = await pagina.locator("#tbodyVoorraad").textContent();
-  eis(leeg.includes("Nog geen artikelen"), "lege tabel");
+  await pagina.waitForFunction(() => (document.querySelector("#tbodyVoorraad").textContent||"").includes("gearchiveerd"),
+    null, { timeout: 8000 });
+  eis((await pagina.locator("#tbodyVoorraad").textContent()).includes("Toon gearchiveerd"),
+      "de lege tabel legt uit waar het artikel gebleven is");
+  eis(await pagina.evaluate(() => db.artikelen.length === 1 && db.artikelen[0].gearchiveerd),
+      "het artikel bestaat nog, maar is gearchiveerd");
+  const hist = await pagina.evaluate(() => db.mutatiesTotaal);
+  eis(hist > 0, "de historie staat er nog: " + hist);
+
+  await pagina.check("#toonArchief");
+  await pagina.waitForFunction(() => document.querySelectorAll("#tbodyVoorraad tr.gearchiveerd").length === 1);
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  eis((await pagina.locator("#dtArchief").textContent()) === "Weer activeren", "de knop heet nu Weer activeren");
+  await pagina.click("#dtArchief");
+  await pagina.waitForSelector("#ovConfirm.open");
+  await pagina.click("#cfOk");
+  await pagina.waitForFunction(() => db.artikelen[0] && !db.artikelen[0].gearchiveerd, null, { timeout: 8000 });
+  await pagina.uncheck("#toonArchief");
 });
 
-await test("historie blijft staan na het verwijderen van het artikel", async () => {
+await test("een artikel met historie kan niet zomaar verwijderd worden", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  eis(!(await pagina.locator("#dtWeg").isVisible()),
+      "de knop Definitief verwijderen is er niet bij een artikel met mutaties");
+  await pagina.click('#ovDetail [data-close]');
+  /* En ook rechtstreeks lukt het niet. */
+  const status = await pagina.evaluate(async () => {
+    const id = db.artikelen[0].id;
+    const r = await fetch("api/artikelen/" + id, { method:"DELETE" });
+    return r.status;
+  });
+  eis(status === 409, "de server weigert het, kreeg " + status);
+});
+
+await test("de historie telt gewoon door", async () => {
   await naar(pagina, "historie");
   eis((await pagina.locator("#histSub").textContent()).match(/\d+ van \d+ mutaties/), "historie telt door");
 });

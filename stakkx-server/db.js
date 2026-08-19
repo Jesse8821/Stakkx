@@ -179,6 +179,31 @@ const MIGRATIES = [
         db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(baas);
       }
     }
+  },
+  {
+    v: 4,
+    naam: "mutaties krijgen een nummer en kunnen teruggedraaid worden",
+    doe(){
+      kolomErbij("mutaties", "nr",                "nr INTEGER");
+      kolomErbij("mutaties", "terugdraaiing_van",  "terugdraaiing_van TEXT");
+      kolomErbij("mutaties", "teruggedraaid_door", "teruggedraaid_door TEXT");
+      /* Bestaande regels krijgen op volgorde van tijd een nummer, zodat de
+         historie ook met terugwerkende kracht te benoemen is: "mutatie #12". */
+      const rijen = db.prepare("SELECT id FROM mutaties ORDER BY tijd ASC, rowid ASC").all();
+      const zet = db.prepare("UPDATE mutaties SET nr = ? WHERE id = ?");
+      rijen.forEach((r, i) => zet.run(i + 1, r.id));
+      zetMeta("mutnr", rijen.length);
+      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_nr ON mutaties(nr)");
+    }
+  },
+  {
+    v: 5,
+    naam: "artikelen kunnen gearchiveerd worden",
+    doe(){
+      kolomErbij("artikelen", "gearchiveerd",      "gearchiveerd INTEGER NOT NULL DEFAULT 0");
+      kolomErbij("artikelen", "gearchiveerd_tijd", "gearchiveerd_tijd TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_art_archief ON artikelen(gearchiveerd)");
+    }
   }
 ];
 
@@ -273,7 +298,8 @@ function uid(){
 
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
-  besteld_tijd, besteld_door, besteld_notitie, foto_versie`;
+  besteld_tijd, besteld_door, besteld_notitie, foto_versie,
+  gearchiveerd, gearchiveerd_tijd`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -288,7 +314,10 @@ function rijNaarArtikel(r){
     aangemaakt: r.aangemaakt,
     /* De foto is een adres, geen berg tekst. Het versienummer erachter zorgt
        dat de browser een nieuwe foto meteen ziet en de oude niet blijft tonen. */
-    foto: r.foto_versie > 0 ? `api/foto/${r.id}?v=${r.foto_versie}` : ""
+    foto: r.foto_versie > 0 ? `api/foto/${r.id}?v=${r.foto_versie}` : "",
+    /* Gearchiveerd = uit het zicht, maar niet weg: de historie blijft staan. */
+    gearchiveerd: !!r.gearchiveerd,
+    gearchiveerdTijd: r.gearchiveerd_tijd || ""
   };
   if(r.besteld_tijd){
     a.besteld = { tijd: r.besteld_tijd, door: r.besteld_door || "", notitie: r.besteld_notitie || "" };
@@ -421,10 +450,41 @@ function wijzigArtikel(id, v){
   });
 }
 
+/* Archiveren: het artikel verdwijnt uit de voorraadlijst, de bestellijst en
+   de tellers, maar de historie blijft compleet. Terugzetten kan altijd. */
+function zetArchief(ids, aan){
+  const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
+  if(!lijst.length) return { aangepast: 0, artikelen: [] };
+  return transactie(() => {
+    const st = db.prepare("UPDATE artikelen SET gearchiveerd = ?, gearchiveerd_tijd = ? WHERE id = ?");
+    let n = 0;
+    for(const id of lijst){
+      st.run(aan ? 1 : 0, aan ? nu() : null, id);
+      n += db.prepare("SELECT changes() c").get().c;
+    }
+    bumpVersie();
+    return { aangepast: n, artikelen: lijst.map(id => artikel(id)).filter(Boolean) };
+  });
+}
+
+/* Echt verwijderen mag alleen als er geen historie aan hangt — anders zou de
+   historie naar een artikel wijzen dat niemand meer kan opzoeken. Archiveren
+   is in alle andere gevallen de bedoelde weg. */
 function verwijderArtikelen(ids){
   const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
   if(!lijst.length) return 0;
   return transactie(() => {
+    const tel = db.prepare("SELECT count(*) n FROM mutaties WHERE artikel_id = ?");
+    const naamVan = db.prepare("SELECT naam, sku FROM artikelen WHERE id = ?");
+    for(const id of lijst){
+      const n = tel.get(id).n;
+      if(n > 0){
+        const a = naamVan.get(id);
+        throw new Fout(
+          `${a ? `"${a.naam}" (${a.sku})` : "Dit artikel"} heeft ${n} mutatie${n === 1 ? "" : "s"} in de historie ` +
+          `en kan daarom niet verwijderd worden. Archiveer het in plaats daarvan.`, 409);
+      }
+    }
     const st = db.prepare("DELETE FROM artikelen WHERE id = ?");
     let n = 0;
     for(const id of lijst){ st.run(id); n += db.prepare("SELECT changes() c").get().c; }
@@ -445,8 +505,10 @@ function boek({ artikelId, type, aantal, door, notitie }){
   if(t !== "correctie" && n === 0) throw new Fout("Het aantal moet groter dan 0 zijn.");
 
   return transactie(() => {
-    const r = db.prepare('SELECT id, sku, naam, aantal, eenheid FROM artikelen WHERE id = ?').get(artikelId);
+    const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?').get(artikelId);
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
+    if(r.gearchiveerd)
+      throw new Fout(`"${r.naam}" is gearchiveerd. Zet het artikel eerst weer op actief als je erop wilt boeken.`, 409);
 
     const van = r.aantal;
     if(t === "uit" && n > van)
@@ -491,23 +553,36 @@ function zetBesteld(id, aan, gegevens){
 
 /* ---------------- Mutaties ---------------- */
 
+/* Elke mutatie krijgt een oplopend nummer. Daar verwijst het scherm naar
+   ("terugdraaiing van mutatie #123"); het interne id is te lang om voor te
+   lezen of op te schrijven. */
+function volgendMutatieNr(){
+  const n = (Number(meta("mutnr")) || 0) + 1;
+  zetMeta("mutnr", n);
+  return n;
+}
+
 function schrijfMutatie(m){
   const rij = {
-    id: uid(), artikelId: m.artikelId || null, sku: tekst(m.sku), naam: tekst(m.naam),
+    id: uid(), nr: m.nr || volgendMutatieNr(),
+    artikelId: m.artikelId || null, sku: tekst(m.sku), naam: tekst(m.naam),
     type: m.type, aantal: geheel(m.aantal), van: geheel(m.van), naar: geheel(m.naar),
-    door: tekst(m.door) || "—", notitie: tekst(m.notitie), tijd: m.tijd || nu()
+    door: tekst(m.door) || "—", notitie: tekst(m.notitie), tijd: m.tijd || nu(),
+    terugdraaiingVan: m.terugdraaiingVan || null
   };
-  db.prepare("INSERT INTO mutaties(id,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd) " +
-             "VALUES(?,?,?,?,?,?,?,?,?,?,?)")
-    .run(rij.id, rij.artikelId, rij.sku, rij.naam, rij.type, rij.aantal,
-         rij.van, rij.naar, rij.door, rij.notitie, rij.tijd);
+  db.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd,terugdraaiing_van) " +
+             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(rij.id, rij.nr, rij.artikelId, rij.sku, rij.naam, rij.type, rij.aantal,
+         rij.van, rij.naar, rij.door, rij.notitie, rij.tijd, rij.terugdraaiingVan);
   return rij;
 }
 
 function rijNaarMutatie(r){
-  return { id: r.id, artikelId: r.artikel_id, sku: r.sku, naam: r.naam, type: r.type,
+  return { id: r.id, nr: r.nr, artikelId: r.artikel_id, sku: r.sku, naam: r.naam, type: r.type,
            aantal: r.aantal, van: r.van, naar: r.naar, door: r.door,
-           notitie: r.notitie, tijd: r.tijd };
+           notitie: r.notitie, tijd: r.tijd,
+           terugdraaiingVan: r.terugdraaiing_van || null,
+           teruggedraaidDoor: r.teruggedraaid_door || null };
 }
 
 function mutaties(limiet, offset){
@@ -530,15 +605,54 @@ function mutatiesTotaal(){
   return db.prepare("SELECT count(*) n FROM mutaties").get().n;
 }
 
-function verwijderMutaties(ids){
-  const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
-  if(!lijst.length) return 0;
+/* ---------------- Terugdraaien ----------------
+   Een regel uit de historie halen kan niet meer: dan klopt het logboek niet
+   meer met de voorraad. In plaats daarvan komt er een tegengestelde regel
+   bij. Allebei blijven ze staan en ze verwijzen naar elkaar. */
+
+function mutatie(id){
+  const r = db.prepare("SELECT * FROM mutaties WHERE id = ?").get(tekst(id));
+  return r ? rijNaarMutatie(r) : null;
+}
+
+function draaiTerug(id, { door, notitie } = {}){
   return transactie(() => {
-    const st = db.prepare("DELETE FROM mutaties WHERE id = ?");
-    let n = 0;
-    for(const id of lijst){ st.run(id); n += db.prepare("SELECT changes() c").get().c; }
+    const r = db.prepare("SELECT * FROM mutaties WHERE id = ?").get(tekst(id));
+    if(!r) throw new Fout("Deze mutatie bestaat niet (meer).", 404);
+    if(r.teruggedraaid_door) throw new Fout("Deze mutatie is al teruggedraaid.", 409);
+    if(r.terugdraaiing_van)  throw new Fout("Dit is zelf een terugdraaiing; die kun je niet nog eens terugdraaien.", 409);
+    if(!r.artikel_id) throw new Fout("Deze regel hoort niet bij een artikel en kan niet teruggedraaid worden.", 409);
+
+    const a = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?')
+                .get(r.artikel_id);
+    if(!a) throw new Fout("Het artikel van deze mutatie bestaat niet meer.", 404);
+    if(a.gearchiveerd)
+      throw new Fout(`"${a.naam}" is gearchiveerd. Zet het artikel eerst weer op actief.`, 409);
+
+    /* We halen precies het verschil van de oorspronkelijke boeking er weer af
+       (of tellen het erbij op). Zijn er daarna nog boekingen geweest, dan
+       blijven die gewoon meetellen — alleen deze ene wordt ongedaan gemaakt. */
+    const verschil = r.naar - r.van;
+    const van = a.aantal;
+    const naar = van - verschil;
+    if(naar < 0)
+      throw new Fout(
+        `Terugdraaien kan niet: er liggen nu ${van} ${a.eenheid || "stuks"}, en dan zou de voorraad ` +
+        `op ${naar} uitkomen. Boek eerst bij, of maak een correctie.`, 409);
+
+    db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, a.id);
+
+    const reden = tekst(notitie).trim();
+    const nieuw = schrijfMutatie({
+      artikelId: a.id, sku: a.sku, naam: a.naam, type: "correctie",
+      aantal: Math.abs(naar - van), van, naar,
+      door: tekst(door) || "—",
+      notitie: `Terugdraaiing van mutatie #${r.nr}` + (reden ? ` — ${reden}` : ""),
+      terugdraaiingVan: r.id
+    });
+    db.prepare("UPDATE mutaties SET teruggedraaid_door = ? WHERE id = ?").run(nieuw.id, r.id);
     bumpVersie();
-    return n;
+    return { artikel: artikel(a.id), mutatie: nieuw, origineel: mutatie(r.id) };
   });
 }
 
@@ -911,8 +1025,9 @@ function importeerBackup(p){
 
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
-       bestelaantal,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+       bestelaantal,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie,
+       gearchiveerd,gearchiveerd_tijd)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -936,20 +1051,32 @@ function importeerBackup(p){
               w.inkoop, w.verkoop, w.btw, tekst(a.aangemaakt) || nu(),
               b ? (tekst(b.tijd) || nu()) : null,
               b ? tekst(b.door) : null,
-              b ? tekst(b.notitie) : null);
+              b ? tekst(b.notitie) : null,
+              a.gearchiveerd ? 1 : 0,
+              a.gearchiveerd ? (tekst(a.gearchiveerdTijd) || nu()) : null);
       if(a.foto && /^data:image\//.test(String(a.foto))) zetFoto(id, a.foto);
       n++;
     }
 
     const inM = db.prepare("INSERT OR IGNORE INTO mutaties" +
-      "(id,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
-    for(const m of (Array.isArray(p.mutaties) ? p.mutaties : [])){
-      inM.run(tekst(m.id) || uid(), idKaart.get(tekst(m.artikelId)) || null,
+      "(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd,terugdraaiing_van,teruggedraaid_door) " +
+      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    /* Oude back-ups kennen nog geen mutatienummers; die delen we hier alsnog
+       uit, op volgorde van de lijst. */
+    const mutLijst = Array.isArray(p.mutaties) ? p.mutaties : [];
+    let teller = mutLijst.reduce((h, m) => Math.max(h, Number(m.nr) || 0), 0);
+    let hoogsteNr = teller;
+    for(const m of mutLijst){
+      const nr = Number(m.nr) || ++teller;
+      hoogsteNr = Math.max(hoogsteNr, nr);
+      inM.run(tekst(m.id) || uid(), nr, idKaart.get(tekst(m.artikelId)) || null,
               tekst(m.sku), tekst(m.naam),
               ["in","uit","correctie"].includes(m.type) ? m.type : "in",
               geheel(m.aantal), geheel(m.van), geheel(m.naar),
-              tekst(m.door) || "—", tekst(m.notitie), tekst(m.tijd) || nu());
+              tekst(m.door) || "—", tekst(m.notitie), tekst(m.tijd) || nu(),
+              tekst(m.terugdraaiingVan) || null, tekst(m.teruggedraaidDoor) || null);
     }
+    zetMeta("mutnr", hoogsteNr);
 
     /* Gebruikers. Oude back-ups bevatten alleen namen; nieuwere ook de rol en
        de versleutelde pincode. Wat we niet weten, vullen we aan met een
@@ -1035,9 +1162,11 @@ function wis(wat){
   return transactie(() => {
     if(wat === "historie"){
       db.exec("DELETE FROM mutaties");
+      zetMeta("mutnr", 0);
     }else if(wat === "alles"){
       db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
       zetMeta("volgnr", 1);
+      zetMeta("mutnr", 0);
     }else{
       throw new Fout("Onbekende opdracht.");
     }
@@ -1050,10 +1179,10 @@ module.exports = {
   open, sluit, handle, STD_INST, MUT_VENSTER, Fout,
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
-  artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen,
+  artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief,
   volgendeSku, foto,
   boek, boekEen, zetBesteld,
-  mutaties, mutatiesVanArtikel, mutatiesTotaal, verwijderMutaties, mutatiesPerGebruiker,
+  mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, draaiTerug, mutatiesPerGebruiker,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,
