@@ -5,3 +5,6 @@ stakkx-server/data/*.db-shm
 stakkx-server/data/backups/
 stakkx-server/node_modules/
 stakkx-server/package-lock.json
+
+# schermafdrukken van de doorlooptest worden elke keer opnieuw gemaakt
+stakkx-server/test/schermen/
