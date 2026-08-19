@@ -346,6 +346,7 @@
     border-radius:9px;padding:9px 13px;margin-bottom:12px;font-size:13.5px;
   }
   .balk.on{display:flex}
+  .balk-acties{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
   th.vink,td.vink{width:1%;padding-left:12px;padding-right:4px}
   input[type=checkbox]{
     width:16px;height:16px;cursor:pointer;accent-color:var(--accent);
@@ -381,6 +382,15 @@
   #tbodyBestel td:nth-child(7),#tbodyBestel td:nth-child(3){white-space:nowrap}
   #tbodyBestel td:nth-child(2){min-width:230px}
 
+  tr.groepkop td{background:var(--surface-2);border-bottom:1px solid var(--border);padding:9px 11px}
+  .groep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .groep strong{font-size:14px}
+  .groep-meta{font-size:12.5px;color:var(--text-dim)}
+  .groep .btn{margin-left:auto}
+  .melding-vak{
+    background:var(--warn-bg);border:1px solid var(--warn);border-radius:9px;
+    padding:11px 13px;margin-bottom:14px;font-size:13px;
+  }
   .scan-hit{padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;margin-top:13px}
 
   .mut{display:flex;gap:8px;margin-bottom:15px}
@@ -546,6 +556,7 @@
       <div class="nav-kop">Instellingen</div>
       <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic" aria-hidden="true">☺</span>Gebruikers</button>
+      <button class="nav-btn inst-btn" data-inst="leveranciers"><span class="ic" aria-hidden="true">⌂</span>Leveranciers</button>
       <button class="nav-btn inst-btn" data-inst="backup"><span class="ic" aria-hidden="true">↕</span>Back-up</button>
       <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic" aria-hidden="true">↑</span>Importeren</button>
       <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic" aria-hidden="true">✕</span>Gegevens wissen</button>
@@ -634,7 +645,13 @@
       <div class="balk" id="vrdBalk">
         <strong id="vrdBalkTekst"></strong>
         <button class="btn sm" id="vrdBalkNiets">Selectie wissen</button>
-        <button class="btn sm" id="vrdBalkArchief" style="margin-left:auto">Geselecteerde archiveren</button>
+        <span class="balk-acties">
+          <button class="btn sm" data-bulk="locatie">Locatie wijzigen</button>
+          <button class="btn sm" data-bulk="min">Minimum instellen</button>
+          <button class="btn sm" data-bulk="leverancier">Leverancier toewijzen</button>
+          <button class="btn sm" data-bulk="export">Alleen selectie exporteren</button>
+          <button class="btn sm" id="vrdBalkArchief">Geselecteerde archiveren</button>
+        </span>
       </div>
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table id="tblVoorraad">
@@ -922,6 +939,16 @@
         <div class="err" id="userErr" style="margin:-6px 0 12px"></div>
         <div id="userLijst"></div>
       </div>
+      <div class="card inst-sectie" data-inst="leveranciers" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
+          Bij een artikel kies je de leverancier uit deze lijst. Zo kan dezelfde partij niet
+          twee keer met een andere schrijfwijze in je voorraad staan. De levertijd gebruikt de app
+          om te bepalen wanneer iets écht dringend is.
+        </p>
+        <div id="levSamengevoegd"></div>
+        <button class="btn primary" id="btnNieuweLev2" style="margin-bottom:14px">+ Leverancier toevoegen</button>
+        <div id="levLijst"></div>
+      </div>
       <div class="card inst-sectie" data-inst="backup" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
           Je gegevens staan in de database op de magazijncomputer. De server maakt daar
@@ -1013,7 +1040,10 @@
       <div class="grid2">
         <div class="inp">
           <label>Leverancier</label>
-          <input class="field" id="artLev" placeholder="optioneel">
+          <div style="display:flex;gap:8px">
+            <select class="field" id="artLev" style="flex:1;min-width:0"><option value="">— geen —</option></select>
+            <button class="btn" type="button" id="btnNieuweLev" title="Nieuwe leverancier toevoegen">+ Nieuw</button>
+          </div>
         </div>
         <div class="inp">
           <label>Bestelaantal</label>
@@ -1138,6 +1168,80 @@
     <div class="modal-foot">
       <button class="btn" data-close>Annuleren</button>
       <button class="btn danger" id="cfOk">Bevestigen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ LEVERANCIER ============ -->
+<div class="overlay" id="ovLeverancier">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="levTitel">Nieuwe leverancier</h3>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="levId">
+      <div class="inp">
+        <label>Naam *</label>
+        <input class="field" id="levNaam" placeholder="bv. Verpakking BV">
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label>Contactpersoon</label>
+          <input class="field" id="levContact" placeholder="bv. Marja de Wit">
+        </div>
+        <div class="inp">
+          <label>Klantnummer</label>
+          <input class="field mono" id="levKlant" placeholder="jouw nummer bij hen">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label>E-mailadres</label>
+          <input class="field" id="levEmail" type="email" placeholder="bestellingen@leverancier.nl">
+          <div class="hint">Hiermee zet de app een bestelmail voor je klaar.</div>
+        </div>
+        <div class="inp">
+          <label>Telefoon</label>
+          <input class="field" id="levTel" placeholder="010 123 45 67">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label>Gemiddelde levertijd (dagen)</label>
+          <input class="field" type="number" id="levLevertijd" min="0" step="1" placeholder="bv. 5">
+          <div class="hint">Hoeveel dagen zit er tussen bestellen en binnenkomen?</div>
+        </div>
+        <div class="inp">
+          <label>Notitie</label>
+          <input class="field" id="levNotitie" placeholder="bv. bestellen voor 15:00 = morgen in huis">
+        </div>
+      </div>
+      <div class="err" id="levErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="levWeg" style="margin-right:auto;display:none">Verwijderen</button>
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn primary" id="levOk">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MEERDERE ARTIKELEN TEGELIJK ============ -->
+<div class="overlay" id="ovBulk">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h3 id="bulkTitel">Geselecteerde artikelen</h3>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13.5px;margin-bottom:14px" id="bulkAantal"></p>
+      <div id="bulkVelden"></div>
+      <div class="err" id="bulkErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Annuleren</button>
+      <button class="btn primary" id="bulkOk">Toepassen</button>
     </div>
   </div>
 </div>
@@ -1314,7 +1418,8 @@ function meldFout(e){
    Wijzigen gebeurt altijd via de server. */
 
 let db = { artikelen: [], mutaties: [], mutatiesTotaal: 0, mutatieVenster: 2000,
-           gebruikers: [], gebruiker: "", volgnr: 1, inst: Object.assign({}, STD_INST) };
+           gebruikers: [], leveranciers: [], levSamengevoegd: [],
+           gebruiker: "", volgnr: 1, inst: Object.assign({}, STD_INST) };
 
 let bekendeVersie = 0;
 
@@ -1324,6 +1429,8 @@ function verwerkState(s){
   db.mutatiesTotaal = Number(s.mutatiesTotaal) || db.mutaties.length;
   db.mutatieVenster = Number(s.mutatieVenster) || 2000;
   db.gebruikers     = Array.isArray(s.gebruikers) ? s.gebruikers : [];
+  db.leveranciers   = Array.isArray(s.leveranciers) ? s.leveranciers : [];
+  db.levSamengevoegd = Array.isArray(s.leveranciersSamengevoegd) ? s.leveranciersSamengevoegd : [];
   db.volgnr         = Number(s.volgnr) || 1;
   db.inst           = Object.assign({}, STD_INST, (s.inst && typeof s.inst === "object") ? s.inst : {});
   if(Number(s.versie)) bekendeVersie = Number(s.versie);
@@ -1614,6 +1721,7 @@ function parseCsv(tekst){
 const INST_SECTIES = {
   personalisatie: { titel:"Personalisatie", sub:"Maak de app van jezelf" },
   gebruikers:     { titel:"Gebruikers",     sub:"Wie mag voorraad boeken" },
+  leveranciers:   { titel:"Leveranciers",   sub:"Bij wie bestel je, en hoe lang duurt dat" },
   backup:         { titel:"Back-up en herstel", sub:"Je gegevens veiligstellen" },
   importeren:     { titel:"Artikelen importeren", sub:"Vul je voorraad met een CSV-bestand" },
   wissen:         { titel:"Gegevens wissen", sub:"Opruimen — dit kan niet ongedaan gemaakt worden" }
@@ -1640,7 +1748,8 @@ function ga(pagina){
   if(pagina === "bestellijst") tekenBestel();
   if(pagina === "historie")    tekenHist();
   if(pagina === "dashboard")   tekenDash();
-  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenWisSub(); vulInstFormulier(); toonInstSectie(instSectie); }
+  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenWisSub();
+               vulInstFormulier(); toonInstSectie(instSectie); }
 }
 
 function toonInstSectie(naam){
@@ -2129,7 +2238,7 @@ function openArtikel(id){
   $("#artAantal").value  = a ? a.aantal : 0;
   $("#artMin").value     = a ? a.min : 0;
   $("#artEenheid").value = a ? (a.eenheid||"stuks") : "stuks";
-  $("#artLev").value     = a ? (a.leverancier||"") : "";
+  vulLevSelect("#artLev", a ? (a.leverancierId||"") : "");
   $("#artBestel").value  = a ? (a.bestelaantal||0) : 0;
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
@@ -2200,7 +2309,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     vak:       $("#artVak").value.trim(),
     min:       Math.max(0, Math.floor(Number($("#artMin").value)||0)),
     eenheid:   $("#artEenheid").value.trim() || "stuks",
-    leverancier:  $("#artLev").value.trim(),
+    leverancierId: $("#artLev").value,
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
     inkoop:   prijsUit("#artInkoop"),
     verkoop:  prijsUit("#artVerkoop"),
@@ -2344,7 +2453,13 @@ async function openDetail(id){
         ${veld(esc(lbl("lbStelling")), a.stelling ? esc(a.stelling) : "—")}
         ${veld(esc(lbl("lbVak")), a.vak ? esc(a.vak) : "—")}
         ${veld("Eenheid", esc(a.eenheid||"stuks"))}
-        ${veld("Leverancier", a.leverancier ? esc(a.leverancier) : "—")}
+        ${veld("Leverancier", (() => {
+          const l = a.leverancierId ? leverancierVan(a.leverancierId) : null;
+          if(!l) return a.leverancier ? esc(a.leverancier) : "—";
+          return esc(l.naam) +
+            (l.levertijd ? `<div style="font-size:12px;color:var(--text-dim)">levertijd ${l.levertijd} dagen</div>` : "") +
+            (l.telefoon ? `<div style="font-size:12px;color:var(--text-dim)">${esc(l.telefoon)}</div>` : "");
+        })())}
         ${veld("Bestelaantal", a.bestelaantal || "—")}
       </div>
     </div>
@@ -2639,6 +2754,104 @@ $("#vrdAlles").addEventListener("change", e => {
   tekenVoorraad();
 });
 $("#vrdBalkNiets").addEventListener("click", () => { gekozenArt.clear(); tekenVoorraad(); });
+
+/* ---------------- Meerdere artikelen tegelijk ----------------
+   Elke actie zegt eerst hoeveel artikelen hij raakt, en alles wat gegevens
+   overschrijft vraagt om bevestiging. */
+const BULK = {
+  locatie: {
+    titel: "Locatie wijzigen",
+    velden: () => `<div class="grid3">
+      <div class="inp"><label>${esc(lbl("lbMagazijn"))}</label><input class="field" id="bulkMag"></div>
+      <div class="inp"><label>${esc(lbl("lbStelling"))}</label><input class="field" id="bulkStel"></div>
+      <div class="inp"><label>${esc(lbl("lbVak"))}</label><input class="field" id="bulkVak"></div>
+    </div>
+    <div class="hint">Alle geselecteerde artikelen komen op deze locatie te staan.
+      Laat een veld leeg om het leeg te maken.</div>`,
+    lees: () => ({ magazijn: $("#bulkMag").value.trim(), stelling: $("#bulkStel").value.trim(),
+                   vak: $("#bulkVak").value.trim() }),
+    beschrijf: w => `locatie ${[w.magazijn, w.stelling, w.vak].filter(Boolean).join("-") || "(leeg)"}`
+  },
+  min: {
+    titel: "Minimum voorraad instellen",
+    velden: () => `<div class="inp" style="max-width:220px">
+      <label>Minimum voorraad</label>
+      <input class="field" type="number" id="bulkMin" min="0" step="1" value="0">
+    </div>
+    <div class="hint">Zakt de voorraad hieronder, dan komt het artikel op de bestellijst.</div>`,
+    lees: () => ({ min: $("#bulkMin").value.trim() }),
+    beschrijf: w => `minimum ${w.min}`
+  },
+  leverancier: {
+    titel: "Leverancier toewijzen",
+    velden: () => `<div class="inp">
+      <label>Leverancier</label>
+      <select class="field" id="bulkLev"></select>
+    </div>
+    <div class="hint">Staat de leverancier er nog niet bij? Voeg hem toe bij
+      Instellingen → Leveranciers.</div>`,
+    na: () => vulLevSelect("#bulkLev", ""),
+    lees: () => ({ leverancierId: $("#bulkLev").value }),
+    beschrijf: w => {
+      const l = leverancierVan(w.leverancierId);
+      return l ? `leverancier ${l.naam}` : "geen leverancier";
+    }
+  }
+};
+
+let bulkSoort = null;
+
+function openBulk(soort){
+  const b = BULK[soort];
+  if(!b) return;
+  const n = gekozenArt.size;
+  if(!n) return;
+  bulkSoort = soort;
+  $("#bulkTitel").textContent = b.titel;
+  $("#bulkAantal").innerHTML = `Dit verandert <strong>${n} artikel${n === 1 ? "" : "en"}</strong>.`;
+  $("#bulkVelden").innerHTML = b.velden();
+  $("#bulkErr").classList.remove("show");
+  open_("#ovBulk");
+  if(b.na) b.na();
+}
+
+$$("[data-bulk]").forEach(knop => knop.addEventListener("click", () => {
+  const soort = knop.dataset.bulk;
+  if(soort === "export") return exportSelectie();
+  openBulk(soort);
+}));
+
+$("#bulkOk").addEventListener("click", () => {
+  const b = BULK[bulkSoort];
+  if(!b) return;
+  const w = b.lees();
+  const ids = [...gekozenArt];
+  const n = ids.length;
+  sluit("#ovBulk");
+  bevestig(b.titel,
+    `${n} artikel${n === 1 ? "" : "en"} krijgen ${b.beschrijf(w)}. ` +
+    `Wat er nu staat wordt overschreven.`,
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/artikelen/bulk", { method:"POST", body:{ ids, wijziging: w } }));
+        (r.artikelen || []).forEach(zetArtikel);
+        alles();
+        toast(`${r.aangepast} artikel${r.aangepast === 1 ? "" : "en"} bijgewerkt`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+/* Alleen de aangevinkte artikelen naar CSV. */
+function exportSelectie(){
+  const gekozen = db.artikelen.filter(a => gekozenArt.has(a.id));
+  if(!gekozen.length) return toast("Niets geselecteerd", "warn");
+  download(`voorraad-selectie-${new Date().toISOString().slice(0,10)}.csv`,
+    naarCsv(["sku","naam","locatie","aantal","min","eenheid","barcode","leverancier","inkoop","waarde","status"],
+      gekozen.map(a => [a.sku, a.naam, locatie(a), a.aantal, a.min, a.eenheid, a.barcode, levNaam(a),
+        a.inkoop !== "" && a.inkoop != null ? a.inkoop : "", waardeVan(a) || "", STAT_LBL[status(a)]])),
+    "text/csv;charset=utf-8");
+  toast(`${gekozen.length} artikel${gekozen.length === 1 ? "" : "en"} geëxporteerd`, "ok");
+}
 
 $("#vrdBalkArchief").addEventListener("click", () => {
   const n = gekozenArt.size;
@@ -2958,8 +3171,23 @@ function bestelLijst(){
 function tekenBestel(){
   const lijst = bestelLijst();
   const toon = lijst.slice(0, 400);
-  $("#tbodyBestel").innerHTML = lijst.length
-    ? toon.map(({a, bestellen}) => `<tr class="klikbaar" data-artikel="${esc(a.id)}" tabindex="0" role="button"
+
+  /* Per leverancier bij elkaar: zo bestel je in één keer alles bij dezelfde
+     partij, in plaats van drie keer bellen. */
+  const groepen = new Map();
+  for(const r of toon){
+    const sleutel = r.a.leverancierId || "";
+    if(!groepen.has(sleutel)) groepen.set(sleutel, []);
+    groepen.get(sleutel).push(r);
+  }
+  const volgorde = [...groepen.keys()].sort((x, y) => {
+    if(!x) return 1;                       // zonder leverancier onderaan
+    if(!y) return -1;
+    const lx = leverancierVan(x), ly = leverancierVan(y);
+    return (lx ? lx.naam : "").localeCompare(ly ? ly.naam : "", "nl");
+  });
+
+  const rijHtml = ({a, bestellen}) => `<tr class="klikbaar" data-artikel="${esc(a.id)}" tabindex="0" role="button"
         aria-label="${esc(a.naam)}, ${a.aantal} op voorraad — openen">
         <td class="mono sku">${esc(a.sku)}</td>
         <td>
@@ -2971,15 +3199,39 @@ function tekenBestel(){
         <td class="num" style="color:var(--text-dim)">${a.min||"—"}</td>
         <td class="num"><strong style="color:var(--accent)">${bestellen}</strong>
           <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
-        <td style="color:var(--text-dim)">${esc(a.leverancier||"—")}</td>
+        <td style="color:var(--text-dim)">${esc(levNaam(a) || "—")}</td>
         <td>${statPill(a)}</td>
         <td><div class="row-actions">
           ${a.besteld
             ? `<button class="btn sm" onclick="zetBesteld('${a.id}', false)" title="Haal de markering Besteld weg">Besteld ongedaan maken</button>`
             : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
-        </div></td></tr>`).join("")
+        </div></td></tr>`;
+
+  $("#tbodyBestel").innerHTML = lijst.length
+    ? volgorde.map(sleutel => {
+        const rijen = groepen.get(sleutel);
+        const l = sleutel ? leverancierVan(sleutel) : null;
+        const naam = l ? l.naam : "Zonder leverancier";
+        const stuks = rijen.reduce((n, r) => n + r.bestellen, 0);
+        const kop = `<tr class="groepkop"><td colspan="9">
+          <div class="groep">
+            <strong>${esc(naam)}</strong>
+            <span class="groep-meta">${rijen.length} artikel${rijen.length === 1 ? "" : "en"} ·
+              ${stuks.toLocaleString("nl-NL")} te bestellen${
+                l && l.levertijd ? ` · levertijd ${l.levertijd} dagen` : ""}${
+                l && l.klantnummer ? ` · klantnr ${esc(l.klantnummer)}` : ""}</span>
+            ${l ? `<button class="btn sm primary bestelmail" data-id="${esc(l.id)}"
+                     ${l.email ? "" : "disabled"}
+                     title="${l.email ? "Zet een e-mail klaar met deze artikelen" : "Vul eerst een e-mailadres in bij deze leverancier"}"
+                   >✉ Bestelmail opmaken</button>` : ""}
+          </div></td></tr>`;
+        return kop + rijen.map(rijHtml).join("");
+      }).join("")
     : `<tr><td colspan="9"><div class="empty"><div class="big">✓</div>${
         actieveArtikelen().length ? "Niets te bestellen — alles is voldoende op voorraad." : "Nog geen artikelen"}</div></td></tr>`;
+
+  $$("#tbodyBestel .bestelmail").forEach(b =>
+    b.addEventListener("click", () => maakBestelmail(b.dataset.id)));
 
   const nBesteld = lijst.filter(r => r.a.besteld).length;
   $("#bestelSub").textContent = lijst.length
@@ -3036,13 +3288,70 @@ $("#btOk").addEventListener("click", async () => {
   }catch(e){ meldFout(e); }
 });
 
+/* Een bestelmail klaarzetten: de app opent je eigen e-mailprogramma met de
+   regels er al in. Versturen doe je zelf — zo kun je er nog iets bij zetten. */
+function maakBestelmail(leverancierId){
+  const l = leverancierVan(leverancierId);
+  if(!l) return;
+  if(!l.email)
+    return toast(`${l.naam} heeft nog geen e-mailadres. Vul dat in bij Instellingen → Leveranciers.`, "warn", 6000);
+
+  const rijen = bestelLijst().filter(r => r.a.leverancierId === l.id);
+  if(!rijen.length) return toast("Er staat niets te bestellen bij deze leverancier", "warn");
+
+  const bedrijf = db.inst.bedrijf || "Stakkx";
+  const regels = rijen.map(({a, bestellen}) =>
+    `- ${bestellen} ${a.eenheid || "stuks"} ${a.naam} (artikelnummer ${a.sku}${a.barcode ? ", barcode " + a.barcode : ""})`);
+
+  const tekst = [
+    `Beste ${l.contact || l.naam},`,
+    "",
+    "Graag bestellen wij het volgende:",
+    "",
+    ...regels,
+    "",
+    l.klantnummer ? `Ons klantnummer bij u: ${l.klantnummer}` : "",
+    "",
+    "Met vriendelijke groet,",
+    db.gebruiker || "",
+    bedrijf
+  ].filter(r => r !== "").join("\n");
+
+  const onderwerp = `Bestelling ${bedrijf} — ${new Date().toLocaleDateString("nl-NL")}`;
+  const adres = `mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst)}`;
+
+  /* Heel lange mails passen niet in een mailto-adres; dan geven we de tekst
+     mee om te plakken. */
+  if(adres.length > 1900){
+    kopieerNaarKlembord(tekst);
+    toast(`De lijst is te lang voor een automatische mail (${rijen.length} artikelen). ` +
+          `De tekst staat op je klembord — plak hem in een nieuwe mail aan ${l.email}.`, "warn", 9000);
+    return;
+  }
+  window.location.href = adres;
+  toast(`Bestelmail voor ${l.naam} klaargezet in je e-mailprogramma`, "ok", 5000);
+}
+
+function kopieerNaarKlembord(tekst){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(tekst);
+  }catch(e){}
+  const el = document.createElement("textarea");
+  el.value = tekst;
+  el.style.position = "fixed"; el.style.opacity = "0";
+  document.body.appendChild(el);
+  el.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  el.remove();
+}
+
 $("#btnBestelCsv").addEventListener("click", () => {
   const lijst = bestelLijst();
   if(!lijst.length) return toast("Niets te bestellen", "warn");
   download(`bestellijst-${new Date().toISOString().slice(0,10)}.csv`,
     naarCsv(["SKU","Artikel","Locatie","Voorraad","Minimum","Advies","Eenheid","Leverancier",
              "Inkoop excl. btw","Besteld","Besteld op","Notitie","Status"],
-      lijst.map(({a,bestellen}) => [a.sku,a.naam,locatie(a),a.aantal,a.min,bestellen,a.eenheid,a.leverancier,
+      lijst.map(({a,bestellen}) => [a.sku,a.naam,locatie(a),a.aantal,a.min,bestellen,a.eenheid,levNaam(a),
         a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
         a.besteld ? "ja" : "",
         a.besteld ? new Date(a.besteld.tijd).toLocaleDateString("nl-NL") : "",
@@ -3821,6 +4130,142 @@ async function verwijderGebruiker(naam){
         toast(`${naam} verwijderd`, "ok");
       }catch(e){ meldFout(e); }
     });
+}
+
+/* ---------------- Leveranciers ----------------
+   Een eigen lijstje met contactgegevens en levertijd. Bij een artikel kies je
+   eruit, zodat dezelfde partij niet in tien schrijfwijzen in je voorraad
+   belandt. */
+
+function leverancierVan(id){
+  return db.leveranciers.find(l => l.id === id) || null;
+}
+function levNaam(a){
+  const l = a.leverancierId ? leverancierVan(a.leverancierId) : null;
+  return l ? l.naam : (a.leverancier || "");
+}
+
+function vulLevSelect(sel, gekozen){
+  const el = $(sel);
+  if(!el) return;
+  el.innerHTML = `<option value="">— geen leverancier —</option>` +
+    db.leveranciers.map(l => `<option value="${esc(l.id)}">${esc(l.naam)}</option>`).join("");
+  el.value = gekozen && db.leveranciers.some(l => l.id === gekozen) ? gekozen : "";
+}
+
+function openLeverancier(id){
+  const l = id ? leverancierVan(id) : null;
+  $("#levTitel").textContent = l ? "Leverancier bewerken" : "Nieuwe leverancier";
+  $("#levId").value        = l ? l.id : "";
+  $("#levNaam").value      = l ? l.naam : "";
+  $("#levContact").value   = l ? l.contact : "";
+  $("#levEmail").value     = l ? l.email : "";
+  $("#levTel").value       = l ? l.telefoon : "";
+  $("#levKlant").value     = l ? l.klantnummer : "";
+  $("#levLevertijd").value = l && l.levertijd ? l.levertijd : "";
+  $("#levNotitie").value   = l ? l.notitie : "";
+  $("#levErr").classList.remove("show");
+  $("#levWeg").style.display = l && beheerder() ? "" : "none";
+  open_("#ovLeverancier");
+  focusStraks("#levNaam");
+}
+
+$("#levOk").addEventListener("click", async () => {
+  const err = $("#levErr");
+  const fout = m => { err.textContent = m; err.classList.add("show"); };
+  err.classList.remove("show");
+  const id = $("#levId").value;
+  const body = {
+    naam:        $("#levNaam").value.trim(),
+    contact:     $("#levContact").value.trim(),
+    email:       $("#levEmail").value.trim(),
+    telefoon:    $("#levTel").value.trim(),
+    klantnummer: $("#levKlant").value.trim(),
+    levertijd:   $("#levLevertijd").value.trim(),
+    notitie:     $("#levNotitie").value.trim()
+  };
+  if(!body.naam) return fout("Vul een naam in.");
+  try{
+    const r = naSchrijven(await api(id ? "api/leveranciers/" + encodeURIComponent(id) : "api/leveranciers",
+      { method: id ? "PUT" : "POST", body }));
+    db.leveranciers = r.leveranciers;
+    sluit("#ovLeverancier");
+    /* stond het artikelvenster open? dan meteen de nieuwe kiezen */
+    if($("#ovArtikel").classList.contains("open")){
+      vulLevSelect("#artLev", r.leverancier.id);
+    }
+    tekenLeveranciers();
+    await synchroniseer();
+    toast(id ? "Leverancier bijgewerkt" : `${r.leverancier.naam} toegevoegd`, "ok");
+  }catch(e){ fout(e.message); }
+});
+
+$("#levWeg").addEventListener("click", () => {
+  const id = $("#levId").value;
+  const l = leverancierVan(id);
+  if(!l) return;
+  sluit("#ovLeverancier");
+  bevestig("Leverancier verwijderen",
+    `${l.naam} wordt uit de lijst gehaald.` +
+    (l.artikelen ? ` Let op: er ${l.artikelen === 1 ? "hangt 1 artikel" : `hangen ${l.artikelen} artikelen`} aan.` : ""),
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/leveranciers/" + encodeURIComponent(id), { method:"DELETE" }));
+        db.leveranciers = r.leveranciers;
+        tekenLeveranciers();
+        toast(`${l.naam} verwijderd`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+$("#btnNieuweLev").addEventListener("click", () => openLeverancier(null));
+$("#btnNieuweLev2").addEventListener("click", () => openLeverancier(null));
+
+function tekenLeveranciers(){
+  const vak = $("#levLijst");
+  if(!vak) return;
+
+  /* Eenmalig laten zien wat er bij het bijwerken is samengevoegd. */
+  const sam = $("#levSamengevoegd");
+  if(db.levSamengevoegd && db.levSamengevoegd.length){
+    sam.innerHTML = `<div class="melding-vak">
+      <strong>Bij het bijwerken zijn schrijfwijzen samengevoegd</strong>
+      <div style="margin-top:6px">${db.levSamengevoegd.map(g =>
+        `<div>· <strong>${esc(g.naam)}</strong> — was ${g.varianten.map(v => `"${esc(v)}"`).join(", ")}
+         (${g.artikelen} artikel${g.artikelen === 1 ? "" : "en"})</div>`).join("")}</div>
+      <div style="margin-top:8px;color:var(--text-dim)">Klopt dit niet? Maak dan een aparte leverancier aan
+        en zet de betreffende artikelen daarop over.</div>
+    </div>`;
+  }else{
+    sam.innerHTML = "";
+  }
+
+  if(!db.leveranciers.length){
+    vak.innerHTML = `<div class="empty" style="padding:26px 12px"><div class="big">⌂</div>
+      Nog geen leveranciers. Voeg er een toe, of vul bij een artikel een leverancier in —
+      dan komt hij hier vanzelf bij te staan.</div>`;
+    return;
+  }
+  vak.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th class="nosort" scope="col">Naam</th><th class="nosort" scope="col">Contact</th>
+      <th class="nosort" scope="col">E-mail</th><th class="nosort num" scope="col">Levertijd</th>
+      <th class="nosort num" scope="col">Artikelen</th><th class="nosort" scope="col"></th>
+    </tr></thead>
+    <tbody>${db.leveranciers.map(l => `<tr>
+      <td><strong>${esc(l.naam)}</strong>${l.klantnummer
+        ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">klantnr ${esc(l.klantnummer)}</div>` : ""}</td>
+      <td style="color:var(--text-dim)">${esc(l.contact || "—")}${
+        l.telefoon ? `<div style="font-size:12px">${esc(l.telefoon)}</div>` : ""}</td>
+      <td style="color:var(--text-dim)">${esc(l.email || "—")}</td>
+      <td class="num">${l.levertijd ? l.levertijd + " dagen" : "<span style='color:var(--text-dim)'>—</span>"}</td>
+      <td class="num" style="color:var(--text-dim)">${l.artikelen || 0}</td>
+      <td><div class="row-actions">
+        <button class="btn sm lev-bewerk" data-id="${esc(l.id)}">Bewerken</button>
+      </div></td>
+    </tr>`).join("")}</tbody></table></div>`;
+  vak.querySelectorAll(".lev-bewerk").forEach(b =>
+    b.addEventListener("click", () => openLeverancier(b.dataset.id)));
 }
 
 /* ---------------- Personalisatie: formulier ---------------- */

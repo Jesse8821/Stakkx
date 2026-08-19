@@ -111,6 +111,9 @@ function alleenBeheerder(p, m){
   /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
   if(p === "/api/artikelen/verwijder") return true;
+  /* leveranciers aanmaken en bijwerken hoort bij het gewone werk;
+     weggooien niet */
+  if(p.startsWith("/api/leveranciers") && m === "DELETE") return true;
   return false;
 }
 
@@ -312,6 +315,31 @@ async function route(req, res, url){
     const n = db.verwijderArtikelen(ids);
     meld();
     return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+  }
+
+  if(p === "/api/artikelen/bulk" && m === "POST"){
+    const { ids, wijziging } = await lees(req);
+    const uit = db.bulkWijzig(ids, wijziging);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(p === "/api/leveranciers" && m === "POST"){
+    const l = db.nieuweLeverancier(await lees(req));
+    meld();
+    return stuur(res, 200, { leverancier: l, leveranciers: db.leveranciers(), versie: db.versie() });
+  }
+
+  if(/^\/api\/leveranciers\/[^/]+$/.test(p) && m === "PUT"){
+    const l = db.wijzigLeverancier(deel(3), await lees(req));
+    meld();
+    return stuur(res, 200, { leverancier: l, leveranciers: db.leveranciers(), versie: db.versie() });
+  }
+
+  if(/^\/api\/leveranciers\/[^/]+$/.test(p) && m === "DELETE"){
+    const lijst = db.verwijderLeverancier(deel(3));
+    meld();
+    return stuur(res, 200, { leveranciers: lijst, versie: db.versie() });
   }
 
   /* Archiveren mag iedereen die is ingelogd: het is geen verlies van gegevens,

@@ -64,6 +64,9 @@ function maakOudeDatabase(bestand){
     INSERT INTO mutaties (id,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd)
     VALUES ('m1','a1','SF-1001','Kartonnen doos 40x30x30','in',250,0,250,'jesse','Beginvoorraad','2026-08-17T09:00:00.000Z'),
            ('m2','a2','SF-1002','Tape transparant 50mm','in',69,0,69,'jesse','Beginvoorraad','2026-08-17T09:01:00.000Z');
+    INSERT INTO artikelen (id,sku,naam,leverancier,aangemaakt)
+    VALUES ('a4','SF-1004','Tape breed',' verpakking  bv ','2026-08-17T09:03:00.000Z'),
+           ('a5','SF-1005','Krimpfolie','VERPAKKING BV','2026-08-17T09:04:00.000Z');
     INSERT INTO gebruikers (naam) VALUES ('jesse'),('anke'),('ingo');
     INSERT INTO meta (sleutel,waarde) VALUES ('versie','30'),('volgnr','7'),
       ('inst','{"bedrijf":"Stakkx","thema":"donker","accent":"#3b9eff","skuPrefix":"SF-","skuStart":1001}');
@@ -88,7 +91,7 @@ async function draai(){
   await test("bij het bijwerken gaan er geen gegevens verloren", () => {
     db.open(pad("oud.db"));
     const arts = db.artikelen();
-    eisGelijk(arts.length, 3, "aantal artikelen");
+    eisGelijk(arts.length, 5, "aantal artikelen");
     const doos = arts.find(a => a.sku === "SF-1001");
     eisGelijk(doos.aantal, 250, "voorraad van de doos");
     eisGelijk(doos.naam, "Kartonnen doos 40x30x30", "naam van de doos");
@@ -96,6 +99,31 @@ async function draai(){
     eisGelijk(db.mutatiesTotaal(), 2, "aantal mutaties");
     eisGelijk(db.gebruikers().length, 3, "aantal gebruikers");
     eisGelijk(db.inst().skuPrefix, "SF-", "instellingen blijven staan");
+    db.sluit();
+  });
+
+  await test("losse leverancierteksten worden één leverancier", () => {
+    db.open(pad("oud.db"));
+    const lijst = db.leveranciers();
+    const namen = lijst.map(l => l.naam).sort();
+    eisGelijk(namen, ["Houthandel Jansen","Verpakking BV"], "ontdubbeld op naam");
+
+    /* "Verpakking BV", " verpakking  bv " en "VERPAKKING BV" zijn dezelfde
+       partij; de meest gebruikte schrijfwijze wint. */
+    const verpakking = lijst.find(l => l.naam === "Verpakking BV");
+    eisGelijk(verpakking.artikelen, 4, "vier artikelen aan Verpakking BV");
+    const arts = db.artikelen().filter(a => a.leverancierId === verpakking.id);
+    eisGelijk(arts.length, 4, "de artikelen wijzen naar de leverancier");
+    eis(arts.every(a => a.leverancier === "Verpakking BV"), "en dragen allemaal dezelfde schrijfwijze");
+    db.sluit();
+  });
+
+  await test("de app kan laten zien wat er is samengevoegd", () => {
+    db.open(pad("oud.db"));
+    const verslag = db.state().leveranciersSamengevoegd;
+    eis(Array.isArray(verslag) && verslag.length === 1, "één samenvoeging gemeld");
+    eisGelijk(verslag[0].naam, "Verpakking BV");
+    eisGelijk(verslag[0].varianten.length, 3, "drie schrijfwijzen: " + verslag[0].varianten.join(" / "));
     db.sluit();
   });
 

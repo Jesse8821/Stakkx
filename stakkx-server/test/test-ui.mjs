@@ -595,6 +595,86 @@ await test("de grijze tekst is goed genoeg leesbaar in beide thema's", async () 
   await pagina.evaluate(() => pasInstellingenToe());
 });
 
+await test("een leverancier toevoegen vanuit het artikelvenster", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#btnNieuw");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNaam", "Doos met leverancier");
+  await pagina.click("#btnNieuweLev");
+  await pagina.waitForSelector("#ovLeverancier.open");
+  await pagina.fill("#levNaam", "Verpakking BV");
+  await pagina.fill("#levContact", "Marja de Wit");
+  await pagina.fill("#levEmail", "verkoop@verpakking.nl");
+  await pagina.fill("#levKlant", "KL-8842");
+  await pagina.fill("#levLevertijd", "5");
+  await pagina.click("#levOk");
+  await pagina.waitForSelector("#ovLeverancier.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForFunction(() => db.leveranciers.some(l => l.naam === "Verpakking BV"), null, { timeout: 8000 });
+  eis((await pagina.locator("#artLev option:checked").textContent()) === "Verpakking BV",
+      "de nieuwe leverancier staat meteen gekozen");
+  await pagina.fill("#artAantal", "2");
+  await pagina.fill("#artMin", "10");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForFunction(() =>
+    db.artikelen.some(a => a.naam === "Doos met leverancier" && a.leverancierId), null, { timeout: 8000 });
+});
+
+await test("de bestellijst staat per leverancier gegroepeerd", async () => {
+  await naar(pagina, "bestellijst");
+  await pagina.waitForSelector("#tbodyBestel tr.groepkop");
+  const kop = await pagina.locator("#tbodyBestel tr.groepkop").first().textContent();
+  eis(kop.includes("Verpakking BV"), "de leverancier staat als kop: " + kop);
+  eis(kop.includes("levertijd 5 dagen"), "met de levertijd erbij");
+  eis(kop.includes("KL-8842"), "en het klantnummer");
+  eis(await pagina.locator("#tbodyBestel .bestelmail").first().isEnabled(),
+      "de knop Bestelmail opmaken kan gebruikt worden");
+});
+
+await test("bulkacties: minimum instellen voor de selectie", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.evaluate(() => { $("#toonArchief").checked = false; tekenVoorraad(); });
+  await pagina.waitForSelector("#tbodyVoorraad .kiesArt");
+  const vinkjes = await pagina.locator("#tbodyVoorraad .kiesArt").all();
+  for(const v of vinkjes) await v.check();
+  const n = vinkjes.length;
+  await pagina.waitForSelector("#vrdBalk.on");
+  eis((await pagina.locator("#vrdBalkTekst").textContent()).includes(String(n)), "de balk telt de selectie");
+
+  await pagina.click('[data-bulk="min"]');
+  await pagina.waitForSelector("#ovBulk.open");
+  eis((await pagina.locator("#bulkAantal").textContent()).includes(String(n)),
+      "het venster zegt hoeveel artikelen het raakt");
+  await pagina.fill("#bulkMin", "12");
+  await pagina.click("#bulkOk");
+  await pagina.waitForSelector("#ovConfirm.open");
+  eis((await pagina.locator("#cfTekst").textContent()).includes("overschreven"), "er wordt om bevestiging gevraagd");
+  await pagina.click("#cfOk");
+  await pagina.waitForFunction(() => db.artikelen.filter(a => !a.gearchiveerd).every(a => a.min === 12),
+    null, { timeout: 8000 });
+});
+
+await test("bulkacties: leverancier toewijzen aan de selectie", async () => {
+  await pagina.click('[data-bulk="leverancier"]');
+  await pagina.waitForSelector("#ovBulk.open");
+  await pagina.selectOption("#bulkLev", { label: "Verpakking BV" });
+  await pagina.click("#bulkOk");
+  await pagina.waitForSelector("#ovConfirm.open");
+  await pagina.click("#cfOk");
+  await pagina.waitForFunction(() =>
+    db.artikelen.filter(a => !a.gearchiveerd).every(a => a.leverancier === "Verpakking BV"),
+    null, { timeout: 8000 });
+});
+
+await test("bulkacties: alleen de selectie exporteren", async () => {
+  const [download] = await Promise.all([
+    pagina.waitForEvent("download"),
+    pagina.click('[data-bulk="export"]')
+  ]);
+  eis(download.suggestedFilename().includes("selectie"), "bestandsnaam: " + download.suggestedFilename());
+  await pagina.click("#vrdBalkNiets");
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");

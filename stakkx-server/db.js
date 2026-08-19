@@ -204,6 +204,65 @@ const MIGRATIES = [
       kolomErbij("artikelen", "gearchiveerd_tijd", "gearchiveerd_tijd TEXT");
       db.exec("CREATE INDEX IF NOT EXISTS ix_art_archief ON artikelen(gearchiveerd)");
     }
+  },
+  {
+    v: 6,
+    naam: "leveranciers worden een eigen lijst",
+    doe(){
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS leveranciers (
+          id          TEXT PRIMARY KEY,
+          naam        TEXT NOT NULL,
+          contact     TEXT NOT NULL DEFAULT '',
+          email       TEXT NOT NULL DEFAULT '',
+          telefoon    TEXT NOT NULL DEFAULT '',
+          klantnummer TEXT NOT NULL DEFAULT '',
+          levertijd   INTEGER NOT NULL DEFAULT 0,
+          notitie     TEXT NOT NULL DEFAULT '',
+          aangemaakt  TEXT NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_lev_naam ON leveranciers(lower(trim(naam)));
+      `);
+      kolomErbij("artikelen", "leverancier_id", "leverancier_id TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_art_lev ON artikelen(leverancier_id)");
+
+      /* De losse tekstvelden omzetten naar echte leveranciers. "Verpakking BV",
+         "verpakking bv" en " Verpakking  BV " zijn dezelfde partij, dus die
+         voegen we samen. De meest gebruikte schrijfwijze wint. */
+      const rijen = db.prepare(
+        "SELECT trim(leverancier) naam, count(*) n FROM artikelen " +
+        "WHERE trim(leverancier) <> '' GROUP BY trim(leverancier)").all();
+      const groepen = new Map();
+      for(const r of rijen){
+        const sleutel = r.naam.toLowerCase().replace(/\s+/g, " ").trim();
+        const g = groepen.get(sleutel) || { varianten: [], totaal: 0 };
+        g.varianten.push({ naam: r.naam, n: r.n });
+        g.totaal += r.n;
+        groepen.set(sleutel, g);
+      }
+      const verslag = [];
+      const inLev = db.prepare(
+        "INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)");
+      const koppel = db.prepare(
+        "UPDATE artikelen SET leverancier_id = ?, leverancier = ? WHERE lower(replace(trim(leverancier),'  ',' ')) = ? OR trim(leverancier) = ?");
+      for(const [sleutel, g] of groepen){
+        g.varianten.sort((a,b) => b.n - a.n || a.naam.localeCompare(b.naam,"nl"));
+        const naam = g.varianten[0].naam;
+        const id = uid();
+        inLev.run(id, naam, nu());
+        /* alle schrijfwijzen aan deze leverancier hangen */
+        for(const v of g.varianten){
+          db.prepare("UPDATE artikelen SET leverancier_id = ?, leverancier = ? WHERE trim(leverancier) = ?")
+            .run(id, naam, v.naam);
+        }
+        if(g.varianten.length > 1){
+          verslag.push({ naam, artikelen: g.totaal, varianten: g.varianten.map(v => v.naam) });
+        }
+      }
+      /* Wat is samengevoegd bewaren we, zodat de app het één keer kan laten
+         zien in plaats van het stilletjes te doen. */
+      if(verslag.length) zetMeta("leveranciersSamengevoegd", JSON.stringify(verslag));
+    }
   }
 ];
 
@@ -344,7 +403,7 @@ function uid(){
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
   besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd`;
+  gearchiveerd, gearchiveerd_tijd, leverancier_id`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -352,7 +411,7 @@ function rijNaarArtikel(r){
     id: r.id, sku: r.sku, naam: r.naam, barcode: r.barcode,
     magazijn: r.magazijn, stelling: r.stelling, vak: r.vak,
     aantal: r.aantal, min: r.min, eenheid: r.eenheid,
-    leverancier: r.leverancier, bestelaantal: r.bestelaantal,
+    leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
     inkoop:  r.inkoop  === null ? "" : r.inkoop,
     verkoop: r.verkoop === null ? "" : r.verkoop,
     btw: r.btw,
@@ -498,12 +557,13 @@ function nieuwArtikel(v, door){
     controleer(w, null);
     const id = uid();
     const aantal = geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
+    const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
-      (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
+      (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
        bestelaantal,inkoop,verkoop,btw,aangemaakt)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.min,
-           w.eenheid, w.leverancier, w.bestelaantal, w.inkoop, w.verkoop, w.btw, nu());
+           w.eenheid, lev.naam, lev.id, w.bestelaantal, w.inkoop, w.verkoop, w.btw, nu());
     zetFoto(id, v.foto);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
@@ -522,10 +582,12 @@ function wijzigArtikel(id, v){
     if(!bestaat) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     const w = velden(v, true);
     controleer(w, id);
+    const lev = bepaalLeverancier(v);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
-      "min"=?, eenheid=?, leverancier=?, bestelaantal=?, inkoop=?, verkoop=?, btw=? WHERE id=?`)
+      "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, inkoop=?, verkoop=?, btw=?
+      WHERE id=?`)
       .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.min, w.eenheid,
-           w.leverancier, w.bestelaantal, w.inkoop, w.verkoop, w.btw, id);
+           lev.naam, lev.id, w.bestelaantal, w.inkoop, w.verkoop, w.btw, id);
     zetFoto(id, v.foto);
     bumpVersie();
     return artikel(id);
@@ -572,6 +634,158 @@ function verwijderArtikelen(ids){
     for(const id of lijst){ st.run(id); n += db.prepare("SELECT changes() c").get().c; }
     bumpVersie();
     return n;
+  });
+}
+
+/* ---------------- Leveranciers ----------------
+   Vroeger was de leverancier een los tekstveld per artikel. Eén typefout en
+   je had er twee. Nu is het een eigen lijst met contactgegevens en levertijd;
+   het artikel verwijst ernaar. De naam blijft ook in het artikel staan, zodat
+   oude back-ups en CSV-bestanden gewoon blijven werken. */
+
+function rijNaarLeverancier(r){
+  return {
+    id: r.id, naam: r.naam, contact: r.contact || "", email: r.email || "",
+    telefoon: r.telefoon || "", klantnummer: r.klantnummer || "",
+    levertijd: Number(r.levertijd) || 0, notitie: r.notitie || "",
+    aangemaakt: r.aangemaakt || "",
+    artikelen: r.n === undefined ? undefined : Number(r.n) || 0
+  };
+}
+
+function leveranciers(){
+  return db.prepare(
+    `SELECT l.*, (SELECT count(*) FROM artikelen a
+                  WHERE a.leverancier_id = l.id AND a.gearchiveerd = 0) n
+     FROM leveranciers l ORDER BY lower(l.naam)`).all().map(rijNaarLeverancier);
+}
+
+function leverancier(id){
+  const r = db.prepare("SELECT * FROM leveranciers WHERE id = ?").get(tekst(id));
+  return r ? rijNaarLeverancier(r) : null;
+}
+
+function leverancierVelden(v, huidigeId){
+  const naam = tekstStrikt(v.naam, "naam", "een naam", 80, true);
+  const dubbel = db.prepare(
+    "SELECT id FROM leveranciers WHERE lower(trim(naam)) = lower(trim(?))").get(naam);
+  if(dubbel && dubbel.id !== huidigeId)
+    throw new Fout(`${naam} staat al in de lijst met leveranciers.`, 409, "naam");
+  const email = tekstStrikt(v.email, "email", "het e-mailadres", 120, false);
+  if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    throw new Fout("Dat e-mailadres klopt niet — er moet een @ en een punt in staan.", 400, "email");
+  return {
+    naam,
+    contact:     tekstStrikt(v.contact, "contact", "de contactpersoon", 80, false),
+    email,
+    telefoon:    tekstStrikt(v.telefoon, "telefoon", "het telefoonnummer", 40, false),
+    klantnummer: tekstStrikt(v.klantnummer, "klantnummer", "het klantnummer", 40, false),
+    levertijd:   geheelStrikt(v.levertijd, "levertijd", "De levertijd"),
+    notitie:     tekstStrikt(v.notitie, "notitie", "de notitie", 400, false)
+  };
+}
+
+function nieuweLeverancier(v){
+  return transactie(() => {
+    const w = leverancierVelden(v, null);
+    const id = uid();
+    db.prepare(`INSERT INTO leveranciers(id,naam,contact,email,telefoon,klantnummer,levertijd,notitie,aangemaakt)
+                VALUES(?,?,?,?,?,?,?,?,?)`)
+      .run(id, w.naam, w.contact, w.email, w.telefoon, w.klantnummer, w.levertijd, w.notitie, nu());
+    bumpVersie();
+    return leverancier(id);
+  });
+}
+
+function wijzigLeverancier(id, v){
+  return transactie(() => {
+    const bestaat = leverancier(id);
+    if(!bestaat) throw new Fout("Deze leverancier bestaat niet (meer).", 404);
+    const w = leverancierVelden(v, bestaat.id);
+    db.prepare(`UPDATE leveranciers SET naam=?, contact=?, email=?, telefoon=?, klantnummer=?,
+                levertijd=?, notitie=? WHERE id=?`)
+      .run(w.naam, w.contact, w.email, w.telefoon, w.klantnummer, w.levertijd, w.notitie, bestaat.id);
+    /* de naam staat ook bij de artikelen, voor de CSV en oude back-ups */
+    db.prepare("UPDATE artikelen SET leverancier = ? WHERE leverancier_id = ?").run(w.naam, bestaat.id);
+    bumpVersie();
+    return leverancier(bestaat.id);
+  });
+}
+
+/* Verwijderen kan alleen als er geen artikelen aan hangen — anders zou je
+   stilletjes de leverancier van een artikel kwijtraken. */
+function verwijderLeverancier(id){
+  return transactie(() => {
+    const l = leverancier(id);
+    if(!l) return leveranciers();
+    const n = db.prepare("SELECT count(*) n FROM artikelen WHERE leverancier_id = ?").get(l.id).n;
+    if(n > 0)
+      throw new Fout(`Er ${n === 1 ? "hangt 1 artikel" : `hangen ${n} artikelen`} aan ${l.naam}. ` +
+                     `Zet die eerst op een andere leverancier.`, 409);
+    db.prepare("DELETE FROM leveranciers WHERE id = ?").run(l.id);
+    bumpVersie();
+    return leveranciers();
+  });
+}
+
+/* Welke leverancier hoort bij dit artikel? Een id heeft voorrang; anders
+   zoeken we op naam en maken we hem zo nodig aan (CSV-import, oude back-up). */
+function bepaalLeverancier(v){
+  const id = tekst(v.leverancierId).trim();
+  if(id){
+    const l = db.prepare("SELECT id, naam FROM leveranciers WHERE id = ?").get(id);
+    if(!l) throw new Fout("Die leverancier bestaat niet (meer).", 400, "leverancier");
+    return { id: l.id, naam: l.naam };
+  }
+  const naam = tekst(v.leverancier).trim().replace(/\s+/g, " ");
+  if(!naam) return { id: null, naam: "" };
+  const bestaand = db.prepare(
+    "SELECT id, naam FROM leveranciers WHERE lower(trim(naam)) = lower(trim(?))").get(naam);
+  if(bestaand) return { id: bestaand.id, naam: bestaand.naam };
+  const nieuw = uid();
+  db.prepare("INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)").run(nieuw, naam, nu());
+  return { id: nieuw, naam };
+}
+
+/* ---------------- Meerdere artikelen tegelijk ----------------
+   Alleen de velden die echt meegestuurd worden veranderen; de rest blijft
+   staan. Zo overschrijft "leverancier toewijzen" niet per ongeluk de
+   locatie van vijftig artikelen. */
+function bulkWijzig(ids, wijziging){
+  const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
+  if(!lijst.length) return { aangepast: 0, artikelen: [] };
+  const w = wijziging && typeof wijziging === "object" ? wijziging : {};
+  return transactie(() => {
+    const zetten = [], waarden = [];
+    if(w.magazijn !== undefined || w.stelling !== undefined || w.vak !== undefined){
+      zetten.push('magazijn = ?', 'stelling = ?', 'vak = ?');
+      waarden.push(tekstStrikt(w.magazijn, "magazijn", "het magazijn", 24, false),
+                   tekstStrikt(w.stelling, "stelling", "de stelling", 24, false),
+                   tekstStrikt(w.vak, "vak", "het vak", 24, false));
+    }
+    if(w.min !== undefined){
+      zetten.push('"min" = ?');
+      waarden.push(geheelStrikt(w.min, "min", "De minimumvoorraad"));
+    }
+    if(w.bestelaantal !== undefined){
+      zetten.push("bestelaantal = ?");
+      waarden.push(geheelStrikt(w.bestelaantal, "bestelaantal", "Het bestelaantal"));
+    }
+    if(w.leverancierId !== undefined || w.leverancier !== undefined){
+      const lev = bepaalLeverancier(w);
+      zetten.push("leverancier = ?", "leverancier_id = ?");
+      waarden.push(lev.naam, lev.id);
+    }
+    if(!zetten.length) throw new Fout("Er is niets om te wijzigen.", 400);
+
+    const st = db.prepare(`UPDATE artikelen SET ${zetten.join(", ")} WHERE id = ?`);
+    let n = 0;
+    for(const id of lijst){
+      st.run(...waarden, id);
+      n += db.prepare("SELECT changes() c").get().c;
+    }
+    bumpVersie();
+    return { aangepast: n, artikelen: lijst.map(id => artikel(id)).filter(Boolean) };
   });
 }
 
@@ -1094,6 +1308,10 @@ function state(){
     mutatiesTotaal: mutatiesTotaal(),
     mutatieVenster: MUT_VENSTER,
     gebruikers: gebruikers(),
+    leveranciers: leveranciers(),
+    leveranciersSamengevoegd: (() => {
+      try{ return JSON.parse(meta("leveranciersSamengevoegd") || "[]"); }catch(e){ return []; }
+    })(),
     volgnr: Number(meta("volgnr")) || 1,
     inst: inst(),
     schemaversie: schemaVersie()
@@ -1122,6 +1340,7 @@ function backupJson({ metFotos = true } = {}){
        terugzetten van een back-up buiten. */
     gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode FROM gebruikers").all()
                   .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk, pincode: r.pincode })),
+    leveranciers: leveranciers(),
     volgnr: Number(meta("volgnr")) || 1,
     inst: inst()
   };
@@ -1139,12 +1358,14 @@ function importeerBackup(p){
        magazijngegevens, en wie ze weggooit sluit iedereen buiten. Namen uit
        de back-up die hier nog niet bestaan komen er hieronder bij. */
     db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
+    /* Leveranciers blijven staan; artikelen uit de back-up koppelen zichzelf
+       er weer aan op naam. */
 
     const inA = db.prepare(`INSERT INTO artikelen
-      (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
+      (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
        bestelaantal,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie,
        gearchiveerd,gearchiveerd_tijd)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -1163,8 +1384,9 @@ function importeerBackup(p){
       const id = tekst(a.id) || uid();
       idKaart.set(tekst(a.id), id);
       const b = a.besteld && typeof a.besteld === "object" ? a.besteld : null;
+      const lev = bepaalLeverancier(a);
       inA.run(id, sku, w.naam || sku, w.barcode, w.magazijn, w.stelling, w.vak,
-              nietNeg(a.aantal), w.min, w.eenheid, w.leverancier, w.bestelaantal,
+              nietNeg(a.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
               w.inkoop, w.verkoop, w.btw, tekst(a.aangemaakt) || nu(),
               b ? (tekst(b.tijd) || nu()) : null,
               b ? tekst(b.door) : null,
@@ -1194,6 +1416,22 @@ function importeerBackup(p){
               tekst(m.terugdraaiingVan) || null, tekst(m.teruggedraaidDoor) || null);
     }
     zetMeta("mutnr", hoogsteNr);
+
+    /* Leveranciers uit de back-up: de gegevens (contactpersoon, levertijd)
+       aanvullen bij de leveranciers die hierboven al op naam zijn aangemaakt. */
+    for(const l of (Array.isArray(p.leveranciers) ? p.leveranciers : [])){
+      const naam = tekst(l && l.naam).trim();
+      if(!naam) continue;
+      const bestaand = db.prepare(
+        "SELECT id FROM leveranciers WHERE lower(trim(naam)) = lower(trim(?))").get(naam);
+      const id = bestaand ? bestaand.id : uid();
+      if(!bestaand) db.prepare("INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)")
+                      .run(id, naam, tekst(l.aangemaakt) || nu());
+      db.prepare(`UPDATE leveranciers SET contact=?, email=?, telefoon=?, klantnummer=?,
+                  levertijd=?, notitie=? WHERE id=?`)
+        .run(tekst(l.contact), tekst(l.email), tekst(l.telefoon), tekst(l.klantnummer),
+             nietNeg(l.levertijd), tekst(l.notitie), id);
+    }
 
     /* Gebruikers. Oude back-ups bevatten alleen namen; nieuwere ook de rol en
        de versleutelde pincode. Wat we niet weten, vullen we aan met een
@@ -1248,21 +1486,23 @@ function importeerRijen(rijen){
       if(!w.sku) continue;
       const best = db.prepare("SELECT id FROM artikelen WHERE lower(sku) = lower(?)").get(w.sku);
       if(best){
+        const lev = bepaalLeverancier(r);
         db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
-          aantal=?, "min"=?, eenheid=?, leverancier=?, bestelaantal=?, inkoop=?, verkoop=?, btw=?
+          aantal=?, "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, inkoop=?, verkoop=?, btw=?
           WHERE id=?`)
           .run(w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
-               nietNeg(r.aantal), w.min, w.eenheid, w.leverancier, w.bestelaantal,
+               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
                w.inkoop, w.verkoop, w.btw, best.id);
         bij++;
       }else{
         const id = uid();
+        const lev = bepaalLeverancier(r);
         db.prepare(`INSERT INTO artikelen
-          (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
+          (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
            bestelaantal,inkoop,verkoop,btw,aangemaakt)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(id, w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
-               nietNeg(r.aantal), w.min, w.eenheid, w.leverancier, w.bestelaantal,
+               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
                w.inkoop, w.verkoop, w.btw, nu());
         zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
         nieuw++;
@@ -1284,6 +1524,7 @@ function wis(wat){
       db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
       zetMeta("volgnr", 1);
       zetMeta("mutnr", 0);
+      /* de leverancierslijst is een adresboek, geen voorraad: die blijft */
     }else{
       throw new Fout("Onbekende opdracht.");
     }
@@ -1296,7 +1537,8 @@ module.exports = {
   open, sluit, handle, STD_INST, MUT_VENSTER, Fout,
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
-  artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief,
+  artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,
+  leveranciers, leverancier, nieuweLeverancier, wijzigLeverancier, verwijderLeverancier,
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
