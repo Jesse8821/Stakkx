@@ -211,13 +211,17 @@ await test("een verse installatie vraagt om de eerste beheerder", async () => {
     env: Object.assign({}, process.env, { STAKKX_DATA: leeg, PORT: "0" }),
     stdio: ["ignore", "pipe", "pipe"]
   });
-  const regels = [];
+  const regels = [], klachten = [];
+  eigenServer.stderr.on("data", d => klachten.push(String(d)));
   await new Promise((klaar, mis) => {
-    const tijd = setTimeout(() => mis(new Error("server startte niet: " + regels.join(""))), 15000);
+    /* ruim de tijd: op een drukke computer duurt het starten wat langer */
+    const tijd = setTimeout(() => mis(new Error("server startte niet binnen 40 seconden.\n" +
+      "uitvoer: " + regels.join("") + "\nfouten: " + klachten.join(""))), 40000);
     eigenServer.stdout.on("data", d => {
       regels.push(String(d));
       if(regels.join("").includes("Laat dit venster open staan")){ clearTimeout(tijd); klaar(); }
     });
+    eigenServer.on("exit", code => { clearTimeout(tijd); mis(new Error("server stopte meteen (code " + code + "): " + klachten.join(""))); });
   });
   const uitvoer = regels.join("");
   eis(/draait/.test(uitvoer), "de server meldt dat hij draait");

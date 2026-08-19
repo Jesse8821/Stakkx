@@ -7,13 +7,14 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test/test-migratie.js && node test/test-db.js && node test/test-api.js",
-    "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs",
+    "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs && node test/test-doorloop.mjs",
     "test:schaal": "node test/test-schaal.mjs"
   },
   "engines": {
     "node": ">=22.5.0"
   },
-  "dependencies": {
+  "devDependencies": {
     "playwright": "^1.56.0"
-  }
+  },
+  "stakkx": "Draaien kost geen enkel pakket: alles zit in Node zelf. Playwright is alleen nodig voor de browsertests."
 }
