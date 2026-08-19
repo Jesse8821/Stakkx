@@ -339,6 +339,25 @@
   .dt-veld .l{font-size:11.5px;color:var(--text-dim);margin-bottom:1px}
   .dt-veld .w{font-size:14px;font-weight:560;word-break:break-word}
   .dt-veld .w.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+  /* velden waar je op kunt klikken om ergens heen te springen */
+  .veld-link{
+    background:none;border:0;padding:0;font:inherit;color:var(--accent-tekst);cursor:pointer;
+    text-align:left;display:inline-flex;align-items:center;gap:5px;font-weight:560;
+  }
+  .veld-link:hover{text-decoration:underline;text-underline-offset:3px}
+  .dt-bij{font-size:12px;color:var(--text-dim);font-weight:400;margin-top:1px}
+  .veld-link::after{content:"›";font-size:15px;line-height:1;opacity:.7}
+  /* een code die je moet overtypen of doorgeven: groot en goed leesbaar */
+  .grote-code{
+    display:block;margin:14px 0;padding:13px;border-radius:11px;text-align:center;
+    background:var(--accent-dim);border:1px solid var(--accent);
+    font-family:ui-monospace,Menlo,monospace;font-size:30px;font-weight:700;
+    letter-spacing:6px;color:var(--accent-tekst);
+  }
+  tr.oplichten{animation:oplichten 1.8s ease}
+  @keyframes oplichten{
+    0%{background:var(--accent-dim)} 70%{background:var(--accent-dim)} 100%{background:transparent}
+  }
   .pill.besteld{background:var(--accent-dim);color:var(--accent-tekst);border:1px solid var(--accent)}
   /* selectiebalk boven een tabel */
   .balk{
@@ -554,9 +573,15 @@
   display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:0 0 auto}
 .naamknop .rol{margin-left:auto;font-size:11.5px;color:var(--text-dim);font-weight:500}
 .inlog-wie{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:640;margin:14px 0 4px}
-.pin-punten{display:flex;gap:10px;justify-content:center;margin:16px 0 14px;min-height:18px}
-.pin-punt{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);background:none}
-.pin-punt.vol{background:var(--accent);border-color:var(--accent)}
+.pin-punten{display:flex;gap:9px;justify-content:center;margin:16px 0 6px;min-height:18px}
+.pin-punt{width:14px;height:14px;border-radius:50%;border:2px solid var(--veldrand);background:none;
+  transition:.12s}
+.pin-punt.vol{background:var(--accent);border-color:var(--accent);transform:scale(1.12)}
+/* de laatste twee zijn optioneel: een pincode mag 4 tot 6 cijfers hebben */
+.pin-punt.extra{border-style:dashed;opacity:.55}
+.pin-punt.extra.vol{opacity:1;border-style:solid}
+.pin-hint{text-align:center;font-size:11.5px;color:var(--text-dim);margin-bottom:12px}
+.pin-pad button.ok:disabled{opacity:.4;cursor:not-allowed}
 .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
 .pin-pad button{height:56px;font-size:21px;font-weight:640;border-radius:11px;border:1px solid var(--border);
   background:var(--surface-2);cursor:pointer;font-variant-numeric:tabular-nums}
@@ -569,12 +594,31 @@
 .inlog-tijdelijk .rij{display:flex;justify-content:space-between;gap:12px;padding:2px 0;
   font-variant-numeric:tabular-nums}
 .inlog-tijdelijk .code{font-family:ui-monospace,Menlo,monospace;font-weight:700}
-.wie-ben-ik{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:2px 2px 0}
-.wie-ben-ik .rond{width:26px;height:26px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
-  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
-.wie-ben-ik .rol{font-size:10.5px;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
-.mini-knoppen{display:flex;gap:6px;flex-wrap:wrap}
-.mini-knoppen .btn{padding:4px 9px;font-size:12px}
+/* het profiel onderin is de ingang naar de instellingen */
+.profiel{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+  cursor:pointer;text-align:left;transition:.13s;color:var(--text);
+}
+.profiel:hover{border-color:var(--accent);background:var(--rij-hover)}
+.profiel .rond{width:30px;height:30px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto}
+.profiel-tekst{min-width:0;flex:1}
+.profiel-naam{display:block;font-size:13.5px;font-weight:640;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profiel-onder{display:block;font-size:10.5px;color:var(--text-dim);font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profiel-inst{display:block;font-size:11.5px;color:var(--accent-tekst);font-weight:600;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profiel-pijl{font-size:15px;color:var(--text-dim);flex:0 0 auto}
+.profiel:hover .profiel-pijl{color:var(--accent-tekst)}
+.page-instellingen-open .profiel{border-color:var(--accent);background:var(--accent-dim)}
+
+/* kop van "Mijn account" */
+.account-kop{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.rond.groot{width:52px;height:52px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
+  display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex:0 0 auto}
+.account-naam{font-size:19px;font-weight:660}
+.account-rol{font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.6px;font-weight:650}
 
 /* --- verbinding met de server --- */
 .verb{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-dim);
@@ -600,7 +644,9 @@
       <p id="merkOnder">MAGAZIJNBEHEER</p>
     </div>
     <div class="zoekwrap">
-      <input class="field" id="navZoek" placeholder="Zoek artikel…  (Ctrl+K)" autocomplete="off"
+      <input class="field" id="navZoek" type="search" name="stakkx-zoeken" placeholder="Zoek artikel…  (Ctrl+K)"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             enterkeyhint="search" data-form-type="other" data-lpignore="true" data-1p-ignore
              aria-label="Zoek een artikel, waar je ook bent">
       <div id="navZoekLijst"></div>
     </div>
@@ -616,7 +662,8 @@
     <nav id="navInst" class="verborgen">
       <button class="nav-btn terug" id="btnInstTerug"><span class="ic" aria-hidden="true">←</span>Terug naar menu</button>
       <div class="nav-kop">Instellingen</div>
-      <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
+      <button class="nav-btn inst-btn active" data-inst="account"><span class="ic" aria-hidden="true">☻</span>Mijn account</button>
+      <button class="nav-btn inst-btn" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic" aria-hidden="true">☺</span>Gebruikers</button>
       <button class="nav-btn inst-btn" data-inst="leveranciers"><span class="ic" aria-hidden="true">⌂</span>Leveranciers</button>
       <button class="nav-btn inst-btn" data-inst="meldingen"><span class="ic" aria-hidden="true">!</span>Meldingen</button>
@@ -625,19 +672,16 @@
       <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic" aria-hidden="true">✕</span>Gegevens wissen</button>
     </nav>
     <div class="sidebar-foot">
-      <div class="wie-ben-ik" id="wieBenIk">
-        <span class="rond" id="wieLetter">?</span>
-        <span>
-          <span id="wieNaam">—</span>
-          <span class="rol" id="wieRol"></span>
-        </span>
-      </div>
-      <div class="mini-knoppen">
-        <button class="btn" id="btnPincode">Pincode wijzigen</button>
-        <button class="btn" id="btnUitloggen">Uitloggen</button>
-      </div>
-      <button class="nav-btn" data-page="instellingen" id="navInstellingen" style="margin-top:2px"><span class="ic" aria-hidden="true">⚙</span>Instellingen</button>
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst">Verbonden</span></div>
+      <button class="profiel" id="btnProfiel" data-page="instellingen">
+        <span class="rond" id="wieLetter">?</span>
+        <span class="profiel-tekst">
+          <span class="profiel-naam" id="wieNaam">—</span>
+          <span class="profiel-onder" id="wieRol"></span>
+          <span class="profiel-inst">Instellingen &rsaquo;</span>
+        </span>
+        <span class="profiel-pijl" aria-hidden="true">⚙</span>
+      </button>
     </div>
   </aside>
 
@@ -710,7 +754,10 @@
         </div>
       </div>
       <div class="toolbar">
-        <input class="field search" id="zoek" placeholder="Zoek op naam, SKU, barcode of locatie…">
+        <input class="field search" id="zoek" type="search" name="stakkx-voorraad-zoeken"
+               placeholder="Zoek op naam, SKU, barcode of locatie…"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               data-form-type="other" data-lpignore="true" data-1p-ignore>
         <select class="field" id="filtLoc"><option value="">Alle locaties</option></select>
         <select class="field" id="filtStat">
           <option value="">Alle statussen</option>
@@ -763,8 +810,11 @@
           <div class="inp">
             <label>Artikel</label>
             <div style="display:flex;gap:8px;margin-bottom:8px">
-              <input class="field" id="boekZoek" placeholder="Zoek op naam, SKU, barcode of locatie…"
-                     autocomplete="off" style="flex:1;min-width:0">
+              <input class="field" id="boekZoek" type="search" name="stakkx-boek-zoeken"
+                     placeholder="Zoek op naam, SKU, barcode of locatie…"
+                     autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                     data-form-type="other" data-lpignore="true" data-1p-ignore
+                     style="flex:1;min-width:0">
               <button class="btn" type="button" id="btnScanBoek" title="Scan een barcode met de camera">▣ Scannen</button>
             </div>
             <select class="field" id="boekArtikel" size="1"><option value="">— kies een artikel —</option></select>
@@ -867,7 +917,10 @@
         <div class="head-actions"><button class="btn" id="btnHistCsv">↓ Export CSV</button></div>
       </div>
       <div class="toolbar">
-        <input class="field search" id="histZoek" placeholder="Zoek op artikel, persoon of notitie…">
+        <input class="field search" id="histZoek" type="search" name="stakkx-historie-zoeken"
+               placeholder="Zoek op artikel, persoon of notitie…"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               data-form-type="other" data-lpignore="true" data-1p-ignore>
         <select class="field" id="histType">
           <option value="">Alle types</option>
           <option value="in">Inboeken</option>
@@ -904,6 +957,26 @@
     <section class="page" id="page-instellingen">
       <div class="page-head">
         <div><h2 id="instTitel">Instellingen</h2><div class="sub" id="instSub"></div></div>
+      </div>
+      <div class="card inst-sectie on" data-inst="account" style="margin-bottom:16px">
+        <div class="account-kop">
+          <span class="rond groot" id="accLetter">?</span>
+          <div>
+            <div class="account-naam" id="accNaam">—</div>
+            <div class="account-rol" id="accRol"></div>
+          </div>
+        </div>
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:640px;margin-bottom:14px" id="accUitleg"></p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn primary" id="btnPincode">Pincode wijzigen</button>
+          <button class="btn" id="btnUitloggen">Uitloggen</button>
+        </div>
+        <div class="scheiding" style="max-width:640px;margin-top:20px"><span>Over deze installatie</span></div>
+        <div class="dt-grid" style="max-width:640px">
+          <div class="dt-veld"><div class="l">Stakkx-versie</div><div class="w" id="accVersie">—</div></div>
+          <div class="dt-veld"><div class="l">Gegevensversie</div><div class="w" id="accSchema">—</div></div>
+          <div class="dt-veld"><div class="l">Adres van deze server</div><div class="w mono" id="accAdres">—</div></div>
+        </div>
       </div>
       <div class="card inst-sectie" data-inst="personalisatie" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px">
@@ -1339,6 +1412,15 @@
   </div>
 </div>
 
+<!-- ============ MEDEDELING ============ -->
+<div class="overlay" id="ovMelding">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h3 id="mdTitel">Let op</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
+    <div class="modal-body"><div id="mdTekst" style="font-size:14px;color:var(--text-dim);line-height:1.55"></div></div>
+    <div class="modal-foot"><button class="btn primary" data-close>Begrepen</button></div>
+  </div>
+</div>
+
 <!-- ============ SCANNEN MET DE CAMERA ============ -->
 <div class="overlay" id="ovScan">
   <div class="modal" style="max-width:520px">
@@ -1553,6 +1635,7 @@
     <div id="inlogPin" hidden>
       <div class="inlog-wie"><span class="rond" id="inlogLetter">?</span><span id="inlogNaam"></span></div>
       <div class="pin-punten" id="pinPunten"></div>
+      <div class="pin-hint" id="pinHint">Een pincode heeft 4 tot 6 cijfers</div>
       <div class="pin-pad" id="pinPad"></div>
       <div class="err" id="inlogErr" style="text-align:center"></div>
       <button class="btn" id="inlogAnder" style="width:100%;justify-content:center;margin-top:12px">← Andere naam</button>
@@ -1594,6 +1677,9 @@
    magazijncomputer, zodat iedereen dezelfde voorraad ziet en niemand
    elkaars wijzigingen overschrijft.
    ===================================================================== */
+
+/* Versie van het programma; staat bij Instellingen > Mijn account. */
+const STAKKX_VERSIE = "2.1";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -1680,6 +1766,7 @@ function verwerkState(s){
   db.verbruikPerDag = (s.verbruikPerDag && typeof s.verbruikPerDag === "object") ? s.verbruikPerDag : {};
   db.levSamengevoegd = Array.isArray(s.leveranciersSamengevoegd) ? s.leveranciersSamengevoegd : [];
   db.volgnr         = Number(s.volgnr) || 1;
+  db.schemaversie   = Number(s.schemaversie) || 0;
   db.inst           = Object.assign({}, STD_INST, (s.inst && typeof s.inst === "object") ? s.inst : {});
   if(Number(s.versie)) bekendeVersie = Number(s.versie);
   /* Wie er werkt komt niet meer uit deze computer maar uit de sessie: je bent
@@ -1968,6 +2055,7 @@ function parseCsv(tekst){
 /* ---------------- Navigatie ---------------- */
 const INST_SECTIES = {
   personalisatie: { titel:"Personalisatie", sub:"Maak de app van jezelf" },
+  account:        { titel:"Mijn account",   sub:"Wie je bent en hoe je uitlogt" },
   gebruikers:     { titel:"Gebruikers",     sub:"Wie mag voorraad boeken" },
   leveranciers:   { titel:"Leveranciers",   sub:"Bij wie bestel je, en hoe lang duurt dat" },
   meldingen:      { titel:"Meldingen",      sub:"Op tijd weten dat iets bijna op is" },
@@ -1975,7 +2063,7 @@ const INST_SECTIES = {
   importeren:     { titel:"Artikelen importeren", sub:"Vul je voorraad met een CSV-bestand" },
   wissen:         { titel:"Gegevens wissen", sub:"Opruimen — dit kan niet ongedaan gemaakt worden" }
 };
-let instSectie = "personalisatie";
+let instSectie = "account";
 let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellingen opende
 
 function ga(pagina){
@@ -1997,12 +2085,13 @@ function ga(pagina){
   if(pagina === "bestellijst") tekenBestel();
   if(pagina === "historie")    tekenHist();
   if(pagina === "dashboard")   tekenDash();
+  document.body.classList.toggle("page-instellingen-open", bijInst);
   if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenWisSub();
-               vulInstFormulier(); toonInstSectie(instSectie); }
+               vulInstFormulier(); tekenAccount(); toonInstSectie(instSectie); }
 }
 
 function toonInstSectie(naam){
-  if(!INST_SECTIES[naam]) naam = "personalisatie";
+  if(!INST_SECTIES[naam] || !magInstSectie(naam)) naam = "account";
   instSectie = naam;
   $$(".inst-sectie").forEach(el => el.classList.toggle("on", el.dataset.inst === naam));
   $$(".inst-btn").forEach(b => b.classList.toggle("active", b.dataset.inst === naam));
@@ -2012,6 +2101,7 @@ function toonInstSectie(naam){
 }
 
 $$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
+$("#btnProfiel").addEventListener("click", () => ga("instellingen"));
 $$(".inst-btn").forEach(b => b.addEventListener("click", () => toonInstSectie(b.dataset.inst)));
 $("#btnInstTerug").addEventListener("click", () => ga(vorigePagina || "dashboard"));
 $$("[data-goto]").forEach(b => b.addEventListener("click", () => {
@@ -2257,6 +2347,14 @@ function wisFoutBijTypen(vakken){
     el.addEventListener("input", wis);
     el.addEventListener("change", wis);
   });
+}
+
+/* Iets wat je echt gelezen moet hebben blijft staan tot je op Begrepen drukt
+   — een toast is daar te vluchtig voor. */
+function melding(titel, inhoud){
+  $("#mdTitel").textContent = titel;
+  $("#mdTekst").innerHTML = inhoud;
+  open_("#ovMelding");
 }
 
 let cfActie = null;
@@ -2700,16 +2798,20 @@ async function openDetail(id){
       <div class="dt-grid">
         ${veld("SKU / artikelnummer", esc(a.sku), true)}
         ${veld("Barcode", a.barcode ? esc(a.barcode) : "—", true)}
-        ${veld(esc(lbl("lbMagazijn")), a.magazijn ? esc(a.magazijn) : "—")}
+        ${veld(esc(lbl("lbMagazijn")), a.magazijn
+          ? `<button class="veld-link" onclick="naarMagazijn('${esc(a.magazijn)}')"
+               title="Bekijk alles op deze plek">${esc(a.magazijn)}</button>`
+          : "—")}
         ${veld(esc(lbl("lbStelling")), a.stelling ? esc(a.stelling) : "—")}
         ${veld(esc(lbl("lbVak")), a.vak ? esc(a.vak) : "—")}
         ${veld("Eenheid", esc(a.eenheid||"stuks"))}
         ${veld("Leverancier", (() => {
           const l = a.leverancierId ? leverancierVan(a.leverancierId) : null;
           if(!l) return a.leverancier ? esc(a.leverancier) : "—";
-          return esc(l.naam) +
-            (l.levertijd ? `<div style="font-size:12px;color:var(--text-dim)">levertijd ${l.levertijd} dagen</div>` : "") +
-            (l.telefoon ? `<div style="font-size:12px;color:var(--text-dim)">${esc(l.telefoon)}</div>` : "");
+          return `<button class="veld-link" onclick="naarLeverancier('${esc(l.id)}')"
+                    title="Bekijk de gegevens van deze leverancier">${esc(l.naam)}</button>` +
+            (l.levertijd ? `<div class="dt-bij">levertijd ${l.levertijd} dagen</div>` : "") +
+            (l.telefoon ? `<div class="dt-bij">${esc(l.telefoon)}</div>` : "");
         })())}
         ${veld("Bestelaantal", a.bestelaantal || "—")}
         ${veld("Per verpakking", a.verpakking ? `${a.verpakking} ${esc(a.eenheid || "stuks")}` : "—")}
@@ -4822,9 +4924,24 @@ function kiesInlogNaam(naam){
   bouwPinPad();
 }
 
+/* Zes vakjes: vier verplicht, twee gestippeld voor wie een langere code heeft.
+   Zo lijkt het niet alsof je na vier cijfers klaar bent. */
+const PIN_MIN = 4, PIN_MAX = 6;
+
 function tekenPin(){
-  $("#pinPunten").innerHTML = Array.from({length: Math.max(4, pinInvoer.length)},
-    (_, i) => `<span class="pin-punt${i < pinInvoer.length ? " vol" : ""}"></span>`).join("");
+  $("#pinPunten").innerHTML = Array.from({ length: PIN_MAX }, (_, i) =>
+    `<span class="pin-punt${i >= PIN_MIN ? " extra" : ""}${i < pinInvoer.length ? " vol" : ""}"></span>`
+  ).join("");
+  const hint = $("#pinHint");
+  if(hint){
+    hint.textContent = pinInvoer.length < PIN_MIN
+      ? `Nog ${PIN_MIN - pinInvoer.length} cijfer${PIN_MIN - pinInvoer.length === 1 ? "" : "s"} te gaan (4 tot 6)`
+      : pinInvoer.length < PIN_MAX
+        ? `${pinInvoer.length} cijfers — druk op ✓ als je klaar bent`
+        : "6 cijfers — druk op ✓";
+  }
+  const ok = $("#pinOk");
+  if(ok) ok.disabled = pinInvoer.length < PIN_MIN;
 }
 
 function bouwPinPad(){
@@ -4911,16 +5028,46 @@ async function naInloggen(){
   if(ikBenHet && ikBenHet.tijdelijk) openPincode(true);
 }
 
-/* Wat mag deze persoon zien? Een medewerker krijgt de instellingen niet. */
+/* Welke onderdelen van de instellingen mag deze persoon zien? Je eigen account
+   en de leverancierslijst mag iedereen; de rest is voor beheerders. */
+const INST_VOOR_IEDEREEN = ["account", "leveranciers"];
+function magInstSectie(naam){
+  return beheerder() || INST_VOOR_IEDEREEN.includes(naam);
+}
+
 function pasRolToe(){
   const naam = ikBenHet ? ikBenHet.naam : "—";
   db.gebruiker = naam;
   $("#wieNaam").textContent = naam;
   $("#wieLetter").textContent = letter(naam);
   $("#wieRol").textContent = beheerder() ? "beheerder" : "medewerker";
+  $("#btnProfiel").setAttribute("aria-label", `${naam}, ${beheerder() ? "beheerder" : "medewerker"} — open instellingen`);
+  $("#btnProfiel").title = "Je account en de instellingen openen";
   $("#boekDoor").textContent = naam;
-  $("#navInstellingen").style.display = beheerder() ? "" : "none";
-  if(!beheerder() && ($(".page.active")||{}).id === "page-instellingen") ga("dashboard");
+
+  /* menu-items die deze persoon niet mag zien, verdwijnen */
+  $$(".inst-btn").forEach(b => { b.style.display = magInstSectie(b.dataset.inst) ? "" : "none"; });
+  if(!magInstSectie(instSectie)) instSectie = "account";
+  if(($(".page.active")||{}).id === "page-instellingen") toonInstSectie(instSectie);
+  tekenAccount();
+}
+
+/* Het scherm "Mijn account" */
+function tekenAccount(){
+  if(!$("#accNaam")) return;
+  const naam = ikBenHet ? ikBenHet.naam : "—";
+  $("#accLetter").textContent = letter(naam);
+  $("#accNaam").textContent = naam;
+  $("#accRol").textContent = beheerder() ? "Beheerder" : "Medewerker";
+  $("#accUitleg").textContent = beheerder()
+    ? `Als beheerder mag je bij alles: instellingen, gebruikers, back-ups, importeren en wissen. ` +
+      `Je wordt automatisch uitgelogd na ${db.inst.sessieUren || 8} uur zonder werken.`
+    : `Je boekt voorraad, verplaatst artikelen, archiveert en print etiketten. ` +
+      `Voor instellingen, back-ups en gebruikers heb je een beheerder nodig. ` +
+      `Je wordt automatisch uitgelogd na ${db.inst.sessieUren || 8} uur zonder werken.`;
+  $("#accVersie").textContent = STAKKX_VERSIE;
+  $("#accSchema").textContent = db.schemaversie ? "versie " + db.schemaversie : "—";
+  $("#accAdres").textContent = location.origin;
 }
 
 $("#btnUitloggen").addEventListener("click", () => {
@@ -5094,7 +5241,10 @@ function nieuwePincodeVoor(naam){
           { method:"POST", body:{} }));
         db.gebruikers = r.gebruikers;
         tekenGebruikers();
-        toast(`Nieuwe pincode voor ${naam}: ${r.pincode}`, "ok", 15000);
+        melding(`Nieuwe pincode voor ${esc(naam)}`,
+          `<span class="grote-code">${esc(r.pincode)}</span>
+           Geef deze code door aan ${esc(naam)}. Hij staat ook op het inlogscherm,
+           totdat ${esc(naam)} zelf een eigen pincode kiest.`);
       }catch(e){ meldFout(e); }
     });
 }
@@ -5142,6 +5292,31 @@ async function verwijderGebruiker(naam){
 
 function leverancierVan(id){
   return db.leveranciers.find(l => l.id === id) || null;
+}
+
+/* Vanuit het artikelscherm doorspringen naar de leverancier zelf. */
+function naarLeverancier(id){
+  sluit("#ovDetail");
+  ga("instellingen");
+  toonInstSectie("leveranciers");
+  requestAnimationFrame(() => {
+    const rij = document.querySelector(`#levLijst tr[data-lev="${CSS.escape(id)}"]`);
+    if(!rij) return;
+    rij.scrollIntoView({ block:"center", behavior:"smooth" });
+    rij.classList.remove("oplichten");
+    void rij.offsetWidth;
+    rij.classList.add("oplichten");
+  });
+}
+
+/* En naar de voorraad, gefilterd op deze plek. */
+function naarMagazijn(naam){
+  sluit("#ovDetail");
+  ga("voorraad");
+  const sel = $("#filtLoc");
+  if(sel && [...sel.options].some(o => o.value === naam)) sel.value = naam;
+  else { $("#zoek").value = naam; }
+  tekenVoorraad();
 }
 function levNaam(a){
   const l = a.leverancierId ? leverancierVan(a.leverancierId) : null;
@@ -5255,7 +5430,7 @@ function tekenLeveranciers(){
       <th class="nosort" scope="col">E-mail</th><th class="nosort num" scope="col">Levertijd</th>
       <th class="nosort num" scope="col">Artikelen</th><th class="nosort" scope="col"></th>
     </tr></thead>
-    <tbody>${db.leveranciers.map(l => `<tr>
+    <tbody>${db.leveranciers.map(l => `<tr data-lev="${esc(l.id)}">
       <td><strong>${esc(l.naam)}</strong>${l.klantnummer
         ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">klantnr ${esc(l.klantnummer)}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(l.contact || "—")}${
@@ -5638,6 +5813,8 @@ window.snelBoek = snelBoek;
 window.snelBoekEen = snelBoekEen;
 window.openDetail = openDetail;
 window.toonFoto = toonFoto;
+window.naarLeverancier = naarLeverancier;
+window.naarMagazijn = naarMagazijn;
 window.zetBesteld = zetBesteld;
 window.zetBesteldUitDetail = zetBesteldUitDetail;
 window.hernoemGebruiker = hernoemGebruiker;

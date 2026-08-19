@@ -134,10 +134,10 @@ async function doorloop(pagina, soort){
       await plaatje(pagina, `${soort}-${p}`);
     });
   }
-  for(const sectie of ["personalisatie","gebruikers","leveranciers","meldingen","backup","importeren","wissen"]){
+  for(const sectie of ["account","personalisatie","gebruikers","leveranciers","meldingen","backup","importeren","wissen"]){
     await test(`${soort}: instellingen ${sectie}`, async () => {
       if(!(await pagina.locator("#page-instellingen.active").count()))
-        await pagina.click('.sidebar-foot .nav-btn[data-page="instellingen"]');
+        await pagina.click("#btnProfiel");
       await pagina.click(`.inst-btn[data-inst="${sectie}"]`);
       await pagina.waitForSelector(`.inst-sectie[data-inst="${sectie}"].on`);
       await pagina.waitForTimeout(300);
@@ -194,6 +194,10 @@ async function vensters(pagina, soort){
     await pagina.click('#ovTerugdraai [data-close]');
   });
   await test(`${soort}: pincode wijzigen`, async () => {
+    if(!(await pagina.locator("#page-instellingen.active").count()))
+      await pagina.click("#btnProfiel");
+    await pagina.click('.inst-btn[data-inst="account"]');
+    await pagina.waitForSelector('.inst-sectie[data-inst="account"].on');
     await pagina.click("#btnPincode");
     await pagina.waitForSelector("#ovPincode.open");
     await pagina.waitForTimeout(200);
@@ -259,8 +263,12 @@ const tel = await (await browser.newContext({
 await meldFouten(tel, "telefoon");
 tel.setDefaultTimeout(15000);
 await inloggen(tel, "Anke", "5678");
-await test("telefoon: een medewerker ziet geen instellingen", async () => {
-  eis(!(await tel.locator("#navInstellingen").isVisible()), "de knop Instellingen is er niet");
+await test("telefoon: een medewerker ziet alleen zijn eigen instellingen", async () => {
+  await tel.click("#btnProfiel");
+  await tel.waitForSelector("#page-instellingen.active");
+  eis(await tel.locator('.inst-btn[data-inst="account"]').isVisible(), "wel Mijn account");
+  eis(!(await tel.locator('.inst-btn[data-inst="wissen"]').isVisible()), "geen Gegevens wissen");
+  await tel.click("#btnInstTerug");
   await geenOverloop(tel, "dashboard (medewerker)");
 });
 for(const p of ["dashboard","voorraad","boeken","bestellijst","historie"]){
@@ -294,7 +302,7 @@ await test("telefoon: boeken met het aantalveld", async () => {
 /* ---- 5. back-up maken en terugzetten ---- */
 await test("een back-up maken en weer terugzetten", async () => {
   if(await pc.locator("#page-instellingen.active").count() === 0)
-    await pc.click('.sidebar-foot .nav-btn[data-page="instellingen"]');
+    await pc.click("#btnProfiel");
   await pc.click('.inst-btn[data-inst="backup"]');
   const [download] = await Promise.all([
     pc.waitForEvent("download"),

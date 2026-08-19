@@ -75,7 +75,7 @@ async function eersteBeheerder(p, naam, pincode){
 }
 async function naarInst(p, sectie){
   if(!(await p.locator("#page-instellingen.active").count()))
-    await p.click('.sidebar-foot .nav-btn[data-page="instellingen"]');
+    await p.click("#btnProfiel");
   await p.click(`.inst-btn[data-inst="${sectie}"]`);
 }
 
@@ -105,7 +105,9 @@ await test("de app laadt zonder fouten en is verbonden", async () => {
 await test("de eerste beheerder is ingelogd en ziet de instellingen", async () => {
   eis((await pagina.locator("#wieNaam").textContent()) === "Jesse", "naam staat in de zijbalk");
   eis((await pagina.locator("#wieRol").textContent()) === "beheerder", "en de rol erbij");
-  eis(await pagina.locator("#navInstellingen").isVisible(), "een beheerder ziet Instellingen");
+  await pagina.click("#btnProfiel");
+  eis(await pagina.locator("#page-instellingen.active").count() === 1, "de profielknop opent de instellingen");
+  eis(await pagina.locator('.inst-btn[data-inst="wissen"]').isVisible(), "een beheerder ziet Gegevens wissen");
 });
 
 await test("een medewerker toevoegen met pincode en rol", async () => {
@@ -130,11 +132,14 @@ await test("een verkeerde pincode komt er niet in", async () => {
   await p.close();
 });
 
-await test("een medewerker ziet de instellingen niet", async () => {
+await test("een medewerker ziet alleen zijn eigen instellingen", async () => {
   const p = await (await browser.newContext()).newPage();
   await p.goto(URL);
   await inloggen(p, "Anna", "5678");
-  eis(!(await p.locator("#navInstellingen").isVisible()), "geen knop Instellingen");
+  await p.click("#btnProfiel");
+  eis(await p.locator('.inst-btn[data-inst="account"]').isVisible(), "wel Mijn account");
+  eis(!(await p.locator('.inst-btn[data-inst="wissen"]').isVisible()), "geen Gegevens wissen");
+  eis(!(await p.locator('.inst-btn[data-inst="gebruikers"]').isVisible()), "geen Gebruikers");
   eis((await p.locator("#wieRol").textContent()) === "medewerker", "rol klopt");
   /* En ook langs de knoppen om is er niets te halen: de server weigert het. */
   const status = await p.evaluate(async () => {
@@ -921,6 +926,43 @@ await test("de dagelijkse bestellijst is in te stellen en nu al te maken", async
   eis(bestanden.includes("bestellijst-laatste.csv"), "en een vaste naam met de nieuwste stand");
   const inhoud = fs.readFileSync(path.join(map, "bestellijst", "bestellijst-laatste.csv"), "utf8");
   eis(inhoud.includes("SKU;Artikel"), "met een kop erin");
+});
+
+await test("vanuit het artikelscherm doorklikken naar de leverancier", async () => {
+  await naarInst(pagina, "leveranciers");
+  await pagina.click("#btnNieuweLev2");
+  await pagina.fill("#levNaam", "Doorklik BV");
+  await pagina.click("#levOk");
+  await pagina.waitForSelector("#ovLeverancier.open", { state:"hidden" });
+  await pagina.click("#btnInstTerug");
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  /* het artikel heeft nog geen leverancier: eerst even koppelen */
+  await pagina.click("#dtBewerk");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.selectOption("#artLev", { label:"Doorklik BV" });
+  await pagina.fill("#artMag", "A");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"hidden" });
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.click('#dtBody .veld-link:has-text("Doorklik BV")');
+  await pagina.waitForSelector('.inst-sectie[data-inst="leveranciers"].on');
+  await pagina.waitForTimeout(300);
+  eis(await pagina.locator("#levLijst tr.oplichten").count() === 1, "de leverancier licht op");
+  await pagina.click("#btnInstTerug");
+});
+
+await test("vanuit het artikelscherm doorklikken naar de locatie", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#tbodyVoorraad tr");
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.click('#dtBody .dt-veld:has-text("A") .veld-link');
+  await pagina.waitForSelector("#page-voorraad.active");
+  await pagina.waitForTimeout(200);
+  eis(await pagina.locator("#filtLoc").inputValue() === "A", "de voorraad staat gefilterd op A");
+  await pagina.selectOption("#filtLoc", "");
 });
 
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
