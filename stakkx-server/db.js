@@ -683,6 +683,41 @@ function mutatiesVanArtikel(artikelId, limiet){
   };
 }
 
+/* Zoeken, filteren en sorteren in de historie doet de database, niet de
+   browser. Het scherm heeft maar een venster van de laatste mutaties in het
+   geheugen; bij tienduizenden regels zou zoeken daarin een half antwoord
+   geven. Zo klopt de teller "x van y" ook echt. */
+const MUT_SORTEER = {
+  tijd: "tijd", nr: "nr", sku: "lower(sku)", naam: "lower(naam)",
+  type: "type", door: "lower(trim(door))", delta: "(naar - van)"
+};
+
+function zoekMutaties({ zoek, type, door, sorteer, aflopend, limiet, offset } = {}){
+  const waar = [], waarden = [];
+  if(["in","uit","correctie"].includes(type)){ waar.push("type = ?"); waarden.push(type); }
+  const wie = tekst(door).trim();
+  if(wie){ waar.push("trim(door) = ?"); waarden.push(wie); }
+  const q = tekst(zoek).trim();
+  if(q){
+    /* % en _ betekenen iets in LIKE; iemand die naar "50%" zoekt bedoelt dat
+       letterlijk. */
+    const p = "%" + q.replace(/[\\%_]/g, m => "\\" + m) + "%";
+    waar.push("(sku LIKE ? ESCAPE '\\' OR naam LIKE ? ESCAPE '\\' OR door LIKE ? ESCAPE '\\' " +
+              "OR notitie LIKE ? ESCAPE '\\')");
+    waarden.push(p, p, p, p);
+  }
+  const where = waar.length ? "WHERE " + waar.join(" AND ") : "";
+  const kolom = MUT_SORTEER[sorteer] || MUT_SORTEER.tijd;
+  const richting = aflopend === false ? "ASC" : "DESC";
+  const l = Math.min(Math.max(geheel(limiet) || 400, 1), 100000);
+  const o = Math.max(0, geheel(offset));
+  const rijen = db.prepare(
+    `SELECT * FROM mutaties ${where} ORDER BY ${kolom} ${richting}, rowid ${richting} LIMIT ? OFFSET ?`
+  ).all(...waarden, l, o).map(rijNaarMutatie);
+  const gefilterd = db.prepare(`SELECT count(*) n FROM mutaties ${where}`).get(...waarden).n;
+  return { mutaties: rijen, gefilterd, totaal: mutatiesTotaal() };
+}
+
 function mutatiesTotaal(){
   return db.prepare("SELECT count(*) n FROM mutaties").get().n;
 }
@@ -1264,7 +1299,7 @@ module.exports = {
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief,
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
-  mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, draaiTerug, mutatiesPerGebruiker,
+  mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

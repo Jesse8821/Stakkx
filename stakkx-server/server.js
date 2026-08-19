@@ -243,11 +243,18 @@ async function route(req, res, url){
   if(p === "/api/volgende-sku" && m === "GET")
     return stuur(res, 200, { sku: db.volgendeSku(url.searchParams.get("prefix")) });
 
-  if(p === "/api/mutaties" && m === "GET")
-    return stuur(res, 200, {
-      mutaties: db.mutaties(url.searchParams.get("limiet"), url.searchParams.get("offset")),
-      totaal: db.mutatiesTotaal()
-    });
+  if(p === "/api/mutaties" && m === "GET"){
+    const v = url.searchParams;
+    return stuur(res, 200, db.zoekMutaties({
+      zoek:     v.get("zoek"),
+      type:     v.get("type"),
+      door:     v.get("door"),
+      sorteer:  v.get("sorteer"),
+      aflopend: v.get("richting") !== "op",
+      limiet:   v.get("limiet"),
+      offset:   v.get("offset")
+    }));
+  }
 
   if(p === "/api/gebruikers/tellingen" && m === "GET")
     return stuur(res, 200, db.mutatiesPerGebruiker());

@@ -2866,7 +2866,7 @@ function mutRij(m, kolommen){
     door:    `<td style="color:var(--text-dim)">${esc(m.door)}</td>`,
     notitie: `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
   };
-  return `<tr${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
+  return `<tr data-mutatie="${esc(m.id)}"${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
          kolommen.map(k => c[k]).join("") + "</tr>";
 }
 
@@ -3065,6 +3065,55 @@ function filterMutaties(bron){
     return [m.sku,m.naam,m.door,m.notitie].some(v => String(v||"").toLowerCase().includes(q));
   });
 }
+/* ---------------- Historie ophalen ----------------
+   Het scherm heeft een venster van de laatste 2.000 mutaties in het geheugen.
+   Zijn er meer, dan laten we de database zoeken, filteren en sorteren: anders
+   zou je maar in een deel van de historie zoeken en klopt de teller niet. */
+const HIST_STAP = 400;
+let histLimiet = HIST_STAP;
+let histServer = null;      // antwoord van de server, of null = zelf filteren
+let histBezig = false, histWacht = null;
+
+function histViaServer(){ return db.mutatiesTotaal > db.mutaties.length; }
+function histVerouderd(){ histServer = null; }
+
+function histParams(limiet){
+  return new URLSearchParams({
+    zoek:     $("#histZoek").value.trim(),
+    type:     $("#histType").value,
+    door:     $("#histDoor").value,
+    sorteer:  histSortKey,
+    richting: histSortAsc ? "op" : "af",
+    limiet:   String(limiet || histLimiet)
+  }).toString();
+}
+
+async function haalHist(){
+  if(histBezig || !histViaServer()) return;
+  histBezig = true;
+  try{
+    histServer = await api("api/mutaties?" + histParams());
+  }catch(e){
+    /* geen verbinding: niet blijven proberen, maar wel eerlijk zijn */
+    histServer = { mutaties: [], gefilterd: 0, totaal: db.mutatiesTotaal, fout: e.message };
+  }finally{
+    histBezig = false;
+  }
+  tekenHist();
+}
+
+function haalHistStraks(){
+  clearTimeout(histWacht);
+  histWacht = setTimeout(() => { histWacht = null; haalHist(); }, 200);
+}
+
+/* Filters of sortering veranderd: opnieuw ophalen, weer vanaf het begin. */
+function histOpnieuw(){
+  histLimiet = HIST_STAP;
+  histVerouderd();
+  tekenHist();
+}
+
 function histLijst(){
   const lijst = filterMutaties(db.mutaties);
   const TYPE_ORDE = { in:0, uit:1, correctie:2 };
@@ -3083,8 +3132,13 @@ function histLijst(){
 }
 
 function tekenHist(){
-  const lijst = histLijst();
-  const toon = lijst.slice(0,400);
+  const viaServer = histViaServer();
+  if(viaServer && !histServer && !histBezig && !histWacht) haalHistStraks();
+
+  const lijst = viaServer ? (histServer ? histServer.mutaties : []) : histLijst();
+  const toon  = viaServer ? lijst : lijst.slice(0, histLimiet);
+  const gevonden = viaServer ? (histServer ? histServer.gefilterd : 0) : lijst.length;
+  const bezig = viaServer && !histServer;
   const KOL = 11;
 
   $("#tbodyHist").innerHTML = toon.length
@@ -3101,18 +3155,36 @@ function tekenHist(){
         return rij.replace(/<\/tr>$/, "") + staart;
       }).join("")
     : `<tr><td colspan="${KOL}"><div class="empty"><div class="big">↻</div>${
-        db.mutaties.length ? "Geen mutaties gevonden" : "Nog geen mutaties geboekt"}</div></td></tr>`;
+        bezig ? "Bezig met ophalen…"
+        : (histServer && histServer.fout) ? esc(histServer.fout)
+        : db.mutatiesTotaal ? "Geen mutaties gevonden" : "Nog geen mutaties geboekt"}</div></td></tr>`;
 
   $$("#tbodyHist .td-knop").forEach(b =>
     b.addEventListener("click", () => openTerugdraai(b.dataset.id)));
 
+  /* Nog niet alles in beeld? Dan een knop om verder te lezen. */
+  if(toon.length && gevonden > toon.length){
+    const rest = gevonden - toon.length;
+    $("#tbodyHist").insertAdjacentHTML("beforeend",
+      `<tr><td colspan="${KOL}" style="text-align:center;padding:14px">
+        <button class="btn sm" id="histMeer">Nog ${rest.toLocaleString("nl-NL")} regel${rest===1?"":"s"} —
+          toon ${Math.min(rest, HIST_STAP)} meer</button>
+      </td></tr>`);
+    $("#histMeer").addEventListener("click", () => {
+      histLimiet += HIST_STAP;
+      histVerouderd();
+      tekenHist();
+    });
+  }
+
   tekenSorteerKoppen("#page-historie", histSortKey, histSortAsc);
 
-  const meer = db.mutatiesTotaal > db.mutaties.length;
+  const gefilterdActief = $("#histZoek").value.trim() || $("#histType").value || $("#histDoor").value;
   $("#histSub").textContent = db.mutatiesTotaal
-    ? `${lijst.length} van ${db.mutatiesTotaal} mutaties` +
-      (lijst.length > 400 ? " · eerste 400 in beeld" : "") +
-      (meer ? ` · de laatste ${db.mutaties.length} zijn doorzoekbaar, exporteer voor alles` : "")
+    ? (bezig ? `Bezig met ophalen uit ${db.mutatiesTotaal.toLocaleString("nl-NL")} mutaties…`
+             : `${gevonden.toLocaleString("nl-NL")} van ${db.mutatiesTotaal.toLocaleString("nl-NL")} mutaties` +
+               (gefilterdActief ? " gevonden" : "") +
+               (gevonden > toon.length ? ` · eerste ${toon.length.toLocaleString("nl-NL")} in beeld` : ""))
     : "Nog geen mutaties";
 }
 
@@ -3171,7 +3243,7 @@ $("#tdOk").addEventListener("click", async () => {
   }
 });
 
-["#histZoek","#histType","#histDoor"].forEach(s => $(s).addEventListener("input", tekenHist));
+["#histZoek","#histType","#histDoor"].forEach(s => $(s).addEventListener("input", histOpnieuw));
 $$("#page-historie thead th[data-sort]").forEach(th => {
   th.addEventListener("click", () => {
     const k = th.dataset.sort;
@@ -3179,18 +3251,18 @@ $$("#page-historie thead th[data-sort]").forEach(th => {
     if(histSortKey === k) histSortAsc = !histSortAsc;
     else { histSortKey = k; histSortAsc = !(k === "tijd" || k === "nr" || k === "delta"); }
     bewaarSortering();
-    tekenHist();
+    histOpnieuw();
   });
 });
 $("#btnHistCsv").addEventListener("click", async () => {
   let lijst = histLijst();
-  /* De database bewaart meer dan er in beeld past. Voor de export halen we
-     de volledige historie op en passen dezelfde filters toe. */
-  if(db.mutatiesTotaal > db.mutaties.length){
+  /* De database bewaart meer dan er in beeld past. Voor de export laten we de
+     server alles ophalen met dezelfde filters en sortering als op het scherm. */
+  if(histViaServer()){
     try{
       toast("Volledige historie ophalen...", "", 2000);
-      const r = await api("api/mutaties?limiet=1000000");
-      if(Array.isArray(r.mutaties)) lijst = filterMutaties(r.mutaties);
+      const r = await api("api/mutaties?" + histParams(1000000));
+      if(Array.isArray(r.mutaties)) lijst = r.mutaties;
     }catch(e){ meldFout(e); }
   }
   if(!lijst.length) return toast("Geen mutaties om te exporteren", "warn");
@@ -3926,6 +3998,7 @@ $("#btnWisAlles").addEventListener("click", () => bevestig("Alles wissen",
    artikelen merk je dat niet; bij tienduizend duurt het seconden. Nu werken
    we bij wat je ziet — de rest wordt getekend zodra je erheen gaat. */
 function alles(){
+  histVerouderd();          // er kan een mutatie bij gekomen zijn
   rijenKlikbaar("#tbodyVoorraad", openDetail);
   rijenKlikbaar("#dashAlerts", openDetail);
   rijenKlikbaar("#tbodyBestel", openDetail);
