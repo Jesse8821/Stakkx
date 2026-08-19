@@ -1,0 +1,190 @@
+===============================================================================
+  Stakkx — wat is er veranderd?
+  Uitleg voor iedereen die met het programma werkt · augustus 2026
+===============================================================================
+
+Kort samengevat: je logt voortaan in met een eigen pincode, je gooit niets
+meer weg maar draait het terug of zet het in het archief, en de app helpt je
+beter met bestellen. Hieronder staat wat je in de praktijk merkt.
+
+
+-------------------------------------------------------------------------------
+1. INLOGGEN MET EEN PINCODE
+-------------------------------------------------------------------------------
+
+Wat je merkt
+  Bij het openen van Stakkx zie je een lijst met namen. Tik je naam aan en toets
+  je pincode in (4 tot 6 cijfers). Klaar. Op de gedeelde magazijn-pc wisselen
+  jullie elkaar af met de knop "Uitloggen" linksonder.
+
+De eerste keer
+  Je krijgt een tijdelijke pincode van je beheerder. Die staat ook op het
+  inlogscherm. Zodra je inlogt, kies je meteen je eigen code.
+
+Waarom
+  In de historie staat bij elke boeking wie het gedaan heeft. Zolang iedereen
+  zomaar een naam kon kiezen, zei die kolom niets. Nu wel.
+
+Verder
+  - Pincode kwijt? Je beheerder geeft je een nieuwe.
+  - Na 8 uur zonder werken word je automatisch uitgelogd.
+  - Er zijn twee soorten gebruikers: medewerker en beheerder. Een medewerker
+    boekt, verplaatst, archiveert en print etiketten. Een beheerder mag
+    daarnaast bij Instellingen, back-ups, importeren en wissen.
+
+
+-------------------------------------------------------------------------------
+2. VERGISSING? TERUGDRAAIEN IN PLAATS VAN WEGGOOIEN
+-------------------------------------------------------------------------------
+
+Wat je merkt
+  Het rode kruisje bij een regel in de historie is weg. Er staat nu
+  "Terugdraaien". Daarmee komt er een tegenboeking bij die de vergissing
+  rechtzet. Beide regels blijven staan, met een merkje erbij zodat je ziet dat
+  ze bij elkaar horen. Je mag een reden invullen.
+
+Waarom
+  Een logboek waar regels uit kunnen verdwijnen, zegt niets. Nu klopt de
+  historie altijd met de voorraad, en kun je zien wie wat heeft rechtgezet.
+
+Let op
+  Terugdraaien kan één keer per regel. Is er daarna al bijgeboekt, dan telt dat
+  gewoon mee; alleen die ene boeking wordt ongedaan gemaakt.
+
+
+-------------------------------------------------------------------------------
+3. ARTIKELEN ARCHIVEREN
+-------------------------------------------------------------------------------
+
+Wat je merkt
+  In het artikelscherm heet de knop "Verwijderen" nu "Archiveren". Een
+  gearchiveerd artikel verdwijnt uit Voorraad, Boeken, de bestellijst en de
+  tellers, maar de historie blijft compleet. Met het vinkje "Toon gearchiveerd"
+  op de voorraadpagina haal je ze terug, met de knop "Weer activeren".
+
+Waarom
+  Vroeger nam het verwijderen van een artikel de geschiedenis mee. Nu kun je
+  altijd nog opzoeken wat er ooit mee gebeurd is.
+
+Echt verwijderen
+  Kan alleen een beheerder, en alleen bij een artikel waar nog nooit iets op
+  geboekt is.
+
+
+-------------------------------------------------------------------------------
+4. LEVERANCIERS EN BESTELLEN
+-------------------------------------------------------------------------------
+
+Wat je merkt
+  De leverancier is geen los tekstveld meer maar een keuzelijst. Bij een
+  artikel kies je eruit; staat hij er nog niet bij, dan maak je hem ter plekke
+  aan. Bij een leverancier horen een contactpersoon, e-mailadres,
+  telefoonnummer, klantnummer en de gemiddelde levertijd.
+
+  De bestellijst staat nu per leverancier gegroepeerd. Per groep zit er een
+  knop "Bestelmail opmaken": die opent je e-mailprogramma met de artikelen,
+  de aantallen en jullie klantnummer er al in. Versturen doe je zelf.
+
+  Bij artikelen die je met het huidige verbruik niet meer redt tot de levering
+  binnen is, staat "dringend". Die komen bovenaan.
+
+Let op
+  Schrijfwijzen die op hetzelfde neerkwamen ("Verpakking BV", "verpakking bv")
+  zijn samengevoegd tot één leverancier. Wat er is samengevoegd staat bij
+  Instellingen > Leveranciers. Klopt er iets niet, dan maak je gewoon een
+  aparte leverancier aan.
+
+
+-------------------------------------------------------------------------------
+5. VERPLAATSEN EN VERPAKKINGEN
+-------------------------------------------------------------------------------
+
+Verplaatsen
+  Bij Boeken staat een vierde knop: Verplaatsen. Je vult in waar het artikel
+  naartoe gaat. Het aantal en de voorraadwaarde veranderen niet — alleen de
+  plek. In de historie zie je beide locaties. Vroeger moest je uitboeken en
+  weer inboeken; dat vervuilde de cijfers.
+
+Aantal per verpakking
+  Bij een artikel kun je invullen hoeveel er in een doos of op een pallet zit
+  (bijvoorbeeld 6 rollen tape per doos). Bij het boeken kies je dan tussen
+  losse stuks en verpakkingen; de app rekent het om en laat zien wat er geboekt
+  wordt: "3 verpakkingen × 6 = 18 rollen".
+
+
+-------------------------------------------------------------------------------
+6. SCANNEN EN ETIKETTEN
+-------------------------------------------------------------------------------
+
+Scannen met de camera
+  Naast het barcodeveld en bovenaan het boekscherm staat een knop "Scannen".
+  Daarmee gebruik je de camera van je telefoon of laptop. Na een geslaagde scan
+  hoor je een piepje, staat het artikel klaar en kun je meteen het aantal
+  intoetsen. Onbekende code? De app biedt aan er een nieuw artikel mee te maken.
+  Je USB-scanner blijft gewoon werken.
+
+  Op een telefoon werkt de camera alleen als de pagina via https gaat of op de
+  computer zelf. Lukt het niet, dan zegt de app dat en kun je de code intypen.
+
+Etiketten printen
+  In het artikelscherm staat een knop "Etiket", en in Voorraad kun je meerdere
+  artikelen aanvinken en "Etiketten printen" kiezen. Je kiest hoeveel etiketten
+  per vel en hoeveel per artikel, en of er artikelgegevens of een locatie op
+  moeten. De barcodes maakt de app zelf.
+  Tip: print eerst één vel en controleer met je scanner of het goed leest.
+
+
+-------------------------------------------------------------------------------
+7. GRAFIEKEN EN MELDINGEN
+-------------------------------------------------------------------------------
+
+Op het dashboard
+  Een lijn die laat zien hoe de voorraadwaarde zich de laatste 3, 6 of 12
+  maanden ontwikkeld heeft.
+
+Bij een artikel
+  Een staafje per week met wat eruit gegaan is, plus het gemiddelde. Daaronder
+  stelt de app een minimumvoorraad voor, op basis van je eigen verbruik en de
+  levertijd. Overnemen is één klik — of je laat het staan.
+
+Meldingen
+  Bij Instellingen > Meldingen kun je aanzetten dat je browser je waarschuwt op
+  het moment dat een boeking iets onder het minimum brengt. Daar staat ook de
+  dagelijkse bestellijst: de server kan elke ochtend een bestand wegschrijven
+  met alles wat besteld moet worden, en er is een vaste link (…/bestellijst)
+  die je als bladwijzer kunt bewaren en kunt printen.
+
+
+-------------------------------------------------------------------------------
+8. KLEINE DINGEN DIE PRETTIGER WERKEN
+-------------------------------------------------------------------------------
+
+  - De zoekbalk linksboven werkt vanaf elk scherm. Sneltoets: Ctrl+K, of / .
+    Enter opent het artikel.
+  - Kolomkoppen laten met een pijltje zien waarop gesorteerd is; die keuze
+    onthoudt de app. In de historie kun je nu ook sorteren.
+  - Alles is met het toetsenbord te bedienen: met Tab door de rijen, Enter om
+    een artikel te openen, Escape om een venster te sluiten. Handig met
+    handschoenen aan of met een scanner in de hand.
+  - Naast archiveren kun je voor een hele selectie de locatie wijzigen, het
+    minimum instellen, een leverancier toewijzen, etiketten printen of alleen
+    die selectie exporteren. Er staat altijd bij hoeveel artikelen het raakt.
+  - Vul je iets geks in (een half stuk, een negatieve prijs), dan zegt de app
+    dat bij het veld zelf in plaats van met een melding rechtsonder.
+  - Artikelnummers worden nooit hergebruikt; dat staat nu uitgelegd bij
+    Instellingen. Een beheerder kan de teller zo nodig goedzetten.
+  - Zoeken in de historie doorzoekt echt alles, ook als er tienduizenden regels
+    in staan.
+
+
+-------------------------------------------------------------------------------
+9. WAT ER NIET VERANDERD IS
+-------------------------------------------------------------------------------
+
+  - Je gegevens. Alle artikelen, voorraadaantallen, foto's, historie,
+    besteld-tags en instellingen zijn precies gebleven zoals ze waren.
+  - De CSV-import en -export werken zoals je gewend was (er zijn twee kolommen
+    bijgekomen: verpakking en gearchiveerd).
+  - De automatische back-ups en het live meekijken tussen computers.
+  - Het uiterlijk: donker of licht thema, je eigen accentkleur, je eigen namen
+    voor magazijn/stelling/vak.
