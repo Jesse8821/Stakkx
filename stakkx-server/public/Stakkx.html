@@ -219,6 +219,12 @@
   .inp label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:5px;font-weight:600}
   .inp input,.inp select,.inp textarea{width:100%}
   .inp .hint{font-size:11.5px;color:var(--text-dim);margin-top:4px}
+  /* melding onder het vak waar hij bij hoort */
+  .veldfout{color:var(--danger);font-size:12.5px;margin-top:5px;display:flex;gap:5px;align-items:flex-start}
+  .veldfout::before{content:"!";flex:0 0 auto;width:14px;height:14px;border-radius:50%;
+    background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center}
+  .field.fout{border-color:var(--danger)}
+  .field.fout:focus{border-color:var(--danger)}
   .err{color:var(--danger);font-size:12.5px;margin-top:8px;display:none}
   .err.show{display:block}
   .err.info{color:var(--text-dim)}
@@ -1212,7 +1218,9 @@ const STD_INST = {
 
 /* ---------------- Praten met de server ---------------- */
 
-class Fout extends Error {}
+class Fout extends Error {
+  constructor(melding, veld){ super(melding); this.veld = veld || null; }
+}
 
 const OFFLINE = "Geen verbinding met de Stakkx-server. Staat de magazijncomputer aan?";
 
@@ -1695,6 +1703,63 @@ document.addEventListener("keydown", e => {
   if(e.key === "Escape") $$(".overlay.open").forEach(sluitOverlay);
 });
 
+/* ---------------- Meldingen bij het juiste vak ----------------
+   De server stuurt bij een geweigerde invoer de veldnaam mee. Die zetten we
+   hier onder het bijbehorende invoervak, zodat je meteen ziet wát er mis is
+   in plaats van alleen een melding rechtsonder. */
+
+const ART_VAKKEN = {
+  sku:"#artSku", naam:"#artNaam", barcode:"#artBarcode", magazijn:"#artMag",
+  stelling:"#artStel", vak:"#artVak", min:"#artMin", aantal:"#artAantal",
+  eenheid:"#artEenheid", leverancier:"#artLev", bestelaantal:"#artBestel",
+  inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
+};
+const BOEK_VAKKEN = { aantal:"#boekAantal" };
+
+function wisVeldFouten(vakken){
+  Object.values(vakken).forEach(sel => {
+    const el = $(sel);
+    if(!el) return;
+    el.classList.remove("fout");
+    const vak = el.closest(".inp") || el.parentElement;
+    const m = vak && vak.querySelector(".veldfout");
+    if(m) m.remove();
+  });
+}
+
+/* Geeft true als de melding een plekje gevonden heeft. */
+function zetVeldFout(vakken, veld, melding){
+  const sel = vakken[veld];
+  const el = sel && $(sel);
+  if(!el) return false;
+  el.classList.add("fout");
+  const vak = el.closest(".inp") || el.parentElement;
+  const box = document.createElement("div");
+  box.className = "veldfout";
+  box.textContent = melding;
+  vak.appendChild(box);
+  el.focus();
+  if(el.scrollIntoView) el.scrollIntoView({ block:"nearest" });
+  return true;
+}
+
+/* Zodra iemand het vak aanpast, verdwijnt de melding weer. */
+function wisFoutBijTypen(vakken){
+  Object.values(vakken).forEach(sel => {
+    const el = $(sel);
+    if(!el || el.dataset.foutLuistert) return;
+    el.dataset.foutLuistert = "1";
+    const wis = () => {
+      el.classList.remove("fout");
+      const vak = el.closest(".inp") || el.parentElement;
+      const m = vak && vak.querySelector(".veldfout");
+      if(m) m.remove();
+    };
+    el.addEventListener("input", wis);
+    el.addEventListener("change", wis);
+  });
+}
+
 let cfActie = null;
 function bevestig(titel, tekst, actie){
   $("#cfTitel").textContent = titel;
@@ -1934,6 +1999,8 @@ function openArtikel(id){
   $("#fotoErr").classList.remove("show");
   if(typeof stopFotoCam === "function") stopFotoCam();
   $("#artErr").classList.remove("show");
+  wisVeldFouten(ART_VAKKEN);
+  wisFoutBijTypen(ART_VAKKEN);
   $("#artAantal").disabled = !!a;
   $("#artAantal").title = a ? "Wijzig de voorraad via het scherm Boeken, zodat het in de historie komt" : "";
   open_("#ovArtikel");
@@ -1946,15 +2013,44 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
   const sku = $("#artSku").value.trim();
   const naam = $("#artNaam").value.trim();
   const bc  = $("#artBarcode").value.trim();
-  const fout = m => { const e = $("#artErr"); e.textContent = m; e.classList.add("show"); };
+  const fout = (m, veld) => {
+    if(veld && zetVeldFout(ART_VAKKEN, veld, m)) return;
+    const e = $("#artErr"); e.textContent = m; e.classList.add("show");
+  };
+  wisVeldFouten(ART_VAKKEN);
+  wisFoutBijTypen(ART_VAKKEN);
+  $("#artErr").classList.remove("show");
 
-  // snelle controle hier; de server controleert het nog een keer echt
-  if(!sku)  return fout("Vul een SKU / artikelnummer in.");
-  if(!naam) return fout("Vul een omschrijving in.");
+  /* Snelle controle hier, zodat je het meteen ziet; de server controleert
+     alles daarna nog een keer echt. */
+  if(!sku)  return fout("Vul een SKU / artikelnummer in.", "sku");
+  if(!naam) return fout("Vul een omschrijving in.", "naam");
   if(db.artikelen.some(a => a.id !== id && a.sku.toLowerCase() === sku.toLowerCase()))
-    return fout("Er bestaat al een artikel met SKU " + sku + ".");
+    return fout("Er bestaat al een artikel met SKU " + sku + ". Kies een ander artikelnummer.", "sku");
   if(bc && db.artikelen.some(a => a.id !== id && (a.barcode||"").trim() === bc))
-    return fout("Deze barcode is al gekoppeld aan een ander artikel.");
+    return fout("Deze barcode is al gekoppeld aan een ander artikel.", "barcode");
+
+  /* Hele getallen, niet negatief. */
+  for(const [veld, sel, wat] of [["aantal","#artAantal","De beginvoorraad"],
+                                 ["min","#artMin","De minimumvoorraad"],
+                                 ["bestelaantal","#artBestel","Het bestelaantal"]]){
+    const el = $(sel);
+    if(el.disabled) continue;
+    const t = el.value.trim();
+    if(t === "") continue;
+    const n = Number(t.replace(",", "."));
+    if(!Number.isFinite(n))      return fout(`${wat} moet een getal zijn.`, veld);
+    if(n < 0)                    return fout(`${wat} kan niet negatief zijn.`, veld);
+    if(!Number.isInteger(n))     return fout(`${wat} moet een heel getal zijn — halve stuks bestaan niet.`, veld);
+  }
+  for(const [veld, sel, wat] of [["inkoop","#artInkoop","De inkoopprijs"],
+                                 ["verkoop","#artVerkoop","De verkoopprijs"]]){
+    const t = $(sel).value.trim();
+    if(t === "") continue;
+    const n = Number(t.replace(",", "."));
+    if(!Number.isFinite(n)) return fout(`${wat} moet een bedrag zijn, bijvoorbeeld 12,50.`, veld);
+    if(n < 0)               return fout(`${wat} kan niet negatief zijn.`, veld);
+  }
 
   const velden = {
     sku, naam, barcode: bc,
@@ -1993,7 +2089,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     sluit("#ovArtikel"); alles();
     toast(melding, "ok");
   }catch(e){
-    fout(e.message);
+    fout(e.message, e.veld);
   }finally{
     knop.disabled = false;
   }
@@ -2067,7 +2163,7 @@ async function openDetail(id){
     <div class="dt-top">
       <div class="dt-foto">
         ${a.foto
-          ? `<img src="${a.foto}" alt="${esc(a.naam)}" onclick="toonFoto('${a.id}')">`
+          ? `<img src="${esc(a.foto)}" alt="${esc(a.naam)}" onclick="toonFoto('${esc(a.id)}')">`
           : `<div class="leeg">Geen foto</div>`}
       </div>
       <div class="dt-kern">
@@ -2253,7 +2349,7 @@ function tekenVoorraad(){
       <td>
         <div class="naamcel">
           ${a.foto
-            ? `<img class="mini" src="${a.foto}" alt="">`
+            ? `<img class="mini" src="${esc(a.foto)}" alt="">`
             : `<div class="mini leeg" title="Geen foto">▦</div>`}
           <div style="min-width:0">
             <div style="font-weight:560">${esc(a.naam)}</div>
@@ -2473,17 +2569,26 @@ function snelBoek(id){
 
 $("#btnBoek").addEventListener("click", async () => {
   const e = $("#boekErr");
-  const fout = m => { e.textContent = m; e.classList.add("show"); };
+  const fout = (m, veld) => {
+    if(veld && zetVeldFout(BOEK_VAKKEN, veld, m)) return;
+    e.textContent = m; e.classList.add("show");
+  };
   e.classList.remove("show");
+  wisVeldFouten(BOEK_VAKKEN);
+  wisFoutBijTypen(BOEK_VAKKEN);
 
   const a = db.artikelen.find(x => x.id === $("#boekArtikel").value);
   if(!a) return fout("Kies eerst een artikel.");
-  const n = Math.floor(Number($("#boekAantal").value));
-  if(!Number.isFinite(n) || n < 0) return fout("Vul een geldig aantal in.");
+  const ruw = $("#boekAantal").value.trim();
+  const n = Number(ruw.replace(",", "."));
+  if(ruw === "" || !Number.isFinite(n)) return fout("Vul een aantal in.", "aantal");
+  if(n < 0) return fout("Het aantal kan niet negatief zijn.", "aantal");
+  if(!Number.isInteger(n)) return fout("Het aantal moet een heel getal zijn — halve stuks bestaan niet.", "aantal");
   const t = boekType();
-  if(t !== "correctie" && n === 0) return fout("Het aantal moet groter dan 0 zijn.");
+  if(t !== "correctie" && n === 0) return fout("Het aantal moet groter dan 0 zijn.", "aantal");
   if(t === "uit" && n > a.aantal)
-    return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. Gebruik een correctie als de telling niet klopt.`);
+    return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. ` +
+                `Gebruik een correctie als de telling niet klopt.`, "aantal");
 
   /* Het nieuwe aantal wordt op de server uitgerekend. Boekt een collega op
      hetzelfde moment, dan tellen beide boekingen mee. */
@@ -2499,7 +2604,7 @@ $("#btnBoek").addEventListener("click", async () => {
     knop.disabled = false;
     // voorraad kan intussen veranderd zijn door een collega: scherm bijwerken
     synchroniseer();
-    return fout(ex.message);
+    return fout(ex.message, ex.veld);
   }
   knop.disabled = false;
 

@@ -190,8 +190,9 @@ await test("meer uitboeken dan er ligt wordt geweigerd", async () => {
   await kiesType(pagina, "uit");
   await pagina.fill("#boekAantal", "9999");
   await pagina.click("#btnBoek");
-  await pagina.waitForSelector("#boekErr.show");
-  eis((await pagina.locator("#boekErr").textContent()).includes("liggen maar"), "duidelijke uitleg");
+  await pagina.waitForSelector("#boekAantal.fout");
+  eis((await pagina.locator("#page-boeken .veldfout").first().textContent()).includes("liggen maar"),
+      "duidelijke uitleg bij het aantalveld");
 });
 
 /* ---- tweede computer ---- */
@@ -383,6 +384,62 @@ await test("gegevens overleven een herstart van de browser", async () => {
   const n = await pagina3.evaluate(() => db.mutatiesTotaal);
   eis(n > 5, "historie bewaard: " + n);
   await pagina3.close();
+});
+
+await test("html in een artikelnaam wordt als tekst getoond, niet uitgevoerd", async () => {
+  /* Iemand die < en > in een naam zet (of dat expres probeert) mag het scherm
+     niet kunnen kapen. Alles wat in beeld komt moet tekst blijven. */
+  await pagina.evaluate(() => { window.__gehackt = false; });
+  const gemeen = `<img src=x onerror="window.__gehackt=true"> & "aanhalingstekens" 'los'`;
+  await pagina.evaluate(async naam => {
+    await api("api/artikelen", { method:"POST", body:{ sku:"XSS-1", naam, aantal:3, notitie:naam } });
+  }, gemeen);
+  await pagina.evaluate(() => synchroniseer());
+  await naar(pagina, "voorraad");
+  await pagina.waitForFunction(() => (document.querySelector("#tbodyVoorraad").textContent||"").includes("aanhalingstekens"));
+  await pagina.waitForTimeout(400);
+  eis(await pagina.evaluate(() => window.__gehackt === false), "er is geen code uitgevoerd");
+  eis(await pagina.evaluate(() => document.querySelectorAll('#tbodyVoorraad img[src="x"]').length === 0),
+      "de nep-afbeelding is niet in het scherm gezet");
+  const tekst = await pagina.locator("#tbodyVoorraad").textContent();
+  eis(tekst.includes("<img src=x"), "de naam staat er gewoon als tekst: " + tekst.slice(0, 80));
+  await naar(pagina, "historie");
+  await pagina.waitForTimeout(300);
+  eis(await pagina.evaluate(() => window.__gehackt === false), "ook in de historie niet");
+});
+
+await test("de server weigert onzinnige aantallen en prijzen", async () => {
+  const proef = async body => await pagina.evaluate(async b => {
+    const r = await fetch("api/artikelen", { method:"POST",
+      headers:{ "Content-Type":"application/json" }, body: JSON.stringify(b) });
+    return { status: r.status, d: await r.json() };
+  }, body);
+  let r = await proef({ sku:"VAL-1", naam:"Test", aantal:-5 });
+  eis(r.status === 400 && /negatief/.test(r.d.fout), "negatief aantal: " + JSON.stringify(r.d));
+  eis(r.d.veld === "aantal", "met de veldnaam erbij: " + r.d.veld);
+  r = await proef({ sku:"VAL-2", naam:"Test", aantal:2.5 });
+  eis(r.status === 400 && /heel getal/.test(r.d.fout), "half stuk: " + JSON.stringify(r.d));
+  r = await proef({ sku:"VAL-3", naam:"Test", inkoop:"-3" });
+  eis(r.status === 400 && r.d.veld === "inkoop", "negatieve prijs: " + JSON.stringify(r.d));
+  r = await proef({ sku:"", naam:"Zonder sku" });
+  eis(r.status === 400 && r.d.veld === "sku", "lege sku: " + JSON.stringify(r.d));
+  r = await proef({ sku:"XSS-1", naam:"Dubbel" });
+  eis(r.status === 409 && r.d.veld === "sku", "dubbele sku: " + JSON.stringify(r.d));
+});
+
+await test("een geweigerde invoer verschijnt onder het juiste vak", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#btnNieuw");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNaam", "Foutentest");
+  await pagina.fill("#artAantal", "-4");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#artAantal.fout");
+  const melding = await pagina.locator("#ovArtikel .veldfout").first().textContent();
+  eis(/negatief/.test(melding), "melding bij het vak: " + melding);
+  await pagina.fill("#artAantal", "4");
+  eis(!(await pagina.locator("#artAantal.fout").count()), "de melding verdwijnt zodra je het aanpast");
+  await pagina.click('#ovArtikel [data-close]');
 });
 
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {

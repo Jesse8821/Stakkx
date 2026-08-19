@@ -287,6 +287,51 @@ function bedrag(v){
 const btwVan = v => [0,9,21].includes(Number(v)) ? Number(v) : 21;
 const nu = () => new Date().toISOString();
 
+/* ---------------- Invoer controleren ----------------
+   De browser controleert de invoer ook, maar dat is een gemak — geen slot.
+   Wie rechtstreeks naar de server praat (of een oude pagina open heeft
+   staan) komt hier langs. Elke melding is Nederlands en noemt het veld,
+   zodat het scherm hem onder het juiste vak kan zetten. */
+
+/* Geheel getal >= 0. Leeg mag, dat wordt 0. */
+function geheelStrikt(waarde, veld, omschrijving){
+  if(waarde === "" || waarde === null || waarde === undefined) return 0;
+  const t = String(waarde).trim().replace(",", ".");
+  const n = Number(t);
+  if(t === "" ) return 0;
+  if(!Number.isFinite(n))
+    throw new Fout(`${omschrijving} moet een getal zijn.`, 400, veld);
+  if(n < 0)
+    throw new Fout(`${omschrijving} kan niet negatief zijn.`, 400, veld);
+  if(!Number.isInteger(n))
+    throw new Fout(`${omschrijving} moet een heel getal zijn — halve stuks bestaan niet.`, 400, veld);
+  if(n > 1000000000)
+    throw new Fout(`${omschrijving} is onwaarschijnlijk hoog. Klopt dit wel?`, 400, veld);
+  return n;
+}
+
+/* Bedrag >= 0, of leeg (dan is de prijs niet bekend). */
+function bedragStrikt(waarde, veld, omschrijving){
+  if(waarde === "" || waarde === null || waarde === undefined) return null;
+  const t = String(waarde).trim().replace(/[€\s]/g, "").replace(",", ".");
+  if(t === "") return null;
+  const n = Number(t);
+  if(!Number.isFinite(n))
+    throw new Fout(`${omschrijving} moet een bedrag zijn, bijvoorbeeld 12,50.`, 400, veld);
+  if(n < 0)
+    throw new Fout(`${omschrijving} kan niet negatief zijn.`, 400, veld);
+  return Math.round(n * 100) / 100;
+}
+
+function tekstStrikt(waarde, veld, omschrijving, max, verplicht){
+  const t = tekst(waarde).trim();
+  if(verplicht && !t) throw new Fout(`Vul ${omschrijving} in.`, 400, veld);
+  if(t.length > max)
+    throw new Fout(`${omschrijving[0].toUpperCase()}${omschrijving.slice(1)} mag hoogstens ${max} tekens lang zijn ` +
+                   `(nu ${t.length}).`, 400, veld);
+  return t;
+}
+
 let teller = 0;
 function uid(){
   teller = (teller + 1) % 46656;
@@ -356,8 +401,11 @@ function volgendeSku(prefixOverride){
   return s;
 }
 
-function velden(v){
-  return {
+/* strikt = de invoer komt van een mens uit het formulier: fout is fout.
+   Zonder strikt (CSV-import, back-up terugzetten) maken we er het beste van,
+   want een enkele rare cel mag geen heel bestand tegenhouden. */
+function velden(v, strikt){
+  if(!strikt) return {
     sku:          tekst(v.sku).trim(),
     naam:         tekst(v.naam).trim(),
     barcode:      tekst(v.barcode).trim(),
@@ -372,13 +420,33 @@ function velden(v){
     verkoop:      bedrag(v.verkoop),
     btw:          btwVan(v.btw)
   };
+  const btw = v.btw === "" || v.btw === undefined || v.btw === null ? 21 : Number(v.btw);
+  if(![0,9,21].includes(btw))
+    throw new Fout("Kies een btw-tarief van 0%, 9% of 21%.", 400, "btw");
+  return {
+    sku:          tekstStrikt(v.sku,  "sku",  "een SKU / artikelnummer", 40, true),
+    naam:         tekstStrikt(v.naam, "naam", "een omschrijving", 120, true),
+    barcode:      tekstStrikt(v.barcode, "barcode", "de barcode", 64, false),
+    magazijn:     tekstStrikt(v.magazijn, "magazijn", "het magazijn", 24, false),
+    stelling:     tekstStrikt(v.stelling, "stelling", "de stelling", 24, false),
+    vak:          tekstStrikt(v.vak, "vak", "het vak", 24, false),
+    min:          geheelStrikt(v.min, "min", "De minimumvoorraad"),
+    eenheid:      tekstStrikt(v.eenheid, "eenheid", "de eenheid", 20, false) || "stuks",
+    leverancier:  tekstStrikt(v.leverancier, "leverancier", "de leverancier", 80, false),
+    bestelaantal: geheelStrikt(v.bestelaantal, "bestelaantal", "Het bestelaantal"),
+    inkoop:       bedragStrikt(v.inkoop, "inkoop", "De inkoopprijs"),
+    verkoop:      bedragStrikt(v.verkoop, "verkoop", "De verkoopprijs"),
+    btw
+  };
 }
 
 function controleer(v, id){
-  if(!v.sku)  throw new Fout("Vul een SKU / artikelnummer in.");
-  if(!v.naam) throw new Fout("Vul een omschrijving in.");
-  if(!skuVrij(v.sku, id))         throw new Fout(`Er bestaat al een artikel met SKU ${v.sku}.`, 409);
-  if(!barcodeVrij(v.barcode, id)) throw new Fout("Deze barcode is al gekoppeld aan een ander artikel.", 409);
+  if(!v.sku)  throw new Fout("Vul een SKU / artikelnummer in.", 400, "sku");
+  if(!v.naam) throw new Fout("Vul een omschrijving in.", 400, "naam");
+  if(!skuVrij(v.sku, id))
+    throw new Fout(`Er bestaat al een artikel met SKU ${v.sku}. Kies een ander artikelnummer.`, 409, "sku");
+  if(!barcodeVrij(v.barcode, id))
+    throw new Fout("Deze barcode is al gekoppeld aan een ander artikel.", 409, "barcode");
 }
 
 /* foto: "data:image/...;base64,..." = nieuwe foto, "" = weghalen,
@@ -412,10 +480,10 @@ function foto(id){
 
 function nieuwArtikel(v, door){
   return transactie(() => {
-    const w = velden(v);
+    const w = velden(v, true);
     controleer(w, null);
     const id = uid();
-    const aantal = nietNeg(v.aantal);
+    const aantal = geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,
        bestelaantal,inkoop,verkoop,btw,aangemaakt)
@@ -438,7 +506,7 @@ function wijzigArtikel(id, v){
   return transactie(() => {
     const bestaat = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(id);
     if(!bestaat) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
-    const w = velden(v);
+    const w = velden(v, true);
     controleer(w, id);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
       "min"=?, eenheid=?, leverancier=?, bestelaantal=?, inkoop=?, verkoop=?, btw=? WHERE id=?`)
@@ -500,9 +568,9 @@ function verwijderArtikelen(ids){
 
 function boek({ artikelId, type, aantal, door, notitie }){
   const t = ["in","uit","correctie"].includes(type) ? type : "in";
-  const n = geheel(aantal);
-  if(!Number.isFinite(n) || n < 0) throw new Fout("Vul een geldig aantal in.");
-  if(t !== "correctie" && n === 0) throw new Fout("Het aantal moet groter dan 0 zijn.");
+  const n = geheelStrikt(aantal, "aantal", "Het aantal");
+  if(t !== "correctie" && n === 0)
+    throw new Fout("Het aantal moet groter dan 0 zijn.", 400, "aantal");
 
   return transactie(() => {
     const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?').get(artikelId);
