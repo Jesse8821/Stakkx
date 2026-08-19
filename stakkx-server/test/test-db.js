@@ -231,6 +231,39 @@ test("de laatste beheerder blijft beheerder", async () => {
   await eisFout(() => db.zetRol("Jesse Walter", "medewerker"), "minstens één beheerder");
 });
 
+test("de bestellijst rekent uit wat dringend is", () => {
+  const l = db.nieuweLeverancier({ naam:"Snelle Sjaak", levertijd: 3 });
+  const traag = db.nieuweLeverancier({ naam:"Trage Trui", levertijd: 60 });
+  const a = db.nieuwArtikel(basis({ sku:"DR-1", naam:"Snel weg", aantal:100, min:200,
+                                    leverancierId: l.id }), "test").artikel;
+  const b = db.nieuwArtikel(basis({ sku:"DR-2", naam:"Ook snel weg", aantal:100, min:200,
+                                    leverancierId: traag.id }), "test").artikel;
+  /* twintig per dag eruit gedurende tien dagen; over 90 dagen gemeten is dat
+     ruim twee per dag, dus met 100 op voorraad kom je een dag of 45 vooruit */
+  const h = db.handle();
+  db.transactie(() => {
+    for(const art of [a, b]){
+      let stand = 200;
+      for(let d = 10; d >= 1; d--){
+        h.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd) " +
+                  "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+          .run("dr" + art.id + d, 9000 + d + (art.id === a.id ? 0 : 100), art.id, art.sku, art.naam,
+               "uit", 20, stand, stand - 20, "test", "",
+               new Date(Date.now() - d * 86400000).toISOString());
+        stand -= 20;
+      }
+    }
+  });
+  const lijst = db.bestellijst();
+  const r1 = lijst.find(r => r.sku === "DR-1");
+  const r2 = lijst.find(r => r.sku === "DR-2");
+  eis(r1 && r2, "beide artikelen staan op de bestellijst");
+  eis(r1.dagenVoorraad >= 30 && r1.dagenVoorraad <= 60, "ongeveer 45 dagen vooruit, kreeg " + r1.dagenVoorraad);
+  eisGelijk(r1.dringend, false, "levertijd 3 dagen haal je makkelijk");
+  eisGelijk(r2.dringend, true, "levertijd 60 dagen haal je niet");
+  eis(lijst.indexOf(r2) < lijst.indexOf(r1), "het dringende artikel staat bovenaan");
+});
+
 test("instellingen bewaren en teruglezen", () => {
   const i = db.zetInst({ bedrijf:"Magazijn Jansen", thema:"licht", accent:"#ff00aa", skuPrefix:"MJ-", skuStart:500 });
   eisGelijk(i.bedrijf, "Magazijn Jansen");

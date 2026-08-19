@@ -1066,6 +1066,22 @@ function draaiTerug(id, { door, notitie } = {}){
   });
 }
 
+/* Hoeveel gaat er per dag van elk artikel af? Eén vraag aan de database voor
+   alle artikelen tegelijk, gemeten over de laatste 90 dagen. Daarmee kan het
+   scherm laten zien hoeveel dagen je nog vooruit kunt. */
+function verbruikPerDag(dagen){
+  const d = Math.min(Math.max(geheel(dagen) || 90, 7), 730);
+  const grens = new Date(Date.now() - d * 24 * 3600 * 1000).toISOString();
+  const uit = {};
+  db.prepare(
+    "SELECT artikel_id, sum(van - naar) weg FROM mutaties " +
+    "WHERE type = 'uit' AND artikel_id IS NOT NULL AND tijd >= ? GROUP BY artikel_id")
+    .all(grens).forEach(r => {
+      if(r.weg > 0) uit[r.artikel_id] = Math.round((r.weg / d) * 1000) / 1000;
+    });
+  return uit;
+}
+
 /* ---------------- Bestellijst ----------------
    Wat staat er onder of op het minimum? Dezelfde berekening als op het
    scherm, maar dan op de server — zodat een dagelijks bestand en een vaste
@@ -1073,6 +1089,7 @@ function draaiTerug(id, { door, notitie } = {}){
 function bestellijst(){
   const arts = artikelen().filter(a => !a.gearchiveerd);
   const levs = new Map(leveranciers().map(l => [l.id, l]));
+  const perDag = verbruikPerDag(90);
   return arts
     .filter(a => {
       const n = Number(a.aantal) || 0, m = Number(a.min) || 0;
@@ -1082,17 +1099,27 @@ function bestellijst(){
       const tekort = Math.max(0, (Number(a.min) || 0) - (Number(a.aantal) || 0));
       const bestellen = Math.max(Number(a.bestelaantal) || 0, tekort, a.aantal <= 0 ? 1 : 0);
       const l = a.leverancierId ? levs.get(a.leverancierId) : null;
+      const levertijd = l && l.levertijd ? Number(l.levertijd) : 0;
+      const dag = perDag[a.id] || 0;
+      /* Hoeveel dagen kun je nog vooruit, en haal je de levertijd? */
+      const dagenVoorraad = dag > 0 ? Math.floor((Number(a.aantal) || 0) / dag) : null;
+      const dringend = a.aantal <= 0 ||
+        (dagenVoorraad !== null && dagenVoorraad < (levertijd || 14));
       return {
         sku: a.sku, naam: a.naam, locatie: [a.magazijn, a.stelling, a.vak].filter(Boolean).join("-"),
         aantal: a.aantal, min: a.min, eenheid: a.eenheid, bestellen,
         leverancier: l ? l.naam : (a.leverancier || ""),
         klantnummer: l ? l.klantnummer : "",
-        levertijd: l ? l.levertijd : 0,
+        levertijd,
+        perDag: dag,
+        dagenVoorraad,
+        dringend,
         besteld: !!a.besteld,
         status: a.aantal <= 0 ? "niet op voorraad" : "laag"
       };
     })
     .sort((x, y) => (x.besteld ? 1 : 0) - (y.besteld ? 1 : 0)
+                 || (y.dringend ? 1 : 0) - (x.dringend ? 1 : 0)
                  || x.leverancier.localeCompare(y.leverancier, "nl")
                  || x.naam.localeCompare(y.naam, "nl"));
 }
@@ -1554,6 +1581,7 @@ function state(){
     mutatieVenster: MUT_VENSTER,
     gebruikers: gebruikers(),
     leveranciers: leveranciers(),
+    verbruikPerDag: verbruikPerDag(90),
     leveranciersSamengevoegd: (() => {
       try{ return JSON.parse(meta("leveranciersSamengevoegd") || "[]"); }catch(e){ return []; }
     })(),
@@ -1788,7 +1816,7 @@ module.exports = {
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
-  waardeVerloop, verbruik, bestellijst,
+  waardeVerloop, verbruik, verbruikPerDag, bestellijst,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

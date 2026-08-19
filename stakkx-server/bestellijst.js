@@ -30,9 +30,12 @@ function cel(v){
 /* Puntkomma's en een BOM: dan opent het bestand netjes in Nederlandse Excel. */
 function naarCsv(rijen){
   const kop = ["SKU","Artikel","Locatie","Voorraad","Minimum","Bestellen","Eenheid",
-               "Leverancier","Klantnummer","Levertijd (dagen)","Al besteld","Status"];
+               "Leverancier","Klantnummer","Levertijd (dagen)","Dagen vooruit","Dringend",
+               "Al besteld","Status"];
   const regels = rijen.map(r => [r.sku, r.naam, r.locatie, r.aantal, r.min, r.bestellen, r.eenheid,
-    r.leverancier, r.klantnummer, r.levertijd || "", r.besteld ? "ja" : "", r.status]);
+    r.leverancier, r.klantnummer, r.levertijd || "",
+    r.dagenVoorraad === null || r.dagenVoorraad === undefined ? "" : r.dagenVoorraad,
+    r.dringend ? "ja" : "", r.besteld ? "ja" : "", r.status]);
   return "﻿" + [kop, ...regels].map(r => r.map(cel).join(";")).join("\r\n");
 }
 

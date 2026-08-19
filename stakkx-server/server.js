@@ -185,7 +185,8 @@ function bestelPagina(){
             <td class="r">${r.aantal}</td>
             <td class="r">${r.min}</td>
             <td class="r"><strong>${r.bestellen}</strong> ${ontsnap(r.eenheid || "")}</td>
-            <td>${ontsnap(r.status)}</td>
+            <td>${ontsnap(r.status)}${r.dringend ? ' <strong class="dringend">dringend</strong>' : ""}${
+              r.dagenVoorraad !== null ? `<div class="klein">nog ${r.dagenVoorraad} dag${r.dagenVoorraad === 1 ? "" : "en"} vooruit</div>` : ""}</td>
           </tr>`).join("")}</tbody>
         </table>`).join("")
     : `<p class="leeg">Niets te bestellen — alles is voldoende op voorraad.</p>`;
@@ -209,6 +210,7 @@ function bestelPagina(){
   .r{text-align:right}
   .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
   tr.besteld td{color:#7c8899}
+  .dringend{color:#c53030}
   .leeg{color:#5b6b7e;padding:30px 0;text-align:center}
   .voet{margin-top:22px;font-size:12.5px;color:#5b6b7e;display:flex;gap:14px;flex-wrap:wrap}
   a{color:#286bad}
