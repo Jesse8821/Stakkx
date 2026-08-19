@@ -11,9 +11,15 @@
     --surface:#171e26;
     --surface-2:#1e2833;
     --border:#2a3542;
+    /* aparte, lichtere rand voor invoervelden en knoppen: de gewone rand is
+       decoratief, deze moet je echt kunnen zien (3:1) */
+    --veldrand:#6e767e;
     --text:#e8edf2;
     --text-dim:#8b9aa9;
     --accent:#3b9eff;
+    /* accentkleur waar tekst mee geschreven wordt; wordt bij het toepassen
+       van de instellingen bijgesteld tot hij leesbaar is op de achtergrond */
+    --accent-tekst:#3b9eff;
     --accent-dim:#1c4a7a;
     --op-accent:#04121f;      /* tekst op een accentvlak */
     --ok:#2ecc71;
@@ -31,12 +37,15 @@
     --surface:#ffffff;
     --surface-2:#f0f3f7;
     --border:#d8dfe8;
+    --veldrand:#868a90;
     --text:#16202b;
-    --text-dim:#68788a;
+    /* iets donkerder dan voorheen: op wit haalde het oude grijs de norm van
+       4,5 op 1 net niet */
+    --text-dim:#606e7f;
     --accent-dim:#dbebfc;
     --op-accent:#ffffff;
-    --ok:#1a8f4c;
-    --warn:#a86a00;
+    --ok:#177e43;
+    --warn:#9b6200;
     --danger:#c53030;
     --ok-bg:#e3f6ea; --warn-bg:#fdf1d8; --danger-bg:#fbe4e4;
     --rij-hover:#f6f9fc;
@@ -46,7 +55,7 @@
   html[data-thema="licht"] .toast{box-shadow:0 8px 24px rgba(20,40,70,.16)}
   html[data-thema="licht"] .overlay{background:rgba(30,45,65,.35)}
   html[data-thema="licht"] .modal,html[data-thema="licht"] #navZoekLijst.open{box-shadow:0 16px 44px rgba(20,40,70,.18)}
-  html[data-thema="licht"] .nav-btn.active{color:var(--accent);font-weight:640}
+  html[data-thema="licht"] .nav-btn.active{color:var(--accent-tekst);font-weight:640}
   html[data-thema="licht"] .zk:hover,html[data-thema="licht"] .zk.sel{background:var(--accent-dim)}
   *{box-sizing:border-box;margin:0;padding:0}
   /* hidden moet het altijd winnen, ook van display:flex hieronder */
@@ -56,6 +65,17 @@
     font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
   }
   button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+  /* Duidelijk zien waar je bent als je met Tab door het scherm loopt. De ring
+     valt op in beide thema's, ook op gekleurde vlakken. */
+  :focus-visible{
+    outline:3px solid var(--accent);
+    outline-offset:2px;
+    border-radius:6px;
+  }
+  html[data-thema="donker"] :focus-visible{box-shadow:0 0 0 6px rgba(0,0,0,.45)}
+  html[data-thema="licht"] :focus-visible{box-shadow:0 0 0 6px rgba(255,255,255,.75)}
+  /* rijen die je met Enter kunt openen */
+  tr.klikbaar:focus-visible{outline-offset:-3px}
 
   /* ---------- Layout ---------- */
   .app{display:flex;min-height:100vh}
@@ -128,7 +148,7 @@
 
   /* ---------- Components ---------- */
   .btn{
-    padding:8px 14px;border-radius:8px;border:1px solid var(--border);
+    padding:8px 14px;border-radius:8px;border:1px solid var(--veldrand);
     background:var(--surface-2);cursor:pointer;font-weight:550;font-size:13.5px;
     transition:.13s;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
   }
@@ -151,7 +171,7 @@
 
   .toolbar{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
   .field{
-    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    background:var(--surface-2);border:1px solid var(--veldrand);border-radius:8px;
     padding:8px 11px;outline:none;transition:.13s;
   }
   .field:focus{border-color:var(--accent);background:var(--surface-2)}
@@ -176,14 +196,14 @@
   /* de kolom waarop gesorteerd wordt, met een pijltje erbij */
   thead th[data-sort]{position:relative}
   thead th[data-sort]:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-  thead th.gesorteerd{color:var(--accent)}
+  thead th.gesorteerd{color:var(--accent-tekst)}
   thead th .pijl{font-size:9px;margin-left:4px;letter-spacing:0}
   tbody td{padding:10px 11px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
   tbody tr:hover{background:var(--rij-hover)}
   tbody tr:last-child td{border-bottom:0}
   .num{text-align:right;font-variant-numeric:tabular-nums}
   .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
-  .sku{color:var(--accent);font-weight:600}
+  .sku{color:var(--accent-tekst);font-weight:600}
   .loc{
     display:inline-block;background:var(--surface-2);border:1px solid var(--border);
     padding:1px 8px;border-radius:6px;font-size:12px;font-family:ui-monospace,Menlo,monospace;
@@ -318,7 +338,7 @@
   .dt-veld .l{font-size:11.5px;color:var(--text-dim);margin-bottom:1px}
   .dt-veld .w{font-size:14px;font-weight:560;word-break:break-word}
   .dt-veld .w.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
-  .pill.besteld{background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent)}
+  .pill.besteld{background:var(--accent-dim);color:var(--accent-tekst);border:1px solid var(--accent)}
   /* selectiebalk boven een tabel */
   .balk{
     display:none;align-items:center;gap:10px;flex-wrap:wrap;
@@ -382,7 +402,7 @@
   .preview .meta{font-size:12.5px;color:var(--text-dim)}
   .calc{display:flex;align-items:center;justify-content:center;gap:12px;font-size:19px;font-weight:650;margin-top:11px;font-variant-numeric:tabular-nums}
   .calc .arrow{color:var(--text-dim);font-size:15px}
-  .calc .to{color:var(--accent)}
+  .calc .to{color:var(--accent-tekst)}
   .calc .to.bad{color:var(--danger)} .calc .to.warn{color:var(--warn)}
 
   /* teruggedraaide boekingen en de terugdraaiing zelf */
@@ -458,7 +478,7 @@
 .naamknop{display:flex;align-items:center;gap:11px;width:100%;padding:13px 15px;background:var(--surface-2);
   border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:16px;font-weight:600;text-align:left}
 .naamknop:hover{border-color:var(--accent);background:var(--rij-hover)}
-.naamknop .rond{width:34px;height:34px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+.naamknop .rond{width:34px;height:34px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
   display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:0 0 auto}
 .naamknop .rol{margin-left:auto;font-size:11.5px;color:var(--text-dim);font-weight:500}
 .inlog-wie{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:640;margin:14px 0 4px}
@@ -478,7 +498,7 @@
   font-variant-numeric:tabular-nums}
 .inlog-tijdelijk .code{font-family:ui-monospace,Menlo,monospace;font-weight:700}
 .wie-ben-ik{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:2px 2px 0}
-.wie-ben-ik .rond{width:26px;height:26px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+.wie-ben-ik .rond{width:26px;height:26px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
   display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
 .wie-ben-ik .rol{font-size:10.5px;color:var(--text-dim);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
 .mini-knoppen{display:flex;gap:6px;flex-wrap:wrap}
@@ -513,22 +533,22 @@
       <div id="navZoekLijst"></div>
     </div>
     <nav>
-      <button class="nav-btn active" data-page="dashboard"><span class="ic">▤</span>Dashboard</button>
-      <button class="nav-btn" data-page="voorraad"><span class="ic">▦</span>Voorraad</button>
-      <button class="nav-btn" data-page="boeken"><span class="ic">⇄</span>Boeken</button>
-      <button class="nav-btn" data-page="bestellijst"><span class="ic">!</span>Bestellijst<span class="badge" id="navBadge"></span></button>
-      <button class="nav-btn" data-page="historie"><span class="ic">↻</span>Historie</button>
+      <button class="nav-btn active" data-page="dashboard"><span class="ic" aria-hidden="true">▤</span>Dashboard</button>
+      <button class="nav-btn" data-page="voorraad"><span class="ic" aria-hidden="true">▦</span>Voorraad</button>
+      <button class="nav-btn" data-page="boeken"><span class="ic" aria-hidden="true">⇄</span>Boeken</button>
+      <button class="nav-btn" data-page="bestellijst"><span class="ic" aria-hidden="true">!</span>Bestellijst<span class="badge" id="navBadge" aria-label="artikelen die nog besteld moeten worden"></span></button>
+      <button class="nav-btn" data-page="historie"><span class="ic" aria-hidden="true">↻</span>Historie</button>
     </nav>
 
     <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
     <nav id="navInst" class="verborgen">
-      <button class="nav-btn terug" id="btnInstTerug"><span class="ic">←</span>Terug naar menu</button>
+      <button class="nav-btn terug" id="btnInstTerug"><span class="ic" aria-hidden="true">←</span>Terug naar menu</button>
       <div class="nav-kop">Instellingen</div>
-      <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic">✦</span>Personalisatie</button>
-      <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic">☺</span>Gebruikers</button>
-      <button class="nav-btn inst-btn" data-inst="backup"><span class="ic">↕</span>Back-up</button>
-      <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic">↑</span>Importeren</button>
-      <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic">✕</span>Gegevens wissen</button>
+      <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
+      <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic" aria-hidden="true">☺</span>Gebruikers</button>
+      <button class="nav-btn inst-btn" data-inst="backup"><span class="ic" aria-hidden="true">↕</span>Back-up</button>
+      <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic" aria-hidden="true">↑</span>Importeren</button>
+      <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic" aria-hidden="true">✕</span>Gegevens wissen</button>
     </nav>
     <div class="sidebar-foot">
       <div class="wie-ben-ik" id="wieBenIk">
@@ -542,7 +562,7 @@
         <button class="btn" id="btnPincode">Pincode wijzigen</button>
         <button class="btn" id="btnUitloggen">Uitloggen</button>
       </div>
-      <button class="nav-btn" data-page="instellingen" id="navInstellingen" style="margin-top:2px"><span class="ic">⚙</span>Instellingen</button>
+      <button class="nav-btn" data-page="instellingen" id="navInstellingen" style="margin-top:2px"><span class="ic" aria-hidden="true">⚙</span>Instellingen</button>
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst">Verbonden</span></div>
     </div>
   </aside>
@@ -567,9 +587,9 @@
         </div>
         <div class="table-wrap"><table>
           <thead><tr>
-            <th class="nosort">Artikel</th><th class="nosort">Locatie</th>
-            <th class="nosort num">Voorraad</th><th class="nosort num">Min.</th>
-            <th class="nosort">Status</th><th class="nosort"></th>
+            <th class="nosort" scope="col">Artikel</th><th class="nosort" scope="col">Locatie</th>
+            <th class="nosort num" scope="col">Voorraad</th><th class="nosort num" scope="col">Min.</th>
+            <th class="nosort" scope="col">Status</th><th class="nosort" scope="col"></th>
           </tr></thead>
           <tbody id="dashAlerts"></tbody>
         </table></div>
@@ -578,8 +598,8 @@
         <strong style="font-size:15px;display:block;margin-bottom:12px">Laatste mutaties</strong>
         <div class="table-wrap"><table class="muts">
           <thead><tr>
-            <th class="nosort">Wanneer</th><th class="nosort">Artikel</th>
-            <th class="nosort">Type</th><th class="nosort num">Aantal</th><th class="nosort">Door</th>
+            <th class="nosort" scope="col">Wanneer</th><th class="nosort" scope="col">Artikel</th>
+            <th class="nosort" scope="col">Type</th><th class="nosort num" scope="col">Aantal</th><th class="nosort" scope="col">Door</th>
           </tr></thead>
           <tbody id="dashMuts"></tbody>
         </table></div>
@@ -658,9 +678,9 @@
           <div class="inp">
             <label id="lblAantal">Aantal</label>
             <div class="stepper">
-              <button class="btn" id="minA">−</button>
+              <button class="btn" id="minA" aria-label="Eén minder">−</button>
               <input class="field" type="number" id="boekAantal" value="1" min="0" step="1">
-              <button class="btn" id="plusA">+</button>
+              <button class="btn" id="plusA" aria-label="Eén meer">+</button>
             </div>
           </div>
           <div class="inp">
@@ -679,8 +699,8 @@
           <strong style="font-size:15px;display:block;margin-bottom:12px">Recente mutaties</strong>
           <div class="table-wrap"><table class="muts">
             <thead><tr>
-              <th class="nosort">Wanneer</th><th class="nosort">Artikel</th><th class="nosort">Type</th>
-              <th class="nosort num">Aantal</th><th class="nosort num">Nieuw</th><th class="nosort">Door</th>
+              <th class="nosort" scope="col">Wanneer</th><th class="nosort" scope="col">Artikel</th><th class="nosort" scope="col">Type</th>
+              <th class="nosort num" scope="col">Aantal</th><th class="nosort num" scope="col">Nieuw</th><th class="nosort" scope="col">Door</th>
             </tr></thead>
             <tbody id="boekRecent"></tbody>
           </table></div>
@@ -704,10 +724,10 @@
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table>
           <thead><tr>
-            <th class="nosort">SKU</th><th class="nosort">Artikel</th><th class="nosort">Locatie</th>
-            <th class="nosort num">Voorraad</th><th class="nosort num">Min.</th>
-            <th class="nosort num">Advies</th><th class="nosort">Leverancier</th>
-            <th class="nosort">Status</th><th class="nosort"></th>
+            <th class="nosort" scope="col">SKU</th><th class="nosort" scope="col">Artikel</th><th class="nosort" scope="col">Locatie</th>
+            <th class="nosort num" scope="col">Voorraad</th><th class="nosort num" scope="col">Min.</th>
+            <th class="nosort num" scope="col">Advies</th><th class="nosort" scope="col">Leverancier</th>
+            <th class="nosort" scope="col">Status</th><th class="nosort" scope="col"></th>
           </tr></thead>
           <tbody id="tbodyBestel"></tbody>
         </table></div>
@@ -943,7 +963,7 @@
   <div class="modal">
     <div class="modal-head">
       <h3 id="artTitel">Nieuw artikel</h3>
-      <button class="x" data-close>&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="artId">
@@ -1067,7 +1087,7 @@
         <h3 id="dtNaam" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Artikel</h3>
         <div class="mono sku" id="dtSku" style="font-size:12.5px;margin-top:2px"></div>
       </div>
-      <button class="x" data-close>&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
     </div>
     <div class="modal-body" id="dtBody"></div>
     <div class="modal-foot">
@@ -1093,7 +1113,7 @@
 <!-- ============ BESTELD-TAG MODAL ============ -->
 <div class="overlay" id="ovBesteldTag">
   <div class="modal" style="max-width:440px">
-    <div class="modal-head"><h3 id="btTitel">Markeren als besteld</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-head"><h3 id="btTitel">Markeren als besteld</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
     <div class="modal-body">
       <input type="hidden" id="btId">
       <div id="btPreview"></div>
@@ -1113,7 +1133,7 @@
 <!-- ============ BEVESTIG MODAL ============ -->
 <div class="overlay" id="ovConfirm">
   <div class="modal" style="max-width:420px">
-    <div class="modal-head"><h3 id="cfTitel">Bevestigen</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-head"><h3 id="cfTitel">Bevestigen</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
     <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p></div>
     <div class="modal-foot">
       <button class="btn" data-close>Annuleren</button>
@@ -1147,7 +1167,7 @@
 <!-- ============ PINCODE WIJZIGEN ============ -->
 <div class="overlay" id="ovPincode">
   <div class="modal" style="max-width:420px">
-    <div class="modal-head"><h3 id="pcTitel">Pincode wijzigen</h3><button class="x" data-close>&times;</button></div>
+    <div class="modal-head"><h3 id="pcTitel">Pincode wijzigen</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
     <div class="modal-body">
       <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" id="pcUitleg">
         Kies een eigen pincode van 4 tot 6 cijfers. Hou hem voor jezelf.
@@ -1452,6 +1472,34 @@ function mengKleur(hex, doel, deel){
   const m = (a,b) => Math.round(a + (b-a)*deel).toString(16).padStart(2,"0");
   return "#" + m(r1,r2) + m(g1,g2) + m(b1,b2);
 }
+/* Hoe licht een kleur is (volgens de toegankelijkheidsnorm). */
+function luminantie(hex){
+  const v = [1,3,5].map(i => parseInt(hex.slice(i,i+2),16) / 255)
+    .map(c => c <= 0.03928 ? c/12.92 : Math.pow((c + 0.055)/1.055, 2.4));
+  return 0.2126*v[0] + 0.7152*v[1] + 0.0722*v[2];
+}
+/* Verschil tussen twee kleuren; 4,5 is de norm voor gewone tekst. */
+function contrast(a, b){
+  const l1 = luminantie(a), l2 = luminantie(b);
+  const [h, l] = l1 > l2 ? [l1, l2] : [l2, l1];
+  return (h + 0.05) / (l + 0.05);
+}
+/* Maakt de kleur net zo lang donkerder (of lichter) tot hij leesbaar is op
+   de achtergrond. Zo blijft elke zelfgekozen accentkleur te lezen. */
+function leesbaarOp(kleur, achtergrond, doel){
+  const norm = doel || 4.5;
+  if(contrast(kleur, achtergrond) >= norm) return kleur;
+  /* Op een lichte achtergrond maken we de kleur donkerder, op een donkere
+     juist lichter. */
+  const naar = luminantie(achtergrond) > 0.4 ? "#000000" : "#ffffff";
+  let uit = kleur;
+  for(let d = 0.04; d <= 0.96; d += 0.04){
+    uit = mengKleur(kleur, naar, d);
+    if(contrast(uit, achtergrond) >= norm) return uit;
+  }
+  return naar;
+}
+
 /* Zwarte of witte tekst op de accentkleur, wat het best leesbaar is. */
 function tekstOp(hex){
   const [r,g,b] = [1,3,5].map(i => parseInt(hex.slice(i,i+2),16));
@@ -1473,6 +1521,9 @@ function pasInstellingenToe(){
   st.setProperty("--accent", acc);
   st.setProperty("--accent-dim", licht ? mengKleur(acc,"#ffffff",0.82) : mengKleur(acc,"#0f1419",0.62));
   st.setProperty("--op-accent", tekstOp(acc));
+  /* Accent als tekstkleur: bijgesteld tot hij leesbaar is op de kaartkleur.
+     Een fel blauw op wit haalt de norm anders niet. */
+  st.setProperty("--accent-tekst", leesbaarOp(acc, licht ? "#ffffff" : "#171e26"));
 
   $("#merkNaam").textContent = i.bedrijf || STD_INST.bedrijf;
   $("#merkOnder").textContent = i.ondertitel || "";
@@ -1722,7 +1773,45 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------------- Modals ---------------- */
-function open_(id){ $(id).classList.add("open"); }
+/* Welke elementen in een venster kun je met Tab bereiken? */
+function focusbaar(vak){
+  return Array.from(vak.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), ' +
+    'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(el => el.offsetParent !== null || el === document.activeElement);
+}
+
+function open_(id){
+  const o = $(id);
+  /* onthouden waar je vandaan kwam, zodat de cursor daar na het sluiten
+     weer terechtkomt */
+  o._terugNaar = document.activeElement;
+  o.setAttribute("role", "dialog");
+  o.setAttribute("aria-modal", "true");
+  o.classList.add("open");
+  const eerste = focusbaar(o)[0];
+  if(eerste) eerste.focus();
+}
+
+/* Tab blijft binnen het bovenste venster; anders zou je ongemerkt in de
+   pagina eronder terechtkomen. */
+document.addEventListener("keydown", e => {
+  if(e.key !== "Tab") return;
+  const inlog = $("#inlogScherm");
+  const vensters = Array.from(document.querySelectorAll(".overlay.open"));
+  const vak = vensters.length ? vensters[vensters.length - 1]
+            : (inlog && !inlog.hidden ? inlog : null);
+  if(!vak) return;
+  const lijst = focusbaar(vak);
+  if(!lijst.length) return;
+  const eerste = lijst[0], laatste = lijst[lijst.length - 1];
+  const binnen = vak.contains(document.activeElement);
+  if(e.shiftKey && (!binnen || document.activeElement === eerste)){
+    e.preventDefault(); laatste.focus();
+  }else if(!e.shiftKey && (!binnen || document.activeElement === laatste)){
+    e.preventDefault(); eerste.focus();
+  }
+});
 
 /* De cursor in het eerste vak zetten, maar hem niet weghalen als er al
    ergens getypt wordt. Zonder die controle sprong de cursor terug naar het
@@ -1738,6 +1827,11 @@ function focusStraks(sel){
 }
 function sluitOverlay(o){
   o.classList.remove("open");
+  const terug = o._terugNaar;
+  o._terugNaar = null;
+  if(terug && terug.focus && document.contains(terug) && terug.offsetParent !== null){
+    try{ terug.focus(); }catch(e){}
+  }
   // camera nooit laten doorlopen als het artikelvenster dichtgaat
   if(o.id === "ovArtikel" && typeof stopFotoCam === "function") stopFotoCam();
   // is er intussen iets veranderd op een andere computer? Nu bijwerken.
@@ -2218,8 +2312,10 @@ async function openDetail(id){
           <span class="n">${a.aantal}</span>
           <span class="e">${esc(a.eenheid||"")} op voorraad</span>
           <span style="margin-left:auto;display:flex;gap:6px">
-            <button class="btn sm" title="Eén erbij" onclick="snelBoekEen('${a.id}','in')">+1</button>
-            <button class="btn sm" title="Eén eraf" onclick="snelBoekEen('${a.id}','uit')"${a.aantal <= 0 ? " disabled" : ""}>−1</button>
+            <button class="btn sm" title="Eén erbij" aria-label="Eén ${esc(a.eenheid||"stuk")} erbij boeken"
+              onclick="snelBoekEen('${esc(a.id)}','in')">+1</button>
+            <button class="btn sm" title="Eén eraf" aria-label="Eén ${esc(a.eenheid||"stuk")} eraf boeken"
+              onclick="snelBoekEen('${esc(a.id)}','uit')"${a.aantal <= 0 ? " disabled" : ""}>−1</button>
           </span>
         </div>
         <div class="dt-onder">
@@ -2276,9 +2372,9 @@ async function openDetail(id){
       ${mut.length
         ? `<div class="table-wrap"><table class="muts" style="font-size:13px">
             <thead><tr>
-              <th class="nosort">Wanneer</th><th class="nosort">Type</th>
-              <th class="nosort num">Aantal</th><th class="nosort num">Naar</th>
-              <th class="nosort">Door</th><th class="nosort">Notitie</th>
+              <th class="nosort" scope="col">Wanneer</th><th class="nosort" scope="col">Type</th>
+              <th class="nosort num" scope="col">Aantal</th><th class="nosort num" scope="col">Naar</th>
+              <th class="nosort" scope="col">Door</th><th class="nosort" scope="col">Notitie</th>
             </tr></thead>
             <tbody>${mut.slice(0,12).map(x =>
               mutRij(x, ["wanneer","type","aantal","naar","door","notitie"])).join("")}</tbody>
@@ -2331,6 +2427,29 @@ $("#dtWeg").addEventListener("click", () => {
   sluit("#ovDetail");
   verwijderArtikel(id);
 });
+
+/* ---------------- Rijen die je kunt openen ----------------
+   Een tabelrij is geen knop, dus krijgt hij tabindex en een rol, en luistert
+   hij naar Enter en spatie. Zo is alles ook met het toetsenbord te bedienen —
+   handig met handschoenen aan of een scanner in je hand. */
+function rijenKlikbaar(tbodySel, actie){
+  const tb = $(tbodySel);
+  if(!tb || tb.dataset.klikklaar) return;
+  tb.dataset.klikklaar = "1";
+  tb.addEventListener("click", e => {
+    // knoppen en vinkjes in de rij doen hun eigen ding
+    if(e.target.closest("button, input, a, label, .row-actions")) return;
+    const tr = e.target.closest("tr[data-artikel]");
+    if(tr) actie(tr.getAttribute("data-artikel"));
+  });
+  tb.addEventListener("keydown", e => {
+    if(e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+    const tr = e.target.closest("tr[data-artikel]");
+    if(!tr || e.target !== tr) return;
+    e.preventDefault();
+    actie(tr.getAttribute("data-artikel"));
+  });
+}
 
 /* ---------------- Sorteren ----------------
    Welke kolom en welke richting onthouden we op deze computer, zodat je na
@@ -2435,9 +2554,12 @@ function tekenVoorraad(){
       : "";
     tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">⌕</div>Geen artikelen gevonden met deze filters.${tip}</div></td></tr>`;
   }else{
-    tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}${a.gearchiveerd?" gearchiveerd":""}" onclick="openDetail('${a.id}')">
-      <td class="vink" onclick="event.stopPropagation()">
-        <input type="checkbox" class="kiesArt" data-id="${a.id}"${gekozenArt.has(a.id)?" checked":""}>
+    tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}${a.gearchiveerd?" gearchiveerd":""}"
+      data-artikel="${esc(a.id)}" tabindex="0" role="button"
+      aria-label="${esc(a.naam)}, ${esc(a.sku)}, ${a.aantal} ${esc(a.eenheid||"stuks")} — openen">
+      <td class="vink">
+        <input type="checkbox" class="kiesArt" data-id="${esc(a.id)}"${gekozenArt.has(a.id)?" checked":""}
+               aria-label="${esc(a.naam)} selecteren">
       </td>
       <td class="mono sku">${esc(a.sku)}</td>
       <td>
@@ -2781,7 +2903,8 @@ function tekenDash(){
 
   const alerts = [...out, ...low];
   $("#dashAlerts").innerHTML = alerts.length
-    ? alerts.slice(0,10).map(a => `<tr class="klikbaar" onclick="openDetail('${a.id}')">
+    ? alerts.slice(0,10).map(a => `<tr class="klikbaar" data-artikel="${esc(a.id)}" tabindex="0" role="button"
+        aria-label="${esc(a.naam)}, ${a.aantal} op voorraad — openen">
         <td><div style="font-weight:560">${esc(a.naam)}</div>
             <div class="mono sku" style="font-size:12px">${esc(a.sku)}</div></td>
         <td><span class="loc">${esc(locatie(a))}</span></td>
@@ -2789,7 +2912,7 @@ function tekenDash(){
         <td class="num" style="color:var(--text-dim)">${a.min||"—"}</td>
         <td>${statPill(a)}${
           a.besteld ? ` <span class="pill besteld">✓ Besteld</span>` : ""}</td>
-        <td onclick="event.stopPropagation()"><div class="row-actions">
+        <td><div class="row-actions">
           <button class="btn sm" onclick="snelBoek('${a.id}')" title="Voorraad bijboeken">Boeken</button>
           ${a.besteld
             ? ""
@@ -2836,7 +2959,8 @@ function tekenBestel(){
   const lijst = bestelLijst();
   const toon = lijst.slice(0, 400);
   $("#tbodyBestel").innerHTML = lijst.length
-    ? toon.map(({a, bestellen}) => `<tr class="klikbaar" onclick="openDetail('${a.id}')">
+    ? toon.map(({a, bestellen}) => `<tr class="klikbaar" data-artikel="${esc(a.id)}" tabindex="0" role="button"
+        aria-label="${esc(a.naam)}, ${a.aantal} op voorraad — openen">
         <td class="mono sku">${esc(a.sku)}</td>
         <td>
           <div style="font-weight:560">${esc(a.naam)}</div>
@@ -2849,7 +2973,7 @@ function tekenBestel(){
           <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
         <td style="color:var(--text-dim)">${esc(a.leverancier||"—")}</td>
         <td>${statPill(a)}</td>
-        <td onclick="event.stopPropagation()"><div class="row-actions">
+        <td><div class="row-actions">
           ${a.besteld
             ? `<button class="btn sm" onclick="zetBesteld('${a.id}', false)" title="Haal de markering Besteld weg">Besteld ongedaan maken</button>`
             : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
@@ -3638,6 +3762,7 @@ function voorbeeldKleur(kleur){
   st.setProperty("--accent-dim",
     licht ? mengKleur(kleur,"#ffffff",0.82) : mengKleur(kleur,"#0f1419",0.62));
   st.setProperty("--op-accent", tekstOp(kleur));
+  st.setProperty("--accent-tekst", leesbaarOp(kleur, licht ? "#ffffff" : "#171e26"));
 }
 
 function isVoorkeuze(kleur){
@@ -3801,6 +3926,9 @@ $("#btnWisAlles").addEventListener("click", () => bevestig("Alles wissen",
    artikelen merk je dat niet; bij tienduizend duurt het seconden. Nu werken
    we bij wat je ziet — de rest wordt getekend zodra je erheen gaat. */
 function alles(){
+  rijenKlikbaar("#tbodyVoorraad", openDetail);
+  rijenKlikbaar("#dashAlerts", openDetail);
+  rijenKlikbaar("#tbodyBestel", openDetail);
   vulLocFilter();
   tekenGebruikers();
   tekenBadge();

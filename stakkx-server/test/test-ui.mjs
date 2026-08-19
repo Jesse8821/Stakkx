@@ -311,14 +311,18 @@ await test("een mutatie terugdraaien in plaats van weggooien", async () => {
   await pagina.selectOption("#boekArtikel", { index: 1 });
   await kiesType(pagina, "in");
   await pagina.fill("#boekAantal", "7");
+  const eerst = await pagina.evaluate(() => db.artikelen[0].aantal);
   await pagina.click("#btnBoek");
-  const voor = await pagina.evaluate(() => db.artikelen[0].aantal);
+  /* wachten tot de boeking echt verwerkt is, anders lezen we de oude stand */
+  await pagina.waitForFunction(v => db.artikelen[0].aantal === v + 7, eerst, { timeout: 8000 });
+  const voor = eerst + 7;
   await naar(pagina, "historie");
   await pagina.click("#tbodyHist tr:first-child .td-knop");
   await pagina.waitForSelector("#ovTerugdraai.open");
   await pagina.fill("#tdNotitie", "verkeerd geteld");
   await pagina.click("#tdOk");
-  await pagina.waitForFunction(v => db.artikelen[0].aantal === v - 7, voor, { timeout: 8000 });
+  await pagina.waitForSelector("#ovTerugdraai.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForFunction(v => db.artikelen[0].aantal === v - 7, voor, { timeout: 10000 });
   const hist = await pagina.locator("#tbodyHist").textContent();
   eis(hist.includes("teruggedraaid"), "de oude regel is gemarkeerd als teruggedraaid");
   eis(hist.includes("Terugdraaiing van mutatie #"), "de tegenboeking verwijst naar het nummer");
@@ -507,6 +511,88 @@ await test("de teller voor artikelnummers is uit te leggen en te corrigeren", as
     (document.querySelector("#skuVoorbeeld").textContent || "").includes("2500"), null, { timeout: 8000 });
   eis((await pagina.locator("#skuVoorbeeld").textContent()).includes("2500"),
       "het voorbeeld laat het nieuwe nummer zien");
+});
+
+await test("een tabelrij is met Tab te bereiken en met Enter te openen", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.locator("#tbodyVoorraad tr").first().focus();
+  eis(await pagina.evaluate(() => document.activeElement.tagName === "TR"), "de rij heeft de focus");
+  const label = await pagina.evaluate(() => document.activeElement.getAttribute("aria-label"));
+  eis(label && label.includes("openen"), "met een uitleg voor de schermlezer: " + label);
+  await pagina.keyboard.press("Enter");
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.keyboard.press("Escape");
+  await pagina.waitForSelector("#ovDetail.open", { state:"detached" }).catch(() => {});
+});
+
+await test("de focus blijft in een venster en komt daarna terug", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.locator("#btnNieuw").focus();
+  await pagina.keyboard.press("Enter");            // opent Nieuw artikel
+  await pagina.waitForSelector("#ovArtikel.open");
+  eis(await pagina.evaluate(() => document.querySelector("#ovArtikel").contains(document.activeElement)),
+      "de cursor springt het venster in");
+  /* dertig keer Tab: we mogen nooit buiten het venster belanden */
+  for(let i = 0; i < 30; i++) await pagina.keyboard.press("Tab");
+  eis(await pagina.evaluate(() => document.querySelector("#ovArtikel").contains(document.activeElement)),
+      "en blijft erin, ook na dertig keer Tab");
+  await pagina.keyboard.press("Escape");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForTimeout(150);
+  eis(await pagina.evaluate(() => document.activeElement.id === "btnNieuw"),
+      "en komt terug op de knop die het venster opende");
+});
+
+await test("icoonknoppen hebben een uitleg voor schermlezers", async () => {
+  const zonder = await pagina.evaluate(() => {
+    const knoppen = Array.from(document.querySelectorAll("button"));
+    return knoppen.filter(b => {
+      if(b.offsetParent === null) return false;                 // niet zichtbaar
+      const tekst = (b.textContent || "").trim();
+      const uitleg = b.getAttribute("aria-label") || b.getAttribute("title");
+      return tekst.length <= 2 && !uitleg;                      // alleen een teken, geen uitleg
+    }).map(b => b.className + ":" + (b.textContent||"").trim());
+  });
+  eis(zonder.length === 0, "knoppen zonder uitleg: " + zonder.join(", "));
+});
+
+await test("tabelkoppen zijn benoemd voor schermlezers", async () => {
+  const fout = await pagina.evaluate(() =>
+    Array.from(document.querySelectorAll("th")).filter(t => !t.getAttribute("scope")).length);
+  eis(fout === 0, fout + " kolomkoppen zonder scope");
+});
+
+await test("de grijze tekst is goed genoeg leesbaar in beide thema's", async () => {
+  const meet = async () => await pagina.evaluate(() => {
+    const lum = kleur => {
+      const [r,g,b] = kleur.match(/\d+/g).map(Number).map(c => c/255)
+        .map(c => c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4));
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    };
+    const st = getComputedStyle(document.documentElement);
+    const cr = (a,b) => { const l1=lum(a), l2=lum(b); const [h,l]=l1>l2?[l1,l2]:[l2,l1]; return (h+0.05)/(l+0.05); };
+    const w = v => getComputedStyle(document.body).getPropertyValue(v);
+    const dim = st.getPropertyValue("--text-dim").trim();
+    const accentTekst = st.getPropertyValue("--accent-tekst").trim();
+    const naarRgb = h => { const d=document.createElement("div"); d.style.color=h; document.body.appendChild(d);
+      const c=getComputedStyle(d).color; d.remove(); return c; };
+    return {
+      opAchtergrond: cr(naarRgb(dim), naarRgb(st.getPropertyValue("--bg").trim())),
+      opKaart:       cr(naarRgb(dim), naarRgb(st.getPropertyValue("--surface").trim())),
+      opVak:         cr(naarRgb(dim), naarRgb(st.getPropertyValue("--surface-2").trim())),
+      accentOpKaart: cr(naarRgb(accentTekst), naarRgb(st.getPropertyValue("--surface").trim()))
+    };
+  });
+  const donker = await meet();
+  for(const [wat, r] of Object.entries(donker))
+    eis(r >= 4.5, `donker thema, ${wat}: ${r.toFixed(2)} (moet 4,5 zijn)`);
+  /* het lichte thema echt aanzetten, inclusief het bijstellen van de
+     accentkleur — daar zit juist de valkuil */
+  await pagina.evaluate(() => { db.inst.thema = "licht"; pasInstellingenToe(); });
+  const licht = await meet();
+  for(const [wat, r] of Object.entries(licht))
+    eis(r >= 4.5, `licht thema, ${wat}: ${r.toFixed(2)} (moet 4,5 zijn)`);
+  await pagina.evaluate(() => pasInstellingenToe());
 });
 
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
