@@ -378,6 +378,13 @@ async function route(req, res, url){
     return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
   }
 
+  if(p === "/api/volgnr" && m === "POST"){
+    const { volgend } = await lees(req);
+    const uit = db.zetVolgendNummer(volgend);
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
   if(p === "/api/inst" && m === "PUT"){
     const i = db.zetInst(await lees(req));
     meld();

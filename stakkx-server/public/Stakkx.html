@@ -89,6 +89,7 @@
   .zk .dot2{width:6px;height:6px;border-radius:50%;flex-shrink:0}
   .zk .dot2.ok{background:var(--ok)} .zk .dot2.low{background:var(--warn)} .zk .dot2.out{background:var(--danger)}
   .zk-leeg{padding:14px 10px;color:var(--text-dim);font-size:13px;text-align:center}
+  .zk-hint{padding:7px 9px 4px;color:var(--text-dim);font-size:11px;border-top:1px solid var(--border);margin-top:4px}
   nav{padding:6px 8px 10px;flex:1;overflow-y:auto}
   /* kopje en terugknop in het instellingenmenu */
   nav.verborgen{display:none!important}
@@ -172,6 +173,11 @@
   thead th:hover{color:var(--text)}
   thead th.nosort{cursor:default}
   thead th.nosort:hover{color:var(--text-dim)}
+  /* de kolom waarop gesorteerd wordt, met een pijltje erbij */
+  thead th[data-sort]{position:relative}
+  thead th[data-sort]:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+  thead th.gesorteerd{color:var(--accent)}
+  thead th .pijl{font-size:9px;margin-left:4px;letter-spacing:0}
   tbody td{padding:10px 11px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
   tbody tr:hover{background:var(--rij-hover)}
   tbody tr:last-child td{border-bottom:0}
@@ -502,7 +508,8 @@
       <p id="merkOnder">MAGAZIJNBEHEER</p>
     </div>
     <div class="zoekwrap">
-      <input class="field" id="navZoek" placeholder="Zoek artikel…" autocomplete="off">
+      <input class="field" id="navZoek" placeholder="Zoek artikel…  (Ctrl+K)" autocomplete="off"
+             aria-label="Zoek een artikel, waar je ook bent">
       <div id="navZoekLijst"></div>
     </div>
     <nav>
@@ -612,15 +619,16 @@
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table id="tblVoorraad">
           <thead><tr>
-            <th class="nosort vink"><input type="checkbox" id="vrdAlles" title="Alles selecteren"></th>
-            <th data-sort="sku">SKU</th>
-            <th data-sort="naam">Naam</th>
-            <th data-sort="locatie">Locatie</th>
-            <th data-sort="aantal" class="num">Voorraad</th>
-            <th data-sort="min" class="num">Min.</th>
-            <th data-sort="inkoop" class="num">Inkoop</th>
-            <th data-sort="waarde" class="num">Waarde</th>
-            <th data-sort="status">Status</th>
+            <th class="nosort vink" scope="col"><input type="checkbox" id="vrdAlles"
+                aria-label="Alle zichtbare artikelen selecteren" title="Alles selecteren"></th>
+            <th data-sort="sku" scope="col">SKU</th>
+            <th data-sort="naam" scope="col">Naam</th>
+            <th data-sort="locatie" scope="col">Locatie</th>
+            <th data-sort="aantal" class="num" scope="col">Voorraad</th>
+            <th data-sort="min" class="num" scope="col">Min.</th>
+            <th data-sort="inkoop" class="num" scope="col">Inkoop</th>
+            <th data-sort="waarde" class="num" scope="col">Waarde</th>
+            <th data-sort="status" scope="col">Status</th>
           </tr></thead>
           <tbody id="tbodyVoorraad"></tbody>
         </table></div>
@@ -730,12 +738,14 @@
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table>
           <thead><tr>
-            <th class="nosort" scope="col">Nr.</th>
-            <th class="nosort" scope="col">Wanneer</th><th class="nosort" scope="col">SKU</th>
-            <th class="nosort" scope="col">Artikel</th>
-            <th class="nosort" scope="col">Type</th><th class="nosort num" scope="col">Aantal</th>
+            <th data-sort="nr" scope="col">Nr.</th>
+            <th data-sort="tijd" scope="col">Wanneer</th>
+            <th data-sort="sku" scope="col">SKU</th>
+            <th data-sort="naam" scope="col">Artikel</th>
+            <th data-sort="type" scope="col">Type</th>
+            <th data-sort="delta" class="num" scope="col">Aantal</th>
             <th class="nosort num" scope="col">Van</th><th class="nosort num" scope="col">Naar</th>
-            <th class="nosort" scope="col">Door</th><th class="nosort" scope="col">Notitie</th>
+            <th data-sort="door" scope="col">Door</th><th class="nosort" scope="col">Notitie</th>
             <th class="nosort" scope="col"></th>
           </tr></thead>
           <tbody id="tbodyHist"></tbody>
@@ -799,9 +809,27 @@
             <input class="field" type="number" id="setStart" min="1" step="1" placeholder="1001">
           </div>
         </div>
-        <div class="hint" style="margin:-6px 0 14px">
+        <div class="hint" style="margin:-6px 0 6px">
           Volgend nieuw artikel krijgt: <span class="mono" id="skuVoorbeeld"></span>
         </div>
+        <details class="help" style="max-width:640px;margin-bottom:14px">
+          <summary>Waarom slaat de nummering soms een stukje over?</summary>
+          <p>
+            Elk nieuw artikel krijgt het eerstvolgende nummer, en een nummer wordt daarna
+            <strong>nooit opnieuw gebruikt</strong> — ook niet als het artikel later weggaat.
+            Verwijder je SF-1004 en SF-1005, dan gaat de teller gewoon door bij SF-1006.
+            Dat is expres: zo verwijst een oud pakbon- of etiketnummer altijd naar hetzelfde artikel.
+          </p>
+          <div class="inp" style="margin:12px 0 0;max-width:280px">
+            <label>Volgend nummer handmatig zetten</label>
+            <input class="field" type="number" id="setVolgend" min="1" step="1" placeholder="bv. 1010">
+            <div class="hint">
+              Alleen doen als je weet wat je doet: kies je een nummer dat al eens gebruikt is,
+              dan kunnen er dubbele artikelnummers ontstaan.
+            </div>
+          </div>
+          <button class="btn sm" id="btnVolgnr" style="margin-top:9px">Teller aanpassen</button>
+        </details>
 
         <div class="scheiding" style="max-width:640px"><span>Inloggen</span></div>
         <div class="grid2" style="max-width:640px">
@@ -1633,6 +1661,8 @@ function tekenZk(){
         ${a.gearchiveerd ? `<span class="pill archief">gearchiveerd</span>` : ""}
       </div>
     </button>`).join("");
+  box.insertAdjacentHTML("beforeend",
+    `<div class="zk-hint">Enter opent het artikel · Esc sluit</div>`);
   box.classList.add("open");
   box.querySelectorAll(".zk").forEach(b =>
     b.addEventListener("click", () => zkKies(Number(b.dataset.i))));
@@ -1673,6 +1703,23 @@ document.addEventListener("mousedown", e => {
   if(!e.target.closest(".zoekwrap")) $("#navZoekLijst").classList.remove("open");
 });
 $("#navZoek").addEventListener("focus", () => { if($("#navZoek").value.trim()) tekenZk(); });
+
+/* Sneltoetsen: Ctrl+K (of Cmd+K) en / brengen je overal vandaan naar de
+   zoekbalk. Handig als je met een scanner in je hand staat. */
+document.addEventListener("keydown", e => {
+  const inlog = $("#inlogScherm");
+  if(inlog && !inlog.hidden) return;
+  const el = document.activeElement || {};
+  const inVeld = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName || "");
+  if((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "k"){
+    e.preventDefault();
+    $("#navZoek").focus();
+    $("#navZoek").select();
+  }else if(e.key === "/" && !inVeld && !document.querySelector(".overlay.open")){
+    e.preventDefault();
+    $("#navZoek").focus();
+  }
+});
 
 /* ---------------- Modals ---------------- */
 function open_(id){ $(id).classList.add("open"); }
@@ -2285,8 +2332,55 @@ $("#dtWeg").addEventListener("click", () => {
   verwijderArtikel(id);
 });
 
-/* ---------------- Voorraadtabel ---------------- */
-let sortKey = "naam", sortAsc = true;
+/* ---------------- Sorteren ----------------
+   Welke kolom en welke richting onthouden we op deze computer, zodat je na
+   het sluiten van de app niet opnieuw hoeft te klikken. */
+const KEY_SORTERING = "stakkx.sortering";
+let sortKey = "naam", sortAsc = true;          // voorraad
+let histSortKey = "tijd", histSortAsc = false; // historie: nieuwste bovenaan
+
+(function leesSortering(){
+  try{
+    const o = JSON.parse(localStorage.getItem(KEY_SORTERING) || "{}");
+    if(o && o.voorraad){
+      if(typeof o.voorraad.key === "string") sortKey = o.voorraad.key;
+      sortAsc = !!o.voorraad.asc;
+    }
+    if(o && o.historie){
+      if(typeof o.historie.key === "string") histSortKey = o.historie.key;
+      histSortAsc = !!o.historie.asc;
+    }
+  }catch(e){}
+})();
+
+function bewaarSortering(){
+  try{
+    localStorage.setItem(KEY_SORTERING, JSON.stringify({
+      voorraad: { key: sortKey, asc: sortAsc },
+      historie: { key: histSortKey, asc: histSortAsc }
+    }));
+  }catch(e){}
+}
+
+/* Pijltje in de kolom waarop gesorteerd wordt. */
+function tekenSorteerKoppen(tabel, key, asc){
+  $$(`${tabel} thead th[data-sort]`).forEach(th => {
+    const aan = th.dataset.sort === key;
+    th.classList.toggle("gesorteerd", aan);
+    th.setAttribute("aria-sort", aan ? (asc ? "ascending" : "descending") : "none");
+    th.title = aan
+      ? `Gesorteerd op deze kolom, ${asc ? "oplopend" : "aflopend"} — klik om om te draaien`
+      : "Klik om op deze kolom te sorteren";
+    let pijl = th.querySelector(".pijl");
+    if(!pijl){
+      pijl = document.createElement("span");
+      pijl.className = "pijl";
+      pijl.setAttribute("aria-hidden", "true");
+      th.appendChild(pijl);
+    }
+    pijl.textContent = aan ? (asc ? "▲" : "▼") : "";
+  });
+}
 
 function gefilterd(){
   const q = $("#zoek").value.trim().toLowerCase();
@@ -2394,6 +2488,8 @@ function tekenVoorraad(){
   $("#vrdAlles").disabled = !zichtbaar.length;
   tekenVrdBalk();
 
+  tekenSorteerKoppen("#tblVoorraad", sortKey, sortAsc);
+
   const w = totaleWaarde();
   const actief = actieveArtikelen();
   const gearchiveerd = db.artikelen.length - actief.length;
@@ -2454,6 +2550,7 @@ $$("#tblVoorraad thead th[data-sort]").forEach(th => {
   th.addEventListener("click", () => {
     const k = th.dataset.sort;
     if(sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+    bewaarSortering();
     tekenVoorraad();
   });
 });
@@ -2844,7 +2941,22 @@ function filterMutaties(bron){
     return [m.sku,m.naam,m.door,m.notitie].some(v => String(v||"").toLowerCase().includes(q));
   });
 }
-function histLijst(){ return filterMutaties(db.mutaties); }
+function histLijst(){
+  const lijst = filterMutaties(db.mutaties);
+  const TYPE_ORDE = { in:0, uit:1, correctie:2 };
+  const waarde = m =>
+    histSortKey === "delta" ? (m.naar - m.van)
+    : histSortKey === "type" ? (TYPE_ORDE[m.type] ?? 9)
+    : histSortKey === "nr"   ? (Number(m.nr) || 0)
+    : m[histSortKey];
+  lijst.sort((x, y) => {
+    const a = waarde(x), b = waarde(y);
+    if(typeof a === "number" && typeof b === "number") return histSortAsc ? a - b : b - a;
+    const sa = String(a || "").toLowerCase(), sb = String(b || "").toLowerCase();
+    return histSortAsc ? sa.localeCompare(sb, "nl") : sb.localeCompare(sa, "nl");
+  });
+  return lijst;
+}
 
 function tekenHist(){
   const lijst = histLijst();
@@ -2869,6 +2981,8 @@ function tekenHist(){
 
   $$("#tbodyHist .td-knop").forEach(b =>
     b.addEventListener("click", () => openTerugdraai(b.dataset.id)));
+
+  tekenSorteerKoppen("#page-historie", histSortKey, histSortAsc);
 
   const meer = db.mutatiesTotaal > db.mutaties.length;
   $("#histSub").textContent = db.mutatiesTotaal
@@ -2934,6 +3048,16 @@ $("#tdOk").addEventListener("click", async () => {
 });
 
 ["#histZoek","#histType","#histDoor"].forEach(s => $(s).addEventListener("input", tekenHist));
+$$("#page-historie thead th[data-sort]").forEach(th => {
+  th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    /* Wanneer en nummer beginnen aflopend (nieuwste eerst), tekst oplopend. */
+    if(histSortKey === k) histSortAsc = !histSortAsc;
+    else { histSortKey = k; histSortAsc = !(k === "tijd" || k === "nr" || k === "delta"); }
+    bewaarSortering();
+    tekenHist();
+  });
+});
 $("#btnHistCsv").addEventListener("click", async () => {
   let lijst = histLijst();
   /* De database bewaart meer dan er in beeld past. Voor de export halen we
@@ -3576,6 +3700,29 @@ function tekenSkuVoorbeeld(){
   $("#skuVoorbeeld").textContent = basis ? pre + basis : vrijeSku(pre);
 }
 ["#setPrefix","#setStart"].forEach(s => $(s).addEventListener("input", tekenSkuVoorbeeld));
+
+/* De teller met de hand goedzetten. Bewust achter een uitklapper en met een
+   waarschuwing: het kan dubbele artikelnummers opleveren. */
+$("#btnVolgnr").addEventListener("click", () => {
+  const veld = $("#setVolgend");
+  const n = Math.floor(Number(veld.value));
+  if(!Number.isFinite(n) || n < 1) return toast("Vul een nummer van 1 of hoger in", "err");
+  const pre = db.inst.skuPrefix || STD_INST.skuPrefix;
+  const bestaat = db.artikelen.some(a => String(a.sku).toLowerCase() === (pre + n).toLowerCase());
+  bevestig("Teller aanpassen",
+    `Het volgende nieuwe artikel krijgt ${pre}${n}.` +
+    (bestaat ? ` Let op: ${pre}${n} bestaat al — de app slaat dat nummer dan over.` : "") +
+    ` Nummers worden normaal nooit hergebruikt; doe dit alleen als je weet waarom.`,
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/volgnr", { method:"POST", body:{ volgend: n } }));
+        db.volgnr = r.volgnr;
+        veld.value = "";
+        tekenSkuVoorbeeld();
+        toast(`Volgend artikelnummer wordt ${r.sku}`, "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
 
 /* Thema meteen wisselen bij het aanklikken, zodat je het ziet */
 $$('input[name="thema"]').forEach(r => r.addEventListener("change", () => {

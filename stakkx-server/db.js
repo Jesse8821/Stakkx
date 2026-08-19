@@ -404,6 +404,20 @@ function volgendeSku(prefixOverride){
 /* strikt = de invoer komt van een mens uit het formulier: fout is fout.
    Zonder strikt (CSV-import, back-up terugzetten) maken we er het beste van,
    want een enkele rare cel mag geen heel bestand tegenhouden. */
+/* De teller met de hand goedzetten. De beheerder geeft het nummer op dat het
+   volgende artikel moet krijgen; wij rekenen dat terug naar de teller. */
+function zetVolgendNummer(nummer){
+  const n = geheelStrikt(nummer, "volgend", "Het volgende nummer");
+  if(n < 1) throw new Fout("Het volgende nummer moet 1 of hoger zijn.", 400, "volgend");
+  const start = Math.max(1, Number(inst().skuStart) || STD_INST.skuStart);
+  const volg = Math.max(1, n - start + 1);
+  return transactie(() => {
+    zetMeta("volgnr", volg);
+    bumpVersie();
+    return { volgnr: volg, sku: volgendeSku() };
+  });
+}
+
 function velden(v, strikt){
   if(!strikt) return {
     sku:          tekst(v.sku).trim(),
@@ -1248,7 +1262,7 @@ module.exports = {
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief,
-  volgendeSku, foto,
+  volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, draaiTerug, mutatiesPerGebruiker,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,

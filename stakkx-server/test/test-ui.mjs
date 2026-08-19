@@ -442,6 +442,73 @@ await test("een geweigerde invoer verschijnt onder het juiste vak", async () => 
   await pagina.click('#ovArtikel [data-close]');
 });
 
+await test("de zoekbalk in de zijbalk werkt overal, ook met een sneltoets", async () => {
+  await naar(pagina, "dashboard");
+  await pagina.keyboard.press("Control+k");
+  eis(await pagina.evaluate(() => document.activeElement.id === "navZoek"), "Ctrl+K zet de cursor in de zoekbalk");
+  await pagina.keyboard.type("XSS");
+  await pagina.waitForSelector("#navZoekLijst.open .zk");
+  eis((await pagina.locator("#navZoekLijst").textContent()).includes("Enter opent"), "de hint staat eronder");
+  await pagina.keyboard.press("Enter");
+  await pagina.waitForSelector("#ovDetail.open");
+  eis((await pagina.locator("#dtSku").textContent()) === "XSS-1", "het artikeldetail is geopend vanaf het dashboard");
+  await pagina.click('#ovDetail [data-close]');
+
+  await naar(pagina, "boeken");
+  await pagina.keyboard.press("/");
+  eis(await pagina.evaluate(() => document.activeElement.id === "navZoek"), "en met / vanaf het boekscherm");
+  await pagina.keyboard.press("Escape");
+});
+
+await test("sorteren laat zien op welke kolom en in welke richting", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click('#tblVoorraad thead th[data-sort="sku"]');
+  await pagina.waitForSelector('#tblVoorraad thead th[data-sort="sku"].gesorteerd');
+  eis((await pagina.locator('#tblVoorraad th[data-sort="sku"] .pijl').textContent()) === "▲", "pijltje omhoog");
+  eis((await pagina.getAttribute('#tblVoorraad th[data-sort="sku"]', "aria-sort")) === "ascending", "ook voor schermlezers");
+  const eerste = await pagina.locator("#tbodyVoorraad tr td:nth-child(2)").first().textContent();
+  await pagina.click('#tblVoorraad thead th[data-sort="sku"]');
+  await pagina.waitForFunction(() =>
+    document.querySelector('#tblVoorraad th[data-sort="sku"] .pijl').textContent === "▼");
+  const anders = await pagina.locator("#tbodyVoorraad tr td:nth-child(2)").first().textContent();
+  eis(eerste !== anders, `omgedraaid: ${eerste} werd ${anders}`);
+});
+
+await test("de sorteerkeuze blijft bewaard na het herladen", async () => {
+  await pagina.reload();
+  await pagina.waitForSelector("#dashStats .stat");
+  await naar(pagina, "voorraad");
+  await pagina.waitForSelector('#tblVoorraad thead th[data-sort="sku"].gesorteerd');
+  eis((await pagina.locator('#tblVoorraad th[data-sort="sku"] .pijl').textContent()) === "▼",
+      "nog steeds aflopend op SKU");
+});
+
+await test("de historie is ook te sorteren", async () => {
+  await naar(pagina, "historie");
+  await pagina.click('#page-historie thead th[data-sort="nr"]');
+  await pagina.waitForSelector('#page-historie th[data-sort="nr"].gesorteerd');
+  const nummers = await pagina.evaluate(() =>
+    Array.from(document.querySelectorAll("#tbodyHist tr td:first-child")).map(t => Number(t.textContent.replace("#",""))));
+  const oplopend = nummers.every((n,i) => i === 0 || n >= nummers[i-1]);
+  const aflopend = nummers.every((n,i) => i === 0 || n <= nummers[i-1]);
+  eis(oplopend || aflopend, "de nummers staan op volgorde: " + nummers.slice(0,6).join(","));
+});
+
+await test("de teller voor artikelnummers is uit te leggen en te corrigeren", async () => {
+  await naarInst(pagina, "personalisatie");
+  const uitleg = await pagina.locator("details.help").first().textContent();
+  eis(uitleg.includes("nooit opnieuw gebruikt"), "de uitleg staat erbij");
+  await pagina.click("details.help summary");
+  await pagina.fill("#setVolgend", "2500");
+  await pagina.click("#btnVolgnr");
+  await pagina.waitForSelector("#ovConfirm.open");
+  await pagina.click("#cfOk");
+  await pagina.waitForFunction(() =>
+    (document.querySelector("#skuVoorbeeld").textContent || "").includes("2500"), null, { timeout: 8000 });
+  eis((await pagina.locator("#skuVoorbeeld").textContent()).includes("2500"),
+      "het voorbeeld laat het nieuwe nummer zien");
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");
