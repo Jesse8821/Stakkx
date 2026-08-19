@@ -8,3 +8,7 @@ stakkx-server/package-lock.json
 
 # schermafdrukken van de doorlooptest worden elke keer opnieuw gemaakt
 stakkx-server/test/schermen/
+
+# hulpmappen op de magazijncomputer
+_to_delete/
+_vorige-versie/

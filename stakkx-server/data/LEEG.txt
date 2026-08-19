@@ -1,0 +1,2 @@
+Hier komt stakkx.db te staan zodra de server voor het eerst start.
+De automatische kopieën komen in de submap backups.
