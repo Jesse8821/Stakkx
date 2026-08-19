@@ -393,7 +393,8 @@
   }
   .scan-hit{padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;margin-top:13px}
 
-  .mut{display:flex;gap:8px;margin-bottom:15px}
+  .mut{display:flex;gap:8px;margin-bottom:15px;flex-wrap:wrap}
+  .mut label{flex:1 1 44%}
   .mut label{
     flex:1;padding:11px;text-align:center;border:1px solid var(--border);border-radius:9px;
     cursor:pointer;font-weight:600;font-size:13.5px;transition:.13s;background:var(--surface-2);
@@ -424,6 +425,9 @@
   .type-in{background:var(--ok-bg);color:var(--ok)}
   .type-uit{background:var(--danger-bg);color:var(--danger)}
   .type-cor{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}
+  .type-verp{background:var(--accent-dim);color:var(--accent-tekst);border:1px solid var(--accent)}
+  .loc-pijl{font-size:12px;color:var(--text-dim);white-space:nowrap}
+  .loc-pijl .loc{font-size:11.5px}
   .delta{font-weight:650;font-variant-numeric:tabular-nums}
   .delta.p{color:var(--ok)} .delta.n{color:var(--danger)}
 
@@ -691,14 +695,37 @@
             <label><input type="radio" name="mtype" value="in" checked><span>↓ Inboeken</span></label>
             <label><input type="radio" name="mtype" value="uit"><span>↑ Uitboeken</span></label>
             <label><input type="radio" name="mtype" value="correctie"><span>= Correctie</span></label>
+            <label><input type="radio" name="mtype" value="verplaatsing"><span>⇢ Verplaatsen</span></label>
           </div>
-          <div class="inp">
+          <div class="inp" id="boekAantalVak">
             <label id="lblAantal">Aantal</label>
             <div class="stepper">
               <button class="btn" id="minA" aria-label="Eén minder">−</button>
               <input class="field" type="number" id="boekAantal" value="1" min="0" step="1">
               <button class="btn" id="plusA" aria-label="Eén meer">+</button>
             </div>
+            <div class="mut" id="boekEenheidKeuze" style="margin:9px 0 0;display:none">
+              <label><input type="radio" name="boekeenheid" value="los" checked><span>Losse stuks</span></label>
+              <label><input type="radio" name="boekeenheid" value="verpakking"><span id="lblVerpakking">Verpakkingen</span></label>
+            </div>
+          </div>
+          <div class="inp" id="boekNaarVak" style="display:none">
+            <label>Naar welke plek gaat het?</label>
+            <div class="grid3">
+              <div class="inp" style="margin-bottom:0">
+                <label id="lblNaarMag">Magazijn</label>
+                <input class="field" id="boekNaarMag" placeholder="B">
+              </div>
+              <div class="inp" style="margin-bottom:0">
+                <label id="lblNaarStel">Stelling</label>
+                <input class="field" id="boekNaarStel" placeholder="1">
+              </div>
+              <div class="inp" style="margin-bottom:0">
+                <label id="lblNaarVak">Vak</label>
+                <input class="field" id="boekNaarVakInp" placeholder="1">
+              </div>
+            </div>
+            <div class="hint">Het aantal verandert niet — alleen waar het ligt.</div>
           </div>
           <div class="inp">
             <label>Uitgevoerd door</label>
@@ -764,6 +791,7 @@
           <option value="in">Inboeken</option>
           <option value="uit">Uitboeken</option>
           <option value="correctie">Correctie</option>
+          <option value="verplaatsing">Verplaatsing</option>
         </select>
         <select class="field" id="histDoor"><option value="">Alle personen</option></select>
       </div>
@@ -965,7 +993,7 @@
       </div>
       <div class="card inst-sectie" data-inst="importeren" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
-          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, inkoop, verkoop, btw</span>.
+          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, inkoop, verkoop, btw</span>.
           Bestaande SKU's worden bijgewerkt.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
@@ -1049,6 +1077,14 @@
           <label>Bestelaantal</label>
           <input class="field" type="number" id="artBestel" value="0" min="0" step="1">
           <div class="hint">Standaard aantal voor de bestellijst</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label>Aantal per verpakking</label>
+          <input class="field" type="number" id="artVerpakking" value="0" min="0" step="1" placeholder="0">
+          <div class="hint">Bijvoorbeeld 6 rollen tape per doos, of 25 dozen per pallet.
+            Bij het boeken kun je dan kiezen: losse stuks of verpakkingen. Laat 0 staan als dat niet speelt.</div>
         </div>
       </div>
 
@@ -1962,9 +1998,9 @@ const ART_VAKKEN = {
   sku:"#artSku", naam:"#artNaam", barcode:"#artBarcode", magazijn:"#artMag",
   stelling:"#artStel", vak:"#artVak", min:"#artMin", aantal:"#artAantal",
   eenheid:"#artEenheid", leverancier:"#artLev", bestelaantal:"#artBestel",
-  inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
+  verpakking:"#artVerpakking", inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
 };
-const BOEK_VAKKEN = { aantal:"#boekAantal" };
+const BOEK_VAKKEN = { aantal:"#boekAantal", verpakkingen:"#boekAantal", magazijn:"#boekNaarMag" };
 
 function wisVeldFouten(vakken){
   Object.values(vakken).forEach(sel => {
@@ -2240,6 +2276,7 @@ function openArtikel(id){
   $("#artEenheid").value = a ? (a.eenheid||"stuks") : "stuks";
   vulLevSelect("#artLev", a ? (a.leverancierId||"") : "");
   $("#artBestel").value  = a ? (a.bestelaantal||0) : 0;
+  $("#artVerpakking").value = a ? (a.verpakking||0) : 0;
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
   $("#artBtw").value     = String(a ? btwVan(a) : BTW_STD);
@@ -2311,6 +2348,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     eenheid:   $("#artEenheid").value.trim() || "stuks",
     leverancierId: $("#artLev").value,
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
+    verpakking:   Math.max(0, Math.floor(Number($("#artVerpakking").value)||0)),
     inkoop:   prijsUit("#artInkoop"),
     verkoop:  prijsUit("#artVerkoop"),
     btw:      Number($("#artBtw").value),
@@ -2461,6 +2499,7 @@ async function openDetail(id){
             (l.telefoon ? `<div style="font-size:12px;color:var(--text-dim)">${esc(l.telefoon)}</div>` : "");
         })())}
         ${veld("Bestelaantal", a.bestelaantal || "—")}
+        ${veld("Per verpakking", a.verpakking ? `${a.verpakking} ${esc(a.eenheid || "stuks")}` : "—")}
       </div>
     </div>
 
@@ -2964,25 +3003,80 @@ $("#boekArtikel").addEventListener("change", () => { $("#boekArtikel").size = 1;
 
 function boekType(){ return (document.querySelector('input[name="mtype"]:checked')||{}).value || "in"; }
 
+/* Boek je losse stuks of hele verpakkingen? */
+function boekEenheid(){
+  return (document.querySelector('input[name="boekeenheid"]:checked') || {}).value || "los";
+}
+
+/* Hoeveel stuks worden er straks geboekt? */
+function boekStuks(a){
+  const n = Math.max(0, Math.floor(Number($("#boekAantal").value) || 0));
+  if(a && a.verpakking && boekEenheid() === "verpakking") return n * a.verpakking;
+  return n;
+}
+
 function tekenBoekPreview(){
   const a = db.artikelen.find(x => x.id === $("#boekArtikel").value);
   const box = $("#boekPreview");
-  $("#lblAantal").textContent = boekType() === "correctie" ? "Nieuwe telling" : "Aantal";
-  if(!a){ box.innerHTML = ""; return; }
-  const n = Math.max(0, Math.floor(Number($("#boekAantal").value)||0));
   const t = boekType();
+  const verplaatsen = t === "verplaatsing";
+
+  /* velden tonen die bij dit type horen */
+  $("#boekAantalVak").style.display = verplaatsen ? "none" : "";
+  $("#boekNaarVak").style.display   = verplaatsen ? "" : "none";
+  $("#lblNaarMag").textContent  = lbl("lbMagazijn");
+  $("#lblNaarStel").textContent = lbl("lbStelling");
+  $("#lblNaarVak").textContent  = lbl("lbVak");
+
+  const perVerpakking = !!(a && a.verpakking > 0);
+  $("#boekEenheidKeuze").style.display = perVerpakking && !verplaatsen ? "" : "none";
+  if(perVerpakking) $("#lblVerpakking").textContent = `Verpakkingen van ${a.verpakking}`;
+  if(!perVerpakking){
+    const los = document.querySelector('input[name="boekeenheid"][value="los"]');
+    if(los) los.checked = true;
+  }
+  $("#lblAantal").textContent = verplaatsen ? "Aantal"
+    : t === "correctie" ? "Nieuwe telling"
+    : boekEenheid() === "verpakking" ? "Aantal verpakkingen" : "Aantal";
+
+  if(!a){ box.innerHTML = ""; return; }
+
+  if(verplaatsen){
+    const nieuw = [$("#boekNaarMag").value.trim(), $("#boekNaarStel").value.trim(),
+                   $("#boekNaarVakInp").value.trim()].filter(x => x !== "").join("-");
+    box.innerHTML = `<div class="preview">
+      <div class="nm">${esc(a.naam)}</div>
+      <div class="meta">${esc(a.sku)} · ${a.aantal} ${esc(a.eenheid||"")} · min. ${a.min||0}</div>
+      <div class="calc"><span class="loc">${esc(locatie(a))}</span><span class="arrow">→</span>
+        <span class="loc" style="color:var(--accent-tekst)">${nieuw ? esc(nieuw) : "…"}</span></div>
+      <div class="meta" style="text-align:center;margin-top:6px">Het aantal en de voorraadwaarde blijven gelijk.</div>
+    </div>`;
+    return;
+  }
+
+  const n = boekStuks(a);
   const naar = t === "in" ? a.aantal + n : t === "uit" ? a.aantal - n : n;
   const proef = Object.assign({}, a, {aantal: naar});
   const kleur = naar < 0 ? "bad" : status(proef) === "out" ? "bad" : status(proef) === "low" ? "warn" : "";
+  const dozen = Math.max(0, Math.floor(Number($("#boekAantal").value) || 0));
+  const omrekening = perVerpakking && boekEenheid() === "verpakking" && dozen > 0
+    ? `<div class="meta" style="text-align:center;margin-top:6px">
+         ${dozen} verpakking${dozen === 1 ? "" : "en"} × ${a.verpakking} =
+         <strong>${n} ${esc(a.eenheid || "stuks")}</strong></div>`
+    : "";
   box.innerHTML = `<div class="preview">
     <div class="nm">${esc(a.naam)}</div>
-    <div class="meta">${esc(a.sku)} · locatie ${esc(locatie(a))} · min. ${a.min||0}</div>
+    <div class="meta">${esc(a.sku)} · locatie ${esc(locatie(a))} · min. ${a.min||0}${
+      a.verpakking ? ` · ${a.verpakking} per verpakking` : ""}</div>
     <div class="calc"><span>${a.aantal}</span><span class="arrow">→</span><span class="to ${kleur}">${naar}</span>
       <span style="font-size:13px;color:var(--text-dim);font-weight:400">${esc(a.eenheid||"")}</span></div>
+    ${omrekening}
   </div>`;
 }
-["#boekArtikel","#boekAantal"].forEach(s => $(s).addEventListener("input", tekenBoekPreview));
+["#boekArtikel","#boekAantal","#boekNaarMag","#boekNaarStel","#boekNaarVakInp"]
+  .forEach(s => $(s).addEventListener("input", tekenBoekPreview));
 $$('input[name="mtype"]').forEach(r => r.addEventListener("change", tekenBoekPreview));
+$$('input[name="boekeenheid"]').forEach(r => r.addEventListener("change", tekenBoekPreview));
 $("#minA").addEventListener("click", () => {
   const i = $("#boekAantal"); i.value = Math.max(0, (Number(i.value)||0) - 1); tekenBoekPreview();
 });
@@ -3011,16 +3105,36 @@ $("#btnBoek").addEventListener("click", async () => {
 
   const a = db.artikelen.find(x => x.id === $("#boekArtikel").value);
   if(!a) return fout("Kies eerst een artikel.");
-  const ruw = $("#boekAantal").value.trim();
-  const n = Number(ruw.replace(",", "."));
-  if(ruw === "" || !Number.isFinite(n)) return fout("Vul een aantal in.", "aantal");
-  if(n < 0) return fout("Het aantal kan niet negatief zijn.", "aantal");
-  if(!Number.isInteger(n)) return fout("Het aantal moet een heel getal zijn — halve stuks bestaan niet.", "aantal");
   const t = boekType();
-  if(t !== "correctie" && n === 0) return fout("Het aantal moet groter dan 0 zijn.", "aantal");
-  if(t === "uit" && n > a.aantal)
-    return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. ` +
-                `Gebruik een correctie als de telling niet klopt.`, "aantal");
+
+  /* --- verplaatsen: geen aantal, wel een nieuwe plek --- */
+  let verzoek;
+  if(t === "verplaatsing"){
+    const naarLocatie = {
+      magazijn: $("#boekNaarMag").value.trim(),
+      stelling: $("#boekNaarStel").value.trim(),
+      vak:      $("#boekNaarVakInp").value.trim()
+    };
+    const nieuw = [naarLocatie.magazijn, naarLocatie.stelling, naarLocatie.vak]
+      .filter(x => x !== "").join("-");
+    if(!nieuw) return fout("Vul in waar het artikel naartoe gaat.", "magazijn");
+    if(nieuw === locatie(a)) return fout("Dat is de plek waar het artikel al ligt.", "magazijn");
+    verzoek = { artikelId: a.id, type: t, naarLocatie, notitie: $("#boekNotitie").value.trim() };
+  }else{
+    const ruw = $("#boekAantal").value.trim();
+    const n = Number(ruw.replace(",", "."));
+    if(ruw === "" || !Number.isFinite(n)) return fout("Vul een aantal in.", "aantal");
+    if(n < 0) return fout("Het aantal kan niet negatief zijn.", "aantal");
+    if(!Number.isInteger(n)) return fout("Het aantal moet een heel getal zijn — halve stuks bestaan niet.", "aantal");
+    if(t !== "correctie" && n === 0) return fout("Het aantal moet groter dan 0 zijn.", "aantal");
+    const stuks = boekStuks(a);
+    if(t === "uit" && stuks > a.aantal)
+      return fout(`Er liggen maar ${a.aantal} ${a.eenheid||"stuks"} van dit artikel. ` +
+                  `Gebruik een correctie als de telling niet klopt.`, "aantal");
+    verzoek = boekEenheid() === "verpakking" && a.verpakking
+      ? { artikelId: a.id, type: t, verpakkingen: n, notitie: $("#boekNotitie").value.trim() }
+      : { artikelId: a.id, type: t, aantal: n, notitie: $("#boekNotitie").value.trim() };
+  }
 
   /* Het nieuwe aantal wordt op de server uitgerekend. Boekt een collega op
      hetzelfde moment, dan tellen beide boekingen mee. */
@@ -3028,10 +3142,7 @@ $("#btnBoek").addEventListener("click", async () => {
   knop.disabled = true;
   let r;
   try{
-    r = naSchrijven(await api("api/boekingen", { method:"POST", body: {
-      artikelId: a.id, type: t, aantal: n,
-      notitie: $("#boekNotitie").value.trim()
-    }}));
+    r = naSchrijven(await api("api/boekingen", { method:"POST", body: verzoek }));
   }catch(ex){
     knop.disabled = false;
     // voorraad kan intussen veranderd zijn door een collega: scherm bijwerken
@@ -3044,19 +3155,25 @@ $("#btnBoek").addEventListener("click", async () => {
   zetMutatie(r.mutatie);
   const bij = r.artikel;
 
-  const woord = t === "in" ? "ingeboekt" : t === "uit" ? "uitgeboekt" : "gecorrigeerd";
-  toast(`${bij.naam} ${woord} — nieuwe voorraad ${bij.aantal}`, "ok");
+  const woord = t === "in" ? "ingeboekt" : t === "uit" ? "uitgeboekt"
+              : t === "verplaatsing" ? "verplaatst" : "gecorrigeerd";
+  toast(t === "verplaatsing"
+    ? `${bij.naam} verplaatst naar ${locatie(bij)}`
+    : `${bij.naam} ${woord} — nieuwe voorraad ${bij.aantal}`, "ok");
   if(status(bij) === "out")      toast(`Let op: ${bij.naam} is nu niet meer op voorraad.`, "err", 5000);
   else if(status(bij) === "low") toast(`Let op: ${bij.naam} zit onder de minimumvoorraad (${bij.min}).`, "warn", 5000);
 
   $("#boekAantal").value = 1;
   $("#boekNotitie").value = "";
+  ["#boekNaarMag","#boekNaarStel","#boekNaarVakInp"].forEach(sel => { $(sel).value = ""; });
   alles(); vulBoekSelect(bij.id); tekenBoekPreview();
 });
 
 function mutRij(m, kolommen){
-  const tag = m.type === "in" ? "type-in" : m.type === "uit" ? "type-uit" : "type-cor";
-  const lbl = m.type === "in" ? "In" : m.type === "uit" ? "Uit" : "Correctie";
+  const tag = m.type === "in" ? "type-in" : m.type === "uit" ? "type-uit"
+            : m.type === "verplaatsing" ? "type-verp" : "type-cor";
+  const lbl = m.type === "in" ? "In" : m.type === "uit" ? "Uit"
+            : m.type === "verplaatsing" ? "Verplaatst" : "Correctie";
   const d = m.naar - m.van;
   const dc = d > 0 ? "p" : d < 0 ? "n" : "";
   const teken = d > 0 ? "+" : "";
@@ -3073,11 +3190,17 @@ function mutRij(m, kolommen){
     sku:     `<td class="mono sku">${esc(m.sku)}</td>`,
     artikel: `<td>${esc(m.naam)}</td>`,
     type:    `<td><span class="type-tag ${tag}">${lbl}</span>${merk}</td>`,
-    aantal:  `<td class="num"><span class="delta ${dc}">${teken}${d}</span></td>`,
+    aantal:  m.type === "verplaatsing"
+      ? `<td class="num" style="color:var(--text-dim)">${m.aantal} <span style="font-size:11px">verpl.</span></td>`
+      : `<td class="num"><span class="delta ${dc}">${teken}${d}</span></td>`,
     van:     `<td class="num" style="color:var(--text-dim)">${m.van}</td>`,
     naar:    `<td class="num"><strong>${m.naar}</strong></td>`,
     door:    `<td style="color:var(--text-dim)">${esc(m.door)}</td>`,
-    notitie: `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
+    notitie: m.type === "verplaatsing"
+      ? `<td style="font-size:13px"><span class="loc-pijl"><span class="loc">${esc(m.vanLocatie||"—")}</span> →
+         <span class="loc">${esc(m.naarLocatie||"—")}</span></span>${
+         m.notitie ? `<div style="color:var(--text-dim);margin-top:3px">${esc(m.notitie)}</div>` : ""}</td>`
+      : `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
   };
   return `<tr data-mutatie="${esc(m.id)}"${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
          kolommen.map(k => c[k]).join("") + "</tr>";
@@ -3098,7 +3221,10 @@ function tekenDash(){
   const out = arts.filter(a => status(a) === "out");
   const low = arts.filter(a => status(a) === "low");
   const stuks = arts.reduce((s,a) => s + (Number(a.aantal)||0), 0);
-  const vandaag = db.mutaties.filter(m => new Date(m.tijd).toDateString() === new Date().toDateString()).length;
+  const vanVandaag = db.mutaties.filter(m => new Date(m.tijd).toDateString() === new Date().toDateString());
+  /* Een verplaatsing is geen in- of uitgaande beweging: die telt apart. */
+  const vandaag = vanVandaag.filter(m => m.type !== "verplaatsing").length;
+  const verplaatst = vanVandaag.length - vandaag;
 
   const wTot = totaleWaarde();
   $("#dashStats").innerHTML = `
@@ -3112,7 +3238,8 @@ function tekenDash(){
     <div class="stat w"><div class="lbl">Onder minimum</div><div class="val">${low.length}</div>
       <div class="note">${low.length ? "bijna op" : "geen waarschuwingen"}</div></div>
     <div class="stat g"><div class="lbl">Mutaties vandaag</div><div class="val">${vandaag}</div>
-      <div class="note">${db.mutaties.length} in totaal</div></div>`;
+      <div class="note">${verplaatst ? `${verplaatst} verplaatsing${verplaatst === 1 ? "" : "en"} · ` : ""}${
+        db.mutatiesTotaal.toLocaleString("nl-NL")} in totaal</div></div>`;
 
   const alerts = [...out, ...low];
   $("#dashAlerts").innerHTML = alerts.length
@@ -3620,9 +3747,9 @@ function exportCsv(){
   if(!db.artikelen.length) return toast("Geen artikelen om te exporteren", "warn");
   download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
     naarCsv(["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
-             "leverancier","bestelaantal","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
+             "leverancier","bestelaantal","verpakking","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
       db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
-        a.leverancier,a.bestelaantal,
+        levNaam(a),a.bestelaantal,a.verpakking || "",
         a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
         a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
         btwVan(a), waardeVan(a) || "",
@@ -3711,6 +3838,7 @@ $("#fileCsv").addEventListener("change", e => {
         barcode:     (rij[idx("barcode")]||"").trim(),
         leverancier: (rij[idx("leverancier")]||"").trim(),
         bestelaantal:getal(rij[idx("bestelaantal")]),
+        verpakking:  getal(rij[idx("verpakking")]),
         inkoop:      bedrag(rij[idx("inkoop")]),
         verkoop:     bedrag(rij[idx("verkoop")]),
         btw:         [0,9,21].includes(Number(rij[idx("btw")])) ? Number(rij[idx("btw")]) : BTW_STD
@@ -3732,10 +3860,10 @@ $("#fileCsv").addEventListener("change", e => {
 
 $("#btnTemplate").addEventListener("click", () => {
   download("stakkx-voorbeeld.csv",
-    naarCsv(["sku","naam","magazijn","stelling","vak","aantal","min","eenheid","barcode","leverancier","bestelaantal","inkoop","verkoop","btw"],
-    [["SF-1001","Kartonnen doos 40x30x30","A","12","3","250","50","stuks","8712345678904","Verpakking BV","500","0,85","1,95","21"],
-     ["SF-1002","Tape transparant 50mm","A","12","4","18","24","rollen","8712345678911","Verpakking BV","72","1,20","2,75","21"],
-     ["SF-1003","Pallet europallet","B","1","1","64","20","stuks","","Houthandel Jansen","40","12,50","24,95","21"]]),
+    naarCsv(["sku","naam","magazijn","stelling","vak","aantal","min","eenheid","barcode","leverancier","bestelaantal","verpakking","inkoop","verkoop","btw"],
+    [["SF-1001","Kartonnen doos 40x30x30","A","12","3","250","50","stuks","8712345678904","Verpakking BV","500","25","0,85","1,95","21"],
+     ["SF-1002","Tape transparant 50mm","A","12","4","18","24","rollen","8712345678911","Verpakking BV","72","6","1,20","2,75","21"],
+     ["SF-1003","Pallet europallet","B","1","1","64","20","stuks","","Houthandel Jansen","40","0","12,50","24,95","21"]]),
     "text/csv;charset=utf-8");
   toast("Voorbeeldbestand gedownload", "ok");
 });

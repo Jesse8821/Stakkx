@@ -263,6 +263,15 @@ const MIGRATIES = [
          zien in plaats van het stilletjes te doen. */
       if(verslag.length) zetMeta("leveranciersSamengevoegd", JSON.stringify(verslag));
     }
+  },
+  {
+    v: 7,
+    naam: "verplaatsen tussen locaties en aantal per verpakking",
+    doe(){
+      kolomErbij("mutaties", "van_locatie",  "van_locatie TEXT");
+      kolomErbij("mutaties", "naar_locatie", "naar_locatie TEXT");
+      kolomErbij("artikelen", "verpakking",  "verpakking INTEGER NOT NULL DEFAULT 0");
+    }
   }
 ];
 
@@ -403,7 +412,7 @@ function uid(){
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
   besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd, leverancier_id`;
+  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -411,6 +420,7 @@ function rijNaarArtikel(r){
     id: r.id, sku: r.sku, naam: r.naam, barcode: r.barcode,
     magazijn: r.magazijn, stelling: r.stelling, vak: r.vak,
     aantal: r.aantal, min: r.min, eenheid: r.eenheid,
+    verpakking: Number(r.verpakking) || 0,
     leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
     inkoop:  r.inkoop  === null ? "" : r.inkoop,
     verkoop: r.verkoop === null ? "" : r.verkoop,
@@ -489,6 +499,7 @@ function velden(v, strikt){
     eenheid:      tekst(v.eenheid).trim() || "stuks",
     leverancier:  tekst(v.leverancier).trim(),
     bestelaantal: nietNeg(v.bestelaantal),
+    verpakking:   nietNeg(v.verpakking),
     inkoop:       bedrag(v.inkoop),
     verkoop:      bedrag(v.verkoop),
     btw:          btwVan(v.btw)
@@ -507,6 +518,7 @@ function velden(v, strikt){
     eenheid:      tekstStrikt(v.eenheid, "eenheid", "de eenheid", 20, false) || "stuks",
     leverancier:  tekstStrikt(v.leverancier, "leverancier", "de leverancier", 80, false),
     bestelaantal: geheelStrikt(v.bestelaantal, "bestelaantal", "Het bestelaantal"),
+    verpakking:   geheelStrikt(v.verpakking, "verpakking", "Het aantal per verpakking"),
     inkoop:       bedragStrikt(v.inkoop, "inkoop", "De inkoopprijs"),
     verkoop:      bedragStrikt(v.verkoop, "verkoop", "De verkoopprijs"),
     btw
@@ -560,10 +572,10 @@ function nieuwArtikel(v, door){
     const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,inkoop,verkoop,btw,aangemaakt)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+       bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.min,
-           w.eenheid, lev.naam, lev.id, w.bestelaantal, w.inkoop, w.verkoop, w.btw, nu());
+           w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.inkoop, w.verkoop, w.btw, nu());
     zetFoto(id, v.foto);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
@@ -584,10 +596,10 @@ function wijzigArtikel(id, v){
     controleer(w, id);
     const lev = bepaalLeverancier(v);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
-      "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, inkoop=?, verkoop=?, btw=?
-      WHERE id=?`)
+      "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
+      inkoop=?, verkoop=?, btw=? WHERE id=?`)
       .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.min, w.eenheid,
-           lev.naam, lev.id, w.bestelaantal, w.inkoop, w.verkoop, w.btw, id);
+           lev.naam, lev.id, w.bestelaantal, w.verpakking, w.inkoop, w.verkoop, w.btw, id);
     zetFoto(id, v.foto);
     bumpVersie();
     return artikel(id);
@@ -794,17 +806,57 @@ function bulkWijzig(ids, wijziging){
    uitgerekend, niet in de browser. Boeken twee mensen tegelijk, dan tellen
    beide boekingen mee in plaats van dat de laatste de eerste overschrijft. */
 
-function boek({ artikelId, type, aantal, door, notitie }){
-  const t = ["in","uit","correctie"].includes(type) ? type : "in";
-  const n = geheelStrikt(aantal, "aantal", "Het aantal");
-  if(t !== "correctie" && n === 0)
-    throw new Fout("Het aantal moet groter dan 0 zijn.", 400, "aantal");
+const BOEK_TYPES = ["in","uit","correctie","verplaatsing"];
+
+function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naarLocatie }){
+  const t = BOEK_TYPES.includes(type) ? type : "in";
 
   return transactie(() => {
-    const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?').get(artikelId);
+    const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd, verpakking, ' +
+                         'magazijn, stelling, vak FROM artikelen WHERE id = ?').get(artikelId);
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     if(r.gearchiveerd)
       throw new Fout(`"${r.naam}" is gearchiveerd. Zet het artikel eerst weer op actief als je erop wilt boeken.`, 409);
+
+    /* --- verplaatsen: het aantal blijft gelijk, alleen de plek verandert --- */
+    if(t === "verplaatsing"){
+      const oud = [r.magazijn, r.stelling, r.vak].filter(x => String(x||"").trim() !== "").join("-") || "—";
+      const w = naarLocatie && typeof naarLocatie === "object" ? naarLocatie : {};
+      const mag  = tekstStrikt(w.magazijn, "magazijn", "het magazijn", 24, false);
+      const stel = tekstStrikt(w.stelling, "stelling", "de stelling", 24, false);
+      const vak  = tekstStrikt(w.vak, "vak", "het vak", 24, false);
+      const nieuw = [mag, stel, vak].filter(x => x !== "").join("-");
+      if(!nieuw) throw new Fout("Vul in waar het artikel naartoe gaat.", 400, "magazijn");
+      if(nieuw === oud) throw new Fout("Dat is de plek waar het artikel al ligt.", 400, "magazijn");
+
+      db.prepare("UPDATE artikelen SET magazijn = ?, stelling = ?, vak = ? WHERE id = ?")
+        .run(mag, stel, vak, artikelId);
+      const mutatie = schrijfMutatie({
+        artikelId, sku: r.sku, naam: r.naam, type: t,
+        aantal: r.aantal, van: r.aantal, naar: r.aantal,
+        door: tekst(door) || "—", notitie: tekst(notitie).trim(),
+        vanLocatie: oud, naarLocatie: nieuw
+      });
+      bumpVersie();
+      return { artikel: artikel(artikelId), mutatie };
+    }
+
+    /* --- in, uit of correctie --- */
+    /* Boeken per verpakking: de server rekent het om, zodat er geen twijfel
+       over kan bestaan hoeveel stuks er geboekt zijn. */
+    let n, uitleg = "";
+    const dozen = geheelStrikt(verpakkingen, "verpakkingen", "Het aantal verpakkingen");
+    if(dozen > 0){
+      if(!r.verpakking)
+        throw new Fout(`Bij "${r.naam}" staat niet hoeveel er in een verpakking zit. ` +
+                       `Vul dat eerst in bij het artikel.`, 400, "verpakkingen");
+      n = dozen * r.verpakking;
+      uitleg = `${dozen} verpakking${dozen === 1 ? "" : "en"} van ${r.verpakking}`;
+    }else{
+      n = geheelStrikt(aantal, "aantal", "Het aantal");
+    }
+    if(t !== "correctie" && n === 0)
+      throw new Fout("Het aantal moet groter dan 0 zijn.", 400, "aantal");
 
     const van = r.aantal;
     if(t === "uit" && n > van)
@@ -814,10 +866,12 @@ function boek({ artikelId, type, aantal, door, notitie }){
     const naar = t === "in" ? van + n : t === "uit" ? van - n : n;
     db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, artikelId);
 
+    const eigen = tekst(notitie).trim();
     const mutatie = schrijfMutatie({
       artikelId, sku: r.sku, naam: r.naam, type: t,
       aantal: t === "correctie" ? Math.abs(naar - van) : n,
-      van, naar, door: tekst(door) || "—", notitie: tekst(notitie).trim()
+      van, naar, door: tekst(door) || "—",
+      notitie: uitleg ? (eigen ? `${uitleg} — ${eigen}` : uitleg) : eigen
     });
     bumpVersie();
     return { artikel: artikel(artikelId), mutatie };
@@ -864,12 +918,14 @@ function schrijfMutatie(m){
     artikelId: m.artikelId || null, sku: tekst(m.sku), naam: tekst(m.naam),
     type: m.type, aantal: geheel(m.aantal), van: geheel(m.van), naar: geheel(m.naar),
     door: tekst(m.door) || "—", notitie: tekst(m.notitie), tijd: m.tijd || nu(),
-    terugdraaiingVan: m.terugdraaiingVan || null
+    terugdraaiingVan: m.terugdraaiingVan || null,
+    vanLocatie: m.vanLocatie || null, naarLocatie: m.naarLocatie || null
   };
-  db.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd,terugdraaiing_van) " +
-             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+  db.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd," +
+             "terugdraaiing_van,van_locatie,naar_locatie) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run(rij.id, rij.nr, rij.artikelId, rij.sku, rij.naam, rij.type, rij.aantal,
-         rij.van, rij.naar, rij.door, rij.notitie, rij.tijd, rij.terugdraaiingVan);
+         rij.van, rij.naar, rij.door, rij.notitie, rij.tijd, rij.terugdraaiingVan,
+         rij.vanLocatie, rij.naarLocatie);
   return rij;
 }
 
@@ -878,7 +934,8 @@ function rijNaarMutatie(r){
            aantal: r.aantal, van: r.van, naar: r.naar, door: r.door,
            notitie: r.notitie, tijd: r.tijd,
            terugdraaiingVan: r.terugdraaiing_van || null,
-           teruggedraaidDoor: r.teruggedraaid_door || null };
+           teruggedraaidDoor: r.teruggedraaid_door || null,
+           vanLocatie: r.van_locatie || "", naarLocatie: r.naar_locatie || "" };
 }
 
 function mutaties(limiet, offset){
@@ -908,7 +965,7 @@ const MUT_SORTEER = {
 
 function zoekMutaties({ zoek, type, door, sorteer, aflopend, limiet, offset } = {}){
   const waar = [], waarden = [];
-  if(["in","uit","correctie"].includes(type)){ waar.push("type = ?"); waarden.push(type); }
+  if(BOEK_TYPES.includes(type)){ waar.push("type = ?"); waarden.push(type); }
   const wie = tekst(door).trim();
   if(wie){ waar.push("trim(door) = ?"); waarden.push(wie); }
   const q = tekst(zoek).trim();
@@ -959,6 +1016,26 @@ function draaiTerug(id, { door, notitie } = {}){
     if(!a) throw new Fout("Het artikel van deze mutatie bestaat niet meer.", 404);
     if(a.gearchiveerd)
       throw new Fout(`"${a.naam}" is gearchiveerd. Zet het artikel eerst weer op actief.`, 409);
+
+    /* Een verplaatsing draaien we terug door het artikel terug te leggen. */
+    if(r.type === "verplaatsing"){
+      const terug = tekst(r.van_locatie);
+      const delen = terug === "—" ? ["","",""] : terug.split("-");
+      db.prepare("UPDATE artikelen SET magazijn = ?, stelling = ?, vak = ? WHERE id = ?")
+        .run(delen[0] || "", delen[1] || "", delen[2] || "", a.id);
+      const redenV = tekst(notitie).trim();
+      const nieuwV = schrijfMutatie({
+        artikelId: a.id, sku: a.sku, naam: a.naam, type: "verplaatsing",
+        aantal: a.aantal, van: a.aantal, naar: a.aantal,
+        door: tekst(door) || "—",
+        notitie: `Terugdraaiing van mutatie #${r.nr}` + (redenV ? ` — ${redenV}` : ""),
+        terugdraaiingVan: r.id,
+        vanLocatie: tekst(r.naar_locatie), naarLocatie: terug
+      });
+      db.prepare("UPDATE mutaties SET teruggedraaid_door = ? WHERE id = ?").run(nieuwV.id, r.id);
+      bumpVersie();
+      return { artikel: artikel(a.id), mutatie: nieuwV, origineel: mutatie(r.id) };
+    }
 
     /* We halen precies het verschil van de oorspronkelijke boeking er weer af
        (of tellen het erbij op). Zijn er daarna nog boekingen geweest, dan
@@ -1363,9 +1440,9 @@ function importeerBackup(p){
 
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie,
+       bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie,
        gearchiveerd,gearchiveerd_tijd)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -1386,7 +1463,7 @@ function importeerBackup(p){
       const b = a.besteld && typeof a.besteld === "object" ? a.besteld : null;
       const lev = bepaalLeverancier(a);
       inA.run(id, sku, w.naam || sku, w.barcode, w.magazijn, w.stelling, w.vak,
-              nietNeg(a.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
+              nietNeg(a.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
               w.inkoop, w.verkoop, w.btw, tekst(a.aangemaakt) || nu(),
               b ? (tekst(b.tijd) || nu()) : null,
               b ? tekst(b.door) : null,
@@ -1398,8 +1475,8 @@ function importeerBackup(p){
     }
 
     const inM = db.prepare("INSERT OR IGNORE INTO mutaties" +
-      "(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd,terugdraaiing_van,teruggedraaid_door) " +
-      "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      "(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd,terugdraaiing_van,teruggedraaid_door," +
+      "van_locatie,naar_locatie) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     /* Oude back-ups kennen nog geen mutatienummers; die delen we hier alsnog
        uit, op volgorde van de lijst. */
     const mutLijst = Array.isArray(p.mutaties) ? p.mutaties : [];
@@ -1410,10 +1487,11 @@ function importeerBackup(p){
       hoogsteNr = Math.max(hoogsteNr, nr);
       inM.run(tekst(m.id) || uid(), nr, idKaart.get(tekst(m.artikelId)) || null,
               tekst(m.sku), tekst(m.naam),
-              ["in","uit","correctie"].includes(m.type) ? m.type : "in",
+              BOEK_TYPES.includes(m.type) ? m.type : "in",
               geheel(m.aantal), geheel(m.van), geheel(m.naar),
               tekst(m.door) || "—", tekst(m.notitie), tekst(m.tijd) || nu(),
-              tekst(m.terugdraaiingVan) || null, tekst(m.teruggedraaidDoor) || null);
+              tekst(m.terugdraaiingVan) || null, tekst(m.teruggedraaidDoor) || null,
+              tekst(m.vanLocatie) || null, tekst(m.naarLocatie) || null);
     }
     zetMeta("mutnr", hoogsteNr);
 
@@ -1488,10 +1566,10 @@ function importeerRijen(rijen){
       if(best){
         const lev = bepaalLeverancier(r);
         db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
-          aantal=?, "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, inkoop=?, verkoop=?, btw=?
-          WHERE id=?`)
+          aantal=?, "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
+          inkoop=?, verkoop=?, btw=? WHERE id=?`)
           .run(w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
-               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
+               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
                w.inkoop, w.verkoop, w.btw, best.id);
         bij++;
       }else{
@@ -1499,10 +1577,10 @@ function importeerRijen(rijen){
         const lev = bepaalLeverancier(r);
         db.prepare(`INSERT INTO artikelen
           (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-           bestelaantal,inkoop,verkoop,btw,aangemaakt)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+           bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(id, w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
-               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal,
+               nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
                w.inkoop, w.verkoop, w.btw, nu());
         zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
         nieuw++;
@@ -1534,7 +1612,7 @@ function wis(wat){
 }
 
 module.exports = {
-  open, sluit, handle, STD_INST, MUT_VENSTER, Fout,
+  open, sluit, handle, STD_INST, MUT_VENSTER, BOEK_TYPES, Fout,
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,

@@ -675,6 +675,86 @@ await test("bulkacties: alleen de selectie exporteren", async () => {
   await pagina.click("#vrdBalkNiets");
 });
 
+await test("verplaatsen verandert de locatie en niet het aantal", async () => {
+  await naar(pagina, "voorraad");
+  const id = await pagina.evaluate(() => db.artikelen.find(a => !a.gearchiveerd).id);
+  const voor = await pagina.evaluate(i => {
+    const a = db.artikelen.find(x => x.id === i);
+    return { aantal: a.aantal, locatie: [a.magazijn,a.stelling,a.vak].filter(Boolean).join("-") };
+  }, id);
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", id);
+  await kiesType(pagina, "verplaatsing");
+  await pagina.waitForSelector("#boekNaarVak:visible");
+  eis(!(await pagina.locator("#boekAantalVak").isVisible()), "het aantalveld is niet in beeld bij verplaatsen");
+  await pagina.fill("#boekNaarMag", "Z");
+  await pagina.fill("#boekNaarStel", "9");
+  await pagina.fill("#boekNaarVakInp", "2");
+  eis((await pagina.locator("#boekPreview").textContent()).includes("Z-9-2"), "het voorbeeld toont de nieuwe plek");
+  await pagina.fill("#boekNotitie", "rek was vol");
+  await pagina.click("#btnBoek");
+  await pagina.waitForFunction(i => {
+    const a = db.artikelen.find(x => x.id === i);
+    return a && a.magazijn === "Z" && a.stelling === "9" && a.vak === "2";
+  }, id, { timeout: 8000 });
+  const na = await pagina.evaluate(i => db.artikelen.find(x => x.id === i).aantal, id);
+  eis(na === voor.aantal, `het aantal blijft ${voor.aantal}, kreeg ${na}`);
+
+  await naar(pagina, "historie");
+  await pagina.waitForSelector("#tbodyHist tr[data-mutatie]");
+  const rij = await pagina.locator("#tbodyHist tr[data-mutatie]").first().textContent();
+  eis(rij.includes("Verplaatst"), "eigen label in de historie: " + rij.slice(0, 90));
+  eis(rij.includes(voor.locatie) && rij.includes("Z-9-2"), "beide locaties staan erbij");
+});
+
+await test("verplaatsingen tellen niet mee als in- of uitgaand", async () => {
+  await naar(pagina, "dashboard");
+  await pagina.waitForSelector("#dashStats .stat");
+  const kaart = await pagina.locator("#dashStats .stat").last().textContent();
+  eis(/verplaatsing/.test(kaart), "de teller noemt de verplaatsing apart: " + kaart);
+});
+
+await test("een verplaatsing terugdraaien legt het artikel terug", async () => {
+  await naar(pagina, "historie");
+  await pagina.click("#tbodyHist tr[data-mutatie]:first-child .td-knop");
+  await pagina.waitForSelector("#ovTerugdraai.open");
+  await pagina.click("#tdOk");
+  await pagina.waitForFunction(() => {
+    const a = db.artikelen.find(x => x.magazijn === "Z");
+    return !a;
+  }, null, { timeout: 8000 });
+});
+
+await test("boeken per verpakking rekent de stuks uit", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.click("#btnNieuw");
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNaam", "Tape per doos");
+  await pagina.fill("#artAantal", "0");
+  await pagina.fill("#artVerpakking", "6");
+  await pagina.fill("#artEenheid", "rollen");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"detached" }).catch(() => {});
+  const id = await pagina.evaluate(() => (db.artikelen.find(a => a.naam === "Tape per doos") || {}).id);
+  eis(id, "artikel aangemaakt");
+
+  await naar(pagina, "boeken");
+  await pagina.selectOption("#boekArtikel", id);
+  await kiesType(pagina, "in");
+  await pagina.waitForSelector("#boekEenheidKeuze:visible");
+  await pagina.click('#boekEenheidKeuze label:has(input[value="verpakking"])');
+  await pagina.fill("#boekAantal", "3");
+  const voorbeeld = await pagina.locator("#boekPreview").textContent();
+  eis(/3 verpakkingen × 6 = 18 rollen/.test(voorbeeld.replace(/\s+/g," ")),
+      "het voorbeeld rekent het om: " + voorbeeld.replace(/\s+/g," ").slice(0,120));
+  await pagina.click("#btnBoek");
+  await pagina.waitForFunction(i => (db.artikelen.find(a => a.id === i) || {}).aantal === 18, id, { timeout: 8000 });
+  await naar(pagina, "historie");
+  await pagina.waitForSelector("#tbodyHist tr[data-mutatie]");
+  const rij = await pagina.locator("#tbodyHist tr[data-mutatie]").first().textContent();
+  eis(rij.includes("3 verpakkingen van 6"), "de historie legt uit hoe het geboekt is: " + rij.slice(0,110));
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");
