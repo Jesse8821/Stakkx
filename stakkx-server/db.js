@@ -27,7 +27,9 @@ const STD_INST = {
   lbMagazijn: "Magazijn",
   lbStelling: "Stelling",
   lbVak: "Vak",
-  sessieUren: 8            // na hoeveel uur zonder werken je opnieuw moet inloggen
+  sessieUren: 8,           // na hoeveel uur zonder werken je opnieuw moet inloggen
+  bestelExport: false,     // elke dag een bestellijst-bestand wegschrijven?
+  bestelExportTijd: "07:30"
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -1064,6 +1066,169 @@ function draaiTerug(id, { door, notitie } = {}){
   });
 }
 
+/* ---------------- Bestellijst ----------------
+   Wat staat er onder of op het minimum? Dezelfde berekening als op het
+   scherm, maar dan op de server — zodat een dagelijks bestand en een vaste
+   link precies hetzelfde laten zien. */
+function bestellijst(){
+  const arts = artikelen().filter(a => !a.gearchiveerd);
+  const levs = new Map(leveranciers().map(l => [l.id, l]));
+  return arts
+    .filter(a => {
+      const n = Number(a.aantal) || 0, m = Number(a.min) || 0;
+      return n <= 0 || (m > 0 && n <= m);
+    })
+    .map(a => {
+      const tekort = Math.max(0, (Number(a.min) || 0) - (Number(a.aantal) || 0));
+      const bestellen = Math.max(Number(a.bestelaantal) || 0, tekort, a.aantal <= 0 ? 1 : 0);
+      const l = a.leverancierId ? levs.get(a.leverancierId) : null;
+      return {
+        sku: a.sku, naam: a.naam, locatie: [a.magazijn, a.stelling, a.vak].filter(Boolean).join("-"),
+        aantal: a.aantal, min: a.min, eenheid: a.eenheid, bestellen,
+        leverancier: l ? l.naam : (a.leverancier || ""),
+        klantnummer: l ? l.klantnummer : "",
+        levertijd: l ? l.levertijd : 0,
+        besteld: !!a.besteld,
+        status: a.aantal <= 0 ? "niet op voorraad" : "laag"
+      };
+    })
+    .sort((x, y) => (x.besteld ? 1 : 0) - (y.besteld ? 1 : 0)
+                 || x.leverancier.localeCompare(y.leverancier, "nl")
+                 || x.naam.localeCompare(y.naam, "nl"));
+}
+
+/* ---------------- Cijfers over tijd ----------------
+   De historie vertelt hoe de voorraad zich ontwikkeld heeft. We rekenen van
+   nu terug: neem de stand van vandaag en draai de mutaties één voor één
+   terug, dan weet je de stand op elke dag daarvoor.
+
+   Let op: we rekenen met de inkoopprijs zoals die NU is. Oude prijzen worden
+   niet bewaard, dus dit laat zien hoe de hoeveelheid zich ontwikkelde,
+   gewaardeerd tegen de prijs van vandaag. */
+
+function dagSleutel(iso){ return String(iso).slice(0, 10); }
+
+function waardeVerloop(maanden){
+  const m = Math.min(Math.max(geheel(maanden) || 6, 1), 24);
+  const nuMs = Date.now();
+  const startMs = nuMs - m * 30.44 * 24 * 3600 * 1000;
+
+  const arts = db.prepare('SELECT id, aantal, inkoop FROM artikelen').all();
+  const prijs = new Map();
+  let totaal = 0, stuks = 0;
+  for(const a of arts){
+    const p = Number(a.inkoop) || 0;
+    prijs.set(a.id, p);
+    totaal += p * a.aantal;
+    stuks  += a.aantal;
+  }
+
+  /* Mutaties van nieuw naar oud. Een verplaatsing verandert het aantal niet,
+     dus die valt vanzelf weg (van en naar zijn gelijk). */
+  const muts = db.prepare(
+    "SELECT artikel_id, van, naar, tijd FROM mutaties WHERE artikel_id IS NOT NULL " +
+    "AND tijd >= ? ORDER BY tijd DESC, rowid DESC").all(new Date(startMs).toISOString());
+
+  const dagen = Math.ceil((nuMs - startMs) / (24 * 3600 * 1000));
+  const stap = Math.max(1, Math.ceil(dagen / 90));      // hoogstens ~90 punten
+  const punten = [];
+  let i = 0;
+  for(let d = 0; d <= dagen; d += stap){
+    const eind = new Date(nuMs - d * 24 * 3600 * 1000);
+    eind.setHours(23, 59, 59, 999);
+    const grens = eind.toISOString();
+    while(i < muts.length && muts[i].tijd > grens){
+      const p = prijs.get(muts[i].artikel_id);
+      const verschil = muts[i].naar - muts[i].van;
+      if(p !== undefined) totaal -= p * verschil;
+      stuks -= verschil;
+      i++;
+    }
+    punten.push({ dag: dagSleutel(eind.toISOString()), waarde: Math.round(totaal * 100) / 100, stuks });
+  }
+  punten.reverse();
+  return { maanden: m, punten };
+}
+
+/* Verbruik van één artikel: hoeveel er per week (of per maand) is uitgeboekt,
+   plus het gemiddelde per dag. Daarmee kan de app een minimumvoorraad
+   voorstellen die op je eigen cijfers gebaseerd is. */
+function verbruik(artikelId, maanden){
+  const m = Math.min(Math.max(geheel(maanden) || 6, 1), 24);
+  const start = new Date(Date.now() - m * 30.44 * 24 * 3600 * 1000);
+  const a = db.prepare('SELECT id, aangemaakt, "min", eenheid, leverancier_id FROM artikelen WHERE id = ?')
+              .get(tekst(artikelId));
+  if(!a) throw new Fout("Dit artikel bestaat niet (meer).", 404);
+
+  const rijen = db.prepare(
+    "SELECT tijd, van, naar FROM mutaties WHERE artikel_id = ? AND type = 'uit' AND tijd >= ? ORDER BY tijd")
+    .all(a.id, start.toISOString());
+
+  /* Per week als het over een half jaar of minder gaat, anders per maand:
+     anders staan er te veel staafjes in de grafiek. */
+  const perMaand = m > 6;
+  const bakken = new Map();
+  const bakVan = iso => {
+    const d = new Date(iso);
+    if(perMaand) return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    const maandag = new Date(d);
+    maandag.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return dagSleutel(maandag.toISOString());
+  };
+  /* lege perioden krijgen ook een balkje, anders lijkt de grafiek te liegen */
+  const nu2 = new Date();
+  for(let t = new Date(start); t <= nu2; ){
+    bakken.set(bakVan(t.toISOString()), 0);
+    if(perMaand) t.setMonth(t.getMonth() + 1); else t.setDate(t.getDate() + 7);
+  }
+  bakken.set(bakVan(nu2.toISOString()), bakken.get(bakVan(nu2.toISOString())) || 0);
+
+  let totaalUit = 0;
+  for(const r of rijen){
+    const n = Math.max(0, r.van - r.naar);
+    totaalUit += n;
+    const k = bakVan(r.tijd);
+    bakken.set(k, (bakken.get(k) || 0) + n);
+  }
+
+  /* Gemiddelde per dag over de periode dat er iets te meten valt: vanaf het
+     moment dat het artikel bestond of zijn eerste mutatie kreeg — wat het
+     vroegst is — maar nooit verder terug dan de gekozen periode. */
+  const eerste = db.prepare("SELECT min(tijd) t FROM mutaties WHERE artikel_id = ?").get(a.id).t;
+  const kandidaten = [a.aangemaakt, eerste].filter(Boolean).map(t => new Date(t).getTime());
+  const vroegst = kandidaten.length ? Math.min(...kandidaten) : Date.now();
+  const begonnen = Math.max(vroegst, start.getTime());
+  const dagen = Math.max(1, Math.round((Date.now() - begonnen) / (24 * 3600 * 1000)));
+  const perDag = totaalUit / dagen;
+
+  const lev = a.leverancier_id
+    ? db.prepare("SELECT naam, levertijd FROM leveranciers WHERE id = ?").get(a.leverancier_id)
+    : null;
+  const levertijd = lev && lev.levertijd ? Number(lev.levertijd) : 0;
+
+  /* Voorstel: wat gaat er weg in de levertijd, plus de helft als speling.
+     Zonder levertijd rekenen we met twee weken. */
+  const dagenVooruit = levertijd || 14;
+  const voorstel = perDag > 0 ? Math.max(1, Math.ceil(perDag * dagenVooruit * 1.5)) : 0;
+
+  return {
+    artikelId: a.id,
+    maanden: m,
+    perPeriode: [...bakken.entries()].sort((x,y) => x[0].localeCompare(y[0]))
+      .map(([periode, aantal]) => ({ periode, aantal })),
+    perMaand,
+    totaalUit,
+    dagen,
+    perDag: Math.round(perDag * 100) / 100,
+    perWeek: Math.round(perDag * 7 * 10) / 10,
+    levertijd,
+    leverancier: lev ? lev.naam : "",
+    huidigMinimum: a.min,
+    voorstel,
+    eenheid: a.eenheid || "stuks"
+  };
+}
+
 /* ---------------- Gebruikers, pincodes en sessies ----------------
    Elke medewerker heeft een eigen pincode van 4 tot 6 cijfers. Die wordt
    nooit als leesbare tekst bewaard: er gaat een willekeurig "zoutje" bij en
@@ -1370,7 +1535,10 @@ function zetInst(v){
     lbMagazijn: tekst(v.lbMagazijn).trim() || STD_INST.lbMagazijn,
     lbStelling: tekst(v.lbStelling).trim() || STD_INST.lbStelling,
     lbVak:      tekst(v.lbVak).trim()      || STD_INST.lbVak,
-    sessieUren: Number(v.sessieUren) > 0 ? Math.min(Math.floor(Number(v.sessieUren)), 720) : huidig.sessieUren
+    sessieUren: Number(v.sessieUren) > 0 ? Math.min(Math.floor(Number(v.sessieUren)), 720) : huidig.sessieUren,
+    bestelExport: v.bestelExport === undefined ? huidig.bestelExport : !!v.bestelExport,
+    bestelExportTijd: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(tekst(v.bestelExportTijd))
+      ? tekst(v.bestelExportTijd) : huidig.bestelExportTijd
   };
   return transactie(() => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }
@@ -1620,6 +1788,7 @@ module.exports = {
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
+  waardeVerloop, verbruik, bestellijst,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

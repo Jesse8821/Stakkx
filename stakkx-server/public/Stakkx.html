@@ -494,6 +494,29 @@
     .etiket-vel{grid-template-columns:repeat(2,1fr)!important}
   }
 
+/* --- grafieken --- */
+.grafiek-wrap{position:relative;width:100%}
+.grafiek-wrap svg{width:100%;height:auto;display:block;overflow:visible}
+.grafiek-leeg{color:var(--text-dim);font-size:13.5px;text-align:center;padding:38px 10px}
+.voorstel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;font-size:13px}
+.voorstel .btn{margin-left:auto}
+.gr-raster{stroke:var(--rij-lijn);stroke-width:1}
+.gr-as{fill:var(--text-dim);font-size:11px}
+.gr-lijn{fill:none;stroke:var(--accent-tekst);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.gr-vlak{fill:var(--accent);opacity:.12}
+.gr-staaf{fill:var(--accent-tekst)}
+.gr-staaf.leeg{fill:var(--border)}
+.gr-punt{fill:var(--accent-tekst);stroke:var(--surface);stroke-width:2}
+.gr-kruis{stroke:var(--text-dim);stroke-width:1;stroke-dasharray:3 3}
+.gr-tip{
+  position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--veldrand);
+  border-radius:8px;padding:7px 10px;font-size:12.5px;white-space:nowrap;z-index:5;
+  box-shadow:0 6px 18px rgba(0,0,0,.28);transform:translate(-50%,-115%);display:none;
+}
+.gr-tip strong{display:block;font-size:13.5px}
+.gr-tip .wanneer{color:var(--text-dim);font-size:11.5px}
+
 /* --- scannen --- */
 .scanvak{position:relative;border-radius:11px;overflow:hidden;background:#000;border:1px solid var(--border)}
 #scanVid{width:100%;max-height:340px;object-fit:cover;display:block}
@@ -595,6 +618,7 @@
       <button class="nav-btn inst-btn active" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic" aria-hidden="true">☺</span>Gebruikers</button>
       <button class="nav-btn inst-btn" data-inst="leveranciers"><span class="ic" aria-hidden="true">⌂</span>Leveranciers</button>
+      <button class="nav-btn inst-btn" data-inst="meldingen"><span class="ic" aria-hidden="true">!</span>Meldingen</button>
       <button class="nav-btn inst-btn" data-inst="backup"><span class="ic" aria-hidden="true">↕</span>Back-up</button>
       <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic" aria-hidden="true">↑</span>Importeren</button>
       <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic" aria-hidden="true">✕</span>Gegevens wissen</button>
@@ -629,6 +653,23 @@
         </div>
       </div>
       <div class="stats" id="dashStats"></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="toolbar" style="margin-bottom:6px">
+          <strong style="font-size:15px">Voorraadwaarde over tijd</strong>
+          <select class="field" id="trendPeriode" style="margin-left:auto;padding:5px 9px;font-size:13px"
+                  aria-label="Periode van de grafiek">
+            <option value="3">Laatste 3 maanden</option>
+            <option value="6" selected>Laatste 6 maanden</option>
+            <option value="12">Laatste 12 maanden</option>
+          </select>
+        </div>
+        <div class="grafiek-wrap" id="trendWrap">
+          <div class="grafiek-leeg" id="trendLeeg">Bezig met rekenen…</div>
+        </div>
+        <div class="hint" style="margin-top:8px">
+          Opgebouwd uit de mutatiehistorie, gerekend met de inkoopprijzen van nu.
+        </div>
+      </div>
       <div class="card">
         <div class="toolbar" style="margin-bottom:12px">
           <strong style="font-size:15px">Aandacht nodig</strong>
@@ -1014,6 +1055,51 @@
         <div id="levSamengevoegd"></div>
         <button class="btn primary" id="btnNieuweLev2" style="margin-bottom:14px">+ Leverancier toevoegen</button>
         <div id="levLijst"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px">
+          Zo hoef je niet zelf te gaan kijken of er iets bijna op is.
+        </p>
+
+        <div class="scheiding" style="max-width:640px"><span>Melding op deze computer</span></div>
+        <label class="vinkje" style="margin-bottom:6px">
+          <input type="checkbox" id="setMelding"> Waarschuw me zodra een boeking iets onder het minimum brengt
+        </label>
+        <div class="hint" style="max-width:640px;margin-bottom:16px" id="meldingUitleg">
+          Je browser vraagt eenmalig toestemming. Deze instelling geldt alleen voor deze computer.
+        </div>
+
+        <div class="scheiding" style="max-width:640px"><span>Dagelijkse bestellijst</span></div>
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:640px;margin-bottom:12px">
+          De server kan elke dag een bestand wegschrijven met alles wat onder het minimum zit, in de map
+          <span class="mono">data\bestellijst</span> op de magazijncomputer. Handig om in een gedeelde map
+          te zetten of 's ochtends te openen. Er staat altijd ook een
+          <span class="mono">bestellijst-laatste.csv</span> met de nieuwste stand.
+        </p>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label>Automatisch wegschrijven</label>
+            <div class="mut" style="margin-bottom:0">
+              <label><input type="radio" name="bestelExport" value="uit"><span>Uit</span></label>
+              <label><input type="radio" name="bestelExport" value="aan"><span>Elke dag</span></label>
+            </div>
+          </div>
+          <div class="inp">
+            <label>Rond welk tijdstip?</label>
+            <input class="field" type="time" id="setBestelTijd" value="07:30">
+            <div class="hint">Stond de computer uit? Dan komt het bestand er alsnog zodra hij weer aan gaat.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:6px">
+          <button class="btn primary" id="btnMeldingOpslaan">Opslaan</button>
+          <button class="btn" id="btnBestelNu">Nu een bestand maken</button>
+          <a class="btn" href="/bestellijst" target="_blank" rel="noopener">Vaste link openen</a>
+          <a class="btn" href="api/bestellijst.csv">Nu downloaden</a>
+        </div>
+        <div class="hint" style="margin-top:10px">
+          De vaste link is <span class="mono" id="bestelLink">/bestellijst</span> — maak daar een bladwijzer
+          of snelkoppeling van. Je moet er wel voor ingelogd zijn.
+        </div>
       </div>
       <div class="card inst-sectie" data-inst="backup" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
@@ -1521,7 +1607,9 @@ const STD_INST = {
   lbMagazijn: "Magazijn",
   lbStelling: "Stelling",
   lbVak: "Vak",
-  sessieUren: 8
+  sessieUren: 8,
+  bestelExport: false,
+  bestelExportTijd: "07:30"
 };
 
 /* ---------------- Praten met de server ---------------- */
@@ -1878,6 +1966,7 @@ const INST_SECTIES = {
   personalisatie: { titel:"Personalisatie", sub:"Maak de app van jezelf" },
   gebruikers:     { titel:"Gebruikers",     sub:"Wie mag voorraad boeken" },
   leveranciers:   { titel:"Leveranciers",   sub:"Bij wie bestel je, en hoe lang duurt dat" },
+  meldingen:      { titel:"Meldingen",      sub:"Op tijd weten dat iets bijna op is" },
   backup:         { titel:"Back-up en herstel", sub:"Je gegevens veiligstellen" },
   importeren:     { titel:"Artikelen importeren", sub:"Vul je voorraad met een CSV-bestand" },
   wissen:         { titel:"Gegevens wissen", sub:"Opruimen — dit kan niet ongedaan gemaakt worden" }
@@ -2641,6 +2730,12 @@ async function openDetail(id){
       </div>
     </div>
 
+    <div class="dt-vak">
+      <h4>Verbruik</h4>
+      <div class="grafiek-wrap" id="dtVerbruik"><div class="grafiek-leeg">Bezig met rekenen…</div></div>
+      <div id="dtVerbruikUitleg"></div>
+    </div>
+
     <div class="dt-vak" style="margin-bottom:0">
       <h4>Mutaties van dit artikel${mutTotaal ? ` (${mutTotaal})` : ""}</h4>
       ${mut.length
@@ -2665,6 +2760,78 @@ async function openDetail(id){
   $("#dtWeg").title = "Dit artikel heeft nog geen mutaties en kan daarom echt weg";
 
   open_("#ovDetail");
+  tekenVerbruik(a.id);
+}
+
+/* Wat gaat er van dit artikel af, en welk minimum hoort daarbij? */
+async function tekenVerbruik(id){
+  const wrap = $("#dtVerbruik");
+  const uitleg = $("#dtVerbruikUitleg");
+  if(!wrap) return;
+  let v;
+  try{
+    v = await api("api/artikelen/" + encodeURIComponent(id) + "/verbruik?maanden=6");
+  }catch(e){
+    wrap.innerHTML = `<div class="grafiek-leeg">${esc(e.message)}</div>`;
+    return;
+  }
+  if(detailId !== id) return;          // er staat intussen een ander artikel open
+
+  const perMaand = v.perMaand;
+  staafGrafiek(wrap, v.perPeriode.map(p => ({
+    x: p.periode, y: p.aantal,
+    label: perMaand
+      ? new Date(p.periode + "-01").toLocaleDateString("nl-NL", { month:"long", year:"numeric" })
+      : "week van " + new Date(p.periode).toLocaleDateString("nl-NL", { day:"numeric", month:"short" })
+  })), {
+    waardeTekst: n => `${n} ${v.eenheid}`,
+    xTekst: x => perMaand
+      ? new Date(x + "-01").toLocaleDateString("nl-NL", { month:"short" })
+      : new Date(x).toLocaleDateString("nl-NL", { day:"numeric", month:"short" })
+  });
+
+  if(!v.totaalUit){
+    uitleg.innerHTML = `<div class="hint" style="margin-top:8px">
+      Er is in deze periode nog niets uitgeboekt, dus valt er nog geen verbruik te berekenen.</div>`;
+    return;
+  }
+
+  const zelfde = v.voorstel === v.huidigMinimum;
+  uitleg.innerHTML = `
+    <div class="hint" style="margin-top:8px">
+      Laatste ${v.maanden} maanden: <strong>${v.totaalUit} ${esc(v.eenheid)}</strong> uitgeboekt —
+      gemiddeld ${String(v.perWeek).replace(".", ",")} per week
+      (${String(v.perDag).replace(".", ",")} per dag).
+    </div>
+    ${v.voorstel ? `<div class="voorstel">
+      <div>
+        <strong>Voorgesteld minimum: ${v.voorstel} ${esc(v.eenheid)}</strong>
+        <div style="color:var(--text-dim);margin-top:3px">
+          Op basis van je verbruik en een levertijd van ${v.levertijd || 14} dagen${
+            v.leverancier ? ` bij ${esc(v.leverancier)}` : " (geen levertijd bekend, dus gerekend met 14 dagen)"},
+          plus de helft als speling. Nu staat het minimum op ${v.huidigMinimum}.
+        </div>
+      </div>
+      ${zelfde
+        ? `<span class="pill ok">staat al goed</span>`
+        : `<button class="btn sm primary" id="dtNeemMin">Overnemen</button>`}
+    </div>` : ""}`;
+
+  const knop = $("#dtNeemMin");
+  if(knop) knop.addEventListener("click", async () => {
+    const a = db.artikelen.find(x => x.id === id);
+    if(!a) return;
+    try{
+      const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(id), {
+        method:"PUT",
+        body: Object.assign({}, a, { min: v.voorstel, leverancierId: a.leverancierId })
+      }));
+      zetArtikel(r.artikel);
+      alles();
+      toast(`Minimum van ${a.naam} staat nu op ${v.voorstel}`, "ok");
+      if(detailId === id) openDetail(id);
+    }catch(e){ meldFout(e); }
+  });
 }
 
 function toonFoto(id){
@@ -3272,9 +3439,11 @@ $("#btnBoek").addEventListener("click", async () => {
   }
   knop.disabled = false;
 
+  const voorStand = a;
   zetArtikel(r.artikel);
   zetMutatie(r.mutatie);
   const bij = r.artikel;
+  misschienMelden(voorStand, bij);
 
   const woord = t === "in" ? "ingeboekt" : t === "uit" ? "uitgeboekt"
               : t === "verplaatsing" ? "verplaatst" : "gecorrigeerd";
@@ -3333,6 +3502,150 @@ function tekenBoekRecent(){
   tb.innerHTML = lijst.length
     ? lijst.map(m => mutRij(m, ["wanneer","artikel","type","aantal","naar","door"])).join("")
     : `<tr><td colspan="6"><div class="empty"><div class="big">⇄</div>Nog geen mutaties geboekt</div></td></tr>`;
+}
+
+/* ---------------- Grafieken ----------------
+   Zelfgetekend in svg: één lijn of één rij staafjes per grafiek, rustige
+   assen, en een tekstballonnetje als je met de muis (of je vinger) over de
+   grafiek gaat. Werkt in beide thema's en met elke accentkleur. */
+
+const GR = { breedte: 800, hoogte: 250, links: 66, rechts: 14, boven: 14, onder: 30 };
+
+function grafiekAssen(min, max){
+  /* Nette ronde stappen kiezen, zodat de zijkant leesbare getallen toont. */
+  if(max <= 0) return { onder: 0, boven: 1, stap: 1 };
+  const ruw = max / 4;
+  const macht = Math.pow(10, Math.floor(Math.log10(ruw)));
+  const stap = [1, 2, 2.5, 5, 10].map(v => v * macht).find(v => v >= ruw) || macht * 10;
+  return { onder: 0, boven: Math.ceil(max / stap) * stap, stap };
+}
+
+function grafiekTip(wrap){
+  let tip = wrap.querySelector(".gr-tip");
+  if(!tip){
+    tip = document.createElement("div");
+    tip.className = "gr-tip";
+    wrap.appendChild(tip);
+  }
+  return tip;
+}
+
+/* Lijngrafiek: punten = [{ x: "2026-08-19", y: 1234, label: "…" }] */
+function lijnGrafiek(wrap, punten, { waardeTekst = v => String(v), xTekst = v => v } = {}){
+  if(!punten.length){
+    wrap.innerHTML = `<div class="grafiek-leeg">Nog niets te tekenen — hier komt de lijn zodra er
+      mutaties zijn.</div>`;
+    return;
+  }
+  const max = Math.max(...punten.map(p => p.y), 0);
+  const as = grafiekAssen(0, max);
+  const bx = GR.breedte - GR.links - GR.rechts;
+  const by = GR.hoogte - GR.boven - GR.onder;
+  const px = i => GR.links + (punten.length === 1 ? bx / 2 : (i / (punten.length - 1)) * bx);
+  const py = v => GR.boven + by - (as.boven ? (v / as.boven) * by : 0);
+
+  const lijnen = [], labels = [];
+  for(let v = 0; v <= as.boven + 0.0001; v += as.stap){
+    const y = py(v);
+    lijnen.push(`<line class="gr-raster" x1="${GR.links}" y1="${y}" x2="${GR.breedte - GR.rechts}" y2="${y}"/>`);
+    labels.push(`<text class="gr-as" x="${GR.links - 8}" y="${y + 4}" text-anchor="end">${esc(waardeTekst(v, true))}</text>`);
+  }
+  const pad = punten.map((p, i) => `${i ? "L" : "M"}${px(i).toFixed(1)},${py(p.y).toFixed(1)}`).join(" ");
+  const vlak = `${pad} L${px(punten.length - 1).toFixed(1)},${py(0)} L${px(0).toFixed(1)},${py(0)} Z`;
+
+  const stapX = Math.max(1, Math.round(punten.length / 5));
+  const laatste = punten.length - 1;
+  const xLabels = punten.map((p, i) => {
+    /* het laatste punt krijgt altijd een label, maar dan mag het label
+       ervoor niet te dicht in de buurt staan */
+    const teDichtbijEind = laatste - i < stapX * 0.6 && i !== laatste;
+    if(!(i % stapX === 0 || i === laatste) || teDichtbijEind) return "";
+    const anker = i === laatste ? "end" : i === 0 ? "start" : "middle";
+    return `<text class="gr-as" x="${px(i)}" y="${GR.hoogte - 8}" text-anchor="${anker}">${esc(xTekst(p.x))}</text>`;
+  }).join("");
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${GR.breedte} ${GR.hoogte}" preserveAspectRatio="none"
+      role="img" aria-label="grafiek">
+      ${lijnen.join("")}
+      <path class="gr-vlak" d="${vlak}"/>
+      <path class="gr-lijn" d="${pad}" vector-effect="non-scaling-stroke"/>
+      <g id="grAanwijzer" style="display:none">
+        <line class="gr-kruis" y1="${GR.boven}" y2="${GR.boven + by}" vector-effect="non-scaling-stroke"/>
+        <circle class="gr-punt" r="4.5"/>
+      </g>
+      ${labels.join("")}${xLabels}
+    </svg>`;
+
+  const svg = wrap.querySelector("svg");
+  const tip = grafiekTip(wrap);
+  const aanwijzer = svg.querySelector("#grAanwijzer");
+  const lijn = aanwijzer.querySelector("line");
+  const stip = aanwijzer.querySelector("circle");
+
+  const volg = e => {
+    const doos = svg.getBoundingClientRect();
+    const kx = e.touches ? e.touches[0].clientX : e.clientX;
+    const verhouding = (kx - doos.left) / doos.width * GR.breedte;
+    let dichtst = 0, best = Infinity;
+    punten.forEach((p, i) => {
+      const d = Math.abs(px(i) - verhouding);
+      if(d < best){ best = d; dichtst = i; }
+    });
+    const p = punten[dichtst];
+    aanwijzer.style.display = "";
+    lijn.setAttribute("x1", px(dichtst)); lijn.setAttribute("x2", px(dichtst));
+    stip.setAttribute("cx", px(dichtst)); stip.setAttribute("cy", py(p.y));
+    tip.style.display = "block";
+    tip.style.left = (px(dichtst) / GR.breedte * doos.width) + "px";
+    tip.style.top  = (py(p.y) / GR.hoogte * doos.height) + "px";
+    tip.innerHTML = `<strong>${esc(waardeTekst(p.y))}</strong>
+      <span class="wanneer">${esc(p.label || xTekst(p.x))}</span>`;
+  };
+  const weg = () => { aanwijzer.style.display = "none"; tip.style.display = "none"; };
+  svg.addEventListener("mousemove", volg);
+  svg.addEventListener("mouseleave", weg);
+  svg.addEventListener("touchstart", volg, { passive: true });
+  svg.addEventListener("touchmove", volg, { passive: true });
+  svg.addEventListener("touchend", weg);
+}
+
+/* Staafgrafiek voor het verbruik per week of maand. */
+function staafGrafiek(wrap, punten, { waardeTekst = v => String(v), xTekst = v => v } = {}){
+  if(!punten.length){
+    wrap.innerHTML = `<div class="grafiek-leeg">Nog geen uitboekingen in deze periode.</div>`;
+    return;
+  }
+  const max = Math.max(...punten.map(p => p.y), 0);
+  const as = grafiekAssen(0, max);
+  const bx = GR.breedte - GR.links - GR.rechts;
+  const by = GR.hoogte - GR.boven - GR.onder;
+  const vak = bx / punten.length;
+  const breed = Math.max(4, Math.min(46, vak * 0.62));
+  const py = v => GR.boven + by - (as.boven ? (v / as.boven) * by : 0);
+
+  const raster = [], labels = [];
+  for(let v = 0; v <= as.boven + 0.0001; v += as.stap){
+    const y = py(v);
+    raster.push(`<line class="gr-raster" x1="${GR.links}" y1="${y}" x2="${GR.breedte - GR.rechts}" y2="${y}"/>`);
+    labels.push(`<text class="gr-as" x="${GR.links - 8}" y="${y + 4}" text-anchor="end">${esc(waardeTekst(v, true))}</text>`);
+  }
+  const stapX = Math.max(1, Math.round(punten.length / 6));
+  const laatsteI = punten.length - 1;
+  const staven = punten.map((p, i) => {
+    const x = GR.links + i * vak + (vak - breed) / 2;
+    const h = Math.max(p.y > 0 ? 2 : 0, GR.boven + by - py(p.y));
+    /* labels niet op elkaar laten vallen aan het eind van de rij */
+    const teDicht = laatsteI - i < stapX * 0.6 && i !== laatsteI;
+    const xl = ((i % stapX === 0 || i === laatsteI) && !teDicht)
+      ? `<text class="gr-as" x="${x + breed/2}" y="${GR.hoogte - 8}" text-anchor="${
+          i === laatsteI ? "end" : "middle"}">${esc(xTekst(p.x))}</text>` : "";
+    return `<rect class="gr-staaf${p.y > 0 ? "" : " leeg"}" x="${x.toFixed(1)}" y="${(py(p.y)).toFixed(1)}"
+      width="${breed.toFixed(1)}" height="${(p.y > 0 ? h : 2).toFixed(1)}" rx="3"
+      data-i="${i}"><title>${esc(p.label || xTekst(p.x))}: ${esc(waardeTekst(p.y))}</title></rect>${xl}`;
+  }).join("");
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${GR.breedte} ${GR.hoogte}" preserveAspectRatio="none" role="img"
+    aria-label="verbruik per periode">${raster.join("")}${staven}${labels.join("")}</svg>`;
 }
 
 /* ---------------- Dashboard ---------------- */
@@ -3400,7 +3713,48 @@ function tekenDash(){
     : "Overzicht van je magazijn";
 
   tekenBadge();
+  tekenTrend();
 }
+
+/* De trendgrafiek: hoeveel is de voorraad waard geweest? */
+let trendBezig = false;
+async function tekenTrend(){
+  const wrap = $("#trendWrap");
+  if(!wrap || trendBezig) return;
+  trendBezig = true;
+  try{
+    const maanden = Number($("#trendPeriode").value) || 6;
+    const r = await api("api/waardeverloop?maanden=" + maanden);
+    const punten = (r.punten || []).map(p => ({
+      x: p.dag, y: p.waarde,
+      label: `${new Date(p.dag).toLocaleDateString("nl-NL", { day:"numeric", month:"long", year:"numeric" })} · ` +
+             `${p.stuks.toLocaleString("nl-NL")} stuks`
+    }));
+    if(!punten.length || punten.every(p => p.y === 0)){
+      wrap.innerHTML = `<div class="grafiek-leeg">Er is nog te weinig historie om een lijn te tekenen.
+        Vul inkoopprijzen in en boek een paar mutaties — dan verschijnt hier het verloop.</div>`;
+      return;
+    }
+    lijnGrafiek(wrap, punten, {
+      waardeTekst: (v, kort) => kort
+        ? "€ " + Math.round(v).toLocaleString("nl-NL")
+        : euro(v),
+      xTekst: d => new Date(d).toLocaleDateString("nl-NL", { day:"numeric", month:"short" })
+    });
+  }catch(e){
+    wrap.innerHTML = `<div class="grafiek-leeg">${esc(e.message)}</div>`;
+  }finally{
+    trendBezig = false;
+  }
+}
+$("#trendPeriode").addEventListener("change", () => {
+  try{ localStorage.setItem("stakkx.trendperiode", $("#trendPeriode").value); }catch(e){}
+  tekenTrend();
+});
+try{
+  const bewaardeTrend = localStorage.getItem("stakkx.trendperiode");
+  if(bewaardeTrend) $("#trendPeriode").value = bewaardeTrend;
+}catch(e){}
 
 /* ---------------- Bestellijst ---------------- */
 function bestelLijst(){
@@ -4051,9 +4405,11 @@ async function snelBoekEen(id, type){
     return meldFout(e);
   }
 
+  const voorStand = a;
   zetArtikel(r.artikel);
   zetMutatie(r.mutatie);
   const bij = r.artikel;
+  misschienMelden(voorStand, bij);
   toast(`${bij.naam}: ${r.mutatie.van} → ${bij.aantal}`, "ok");
   if(status(bij) === "out")      toast(`${bij.naam} is nu niet meer op voorraad.`, "err", 5000);
   else if(status(bij) === "low") toast(`${bij.naam} zit onder het minimum (${bij.min}).`, "warn", 5000);
@@ -4894,6 +5250,98 @@ function tekenLeveranciers(){
     b.addEventListener("click", () => openLeverancier(b.dataset.id)));
 }
 
+/* ---------------- Meldingen ----------------
+   Een melding van de browser op het moment dat een boeking iets onder het
+   minimum brengt, en een dagelijks bestand met de hele bestellijst. */
+
+const KEY_MELDING = "stakkx.melding";
+
+function meldingAan(){
+  try{ return localStorage.getItem(KEY_MELDING) === "1"; }catch(e){ return false; }
+}
+
+async function zetMeldingAan(aan){
+  if(!aan){
+    try{ localStorage.setItem(KEY_MELDING, "0"); }catch(e){}
+    return false;
+  }
+  if(!("Notification" in window)){
+    toast("Deze browser kent geen meldingen. Je ziet de waarschuwing wel gewoon in het scherm.", "warn", 6000);
+    return false;
+  }
+  let toestemming = Notification.permission;
+  if(toestemming === "default"){
+    try{ toestemming = await Notification.requestPermission(); }catch(e){ toestemming = "denied"; }
+  }
+  if(toestemming !== "granted"){
+    toast("Je browser laat geen meldingen toe. Zet dat aan bij de instellingen van je browser.", "warn", 7000);
+    return false;
+  }
+  try{ localStorage.setItem(KEY_MELDING, "1"); }catch(e){}
+  new Notification("Meldingen staan aan", { body: "Je krijgt voortaan bericht als iets onder het minimum zakt." });
+  return true;
+}
+
+/* Alleen melden op het moment dat het artikel de grens passeert. */
+function misschienMelden(voor, na){
+  if(!na) return;
+  const wasGoed = !voor || status(voor) === "ok";
+  const nuSlecht = status(na) !== "ok";
+  if(!wasGoed || !nuSlecht) return;
+  if(!meldingAan() || !("Notification" in window) || Notification.permission !== "granted") return;
+  try{
+    new Notification(
+      na.aantal <= 0 ? `${na.naam} is op` : `${na.naam} zit onder het minimum`,
+      {
+        body: `Nog ${na.aantal} ${na.eenheid || "stuks"} op ${locatie(na)} — minimum is ${na.min}.`,
+        tag: "stakkx-laag-" + na.id
+      });
+  }catch(e){}
+}
+
+$("#setMelding").addEventListener("change", async e => {
+  const gelukt = await zetMeldingAan(e.target.checked);
+  e.target.checked = gelukt;
+  tekenMeldingUitleg();
+});
+
+function tekenMeldingUitleg(){
+  const el = $("#meldingUitleg");
+  if(!el) return;
+  const kan = "Notification" in window;
+  const st = kan ? Notification.permission : "niet beschikbaar";
+  $("#setMelding").checked = meldingAan() && kan && st === "granted";
+  el.textContent = !kan
+    ? "Deze browser kent geen meldingen. De waarschuwing verschijnt wel gewoon in het scherm."
+    : st === "denied"
+      ? "Je browser blokkeert meldingen voor deze pagina. Zet dat eerst aan in je browserinstellingen."
+      : "Je browser vraagt eenmalig toestemming. Deze instelling geldt alleen voor deze computer.";
+}
+
+$("#btnMeldingOpslaan").addEventListener("click", async () => {
+  const aan = (document.querySelector('input[name="bestelExport"]:checked') || {}).value === "aan";
+  try{
+    const r = naSchrijven(await api("api/inst", { method:"PUT", body: Object.assign({}, db.inst, {
+      bestelExport: aan,
+      bestelExportTijd: $("#setBestelTijd").value || "07:30"
+    })}));
+    db.inst = r.inst;
+    vulInstFormulier();
+    toast(aan ? `De bestellijst wordt elke dag rond ${r.inst.bestelExportTijd} weggeschreven` : "Automatisch wegschrijven staat uit", "ok", 5000);
+  }catch(e){ meldFout(e); }
+});
+
+$("#btnBestelNu").addEventListener("click", async () => {
+  const knop = $("#btnBestelNu");
+  knop.disabled = true;
+  try{
+    const r = await api("api/bestellijst/nu", { method:"POST" });
+    const naam = String(r.bestand || "").split(/[\\/]/).pop();
+    toast(`Bestellijst weggeschreven: ${naam} (${r.regels} artikelen)`, "ok", 7000);
+  }catch(e){ meldFout(e); }
+  finally{ knop.disabled = false; }
+});
+
 /* ---------------- Personalisatie: formulier ---------------- */
 let kleurKeuze = STD_INST.accent;
 
@@ -4956,6 +5404,10 @@ function vulInstFormulier(){
   $("#setLbVak").value   = i.lbVak === STD_INST.lbVak ? "" : (i.lbVak||"");
   $$('input[name="thema"]').forEach(r => r.checked = (r.value === (i.thema||"donker")));
   $("#setSessie").value = String(i.sessieUren || STD_INST.sessieUren);
+  $$('input[name="bestelExport"]').forEach(r => r.checked = (r.value === (i.bestelExport ? "aan" : "uit")));
+  $("#setBestelTijd").value = i.bestelExportTijd || STD_INST.bestelExportTijd;
+  $("#bestelLink").textContent = location.origin + "/bestellijst";
+  tekenMeldingUitleg();
   kleurKeuze = i.accent || STD_INST.accent;
   tekenKleuren();
   tekenSkuVoorbeeld();
@@ -5010,7 +5462,9 @@ $("#btnInstOpslaan").addEventListener("click", async () => {
     lbMagazijn: $("#setLbMag").value.trim()  || STD_INST.lbMagazijn,
     lbStelling: $("#setLbStel").value.trim() || STD_INST.lbStelling,
     lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak,
-    sessieUren: Number($("#setSessie").value) || STD_INST.sessieUren
+    sessieUren: Number($("#setSessie").value) || STD_INST.sessieUren,
+    bestelExport: !!db.inst.bestelExport,
+    bestelExportTijd: db.inst.bestelExportTijd || STD_INST.bestelExportTijd
   };
   // leeg ondertitelveld betekent: verbergen
   if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";

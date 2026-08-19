@@ -18,8 +18,9 @@ const http = require("node:http");
 const path = require("node:path");
 const fs   = require("node:fs");
 const os   = require("node:os");
-const db   = require("./db.js");
+const db     = require("./db.js");
 const backup = require("./backup.js");
+const bestellijst = require("./bestellijst.js");
 
 const MAP      = __dirname;
 const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
@@ -107,6 +108,7 @@ function alleenBeheerder(p, m){
   if(p.startsWith("/api/import/")) return true;
   if(p.startsWith("/api/backup")) return true;
   if(p === "/api/volgnr") return true;
+  if(p === "/api/bestellijst/nu") return true;
   if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
   /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
@@ -146,6 +148,85 @@ function stream(req, res){
   req.on("close", () => { clearInterval(klop); luisteraars.delete(res); });
 }
 
+/* ---------------- De bestellijst als vaste pagina ----------------
+   Een kale, printbare pagina op een vast adres (/bestellijst). Zo kun je er
+   een bladwijzer of snelkoppeling van maken, of hem elke ochtend openen
+   zonder door de app te klikken. */
+
+function ontsnap(v){
+  return String(v === null || v === undefined ? "" : v)
+    .replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function bestelPagina(){
+  const i = db.inst();
+  const rijen = db.bestellijst();
+  const nu = new Date().toLocaleString("nl-NL", { dateStyle:"full", timeStyle:"short" });
+
+  /* per leverancier bij elkaar, net als in de app */
+  const groepen = new Map();
+  for(const r of rijen){
+    const k = r.leverancier || "Zonder leverancier";
+    if(!groepen.has(k)) groepen.set(k, []);
+    groepen.get(k).push(r);
+  }
+
+  const inhoud = rijen.length
+    ? [...groepen.entries()].map(([naam, rs]) => `
+        <h2>${ontsnap(naam)}${rs[0] && rs[0].klantnummer ? ` <span class="klein">klantnr ${ontsnap(rs[0].klantnummer)}</span>` : ""}${
+          rs[0] && rs[0].levertijd ? ` <span class="klein">levertijd ${rs[0].levertijd} dagen</span>` : ""}</h2>
+        <table>
+          <thead><tr><th>SKU</th><th>Artikel</th><th>Locatie</th><th class="r">Voorraad</th>
+            <th class="r">Min.</th><th class="r">Bestellen</th><th>Status</th></tr></thead>
+          <tbody>${rs.map(r => `<tr${r.besteld ? ' class="besteld"' : ""}>
+            <td class="mono">${ontsnap(r.sku)}</td>
+            <td>${ontsnap(r.naam)}${r.besteld ? ' <span class="klein">(al besteld)</span>' : ""}</td>
+            <td class="mono">${ontsnap(r.locatie || "—")}</td>
+            <td class="r">${r.aantal}</td>
+            <td class="r">${r.min}</td>
+            <td class="r"><strong>${r.bestellen}</strong> ${ontsnap(r.eenheid || "")}</td>
+            <td>${ontsnap(r.status)}</td>
+          </tr>`).join("")}</tbody>
+        </table>`).join("")
+    : `<p class="leeg">Niets te bestellen — alles is voldoende op voorraad.</p>`;
+
+  return `<!DOCTYPE html>
+<html lang="nl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bestellijst — ${ontsnap(i.bedrijf || "Stakkx")}</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+       margin:0;padding:28px;background:#f4f6f9;color:#16202b;font-size:15px}
+  .blad{max-width:900px;margin:0 auto;background:#fff;border:1px solid #d8dfe8;border-radius:12px;padding:26px 28px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:#5b6b7e;font-size:13.5px;margin-bottom:20px}
+  h2{font-size:15px;margin:22px 0 8px;padding-bottom:5px;border-bottom:1px solid #d8dfe8}
+  .klein{font-weight:400;color:#5b6b7e;font-size:12.5px;margin-left:8px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:#5b6b7e;
+     padding:6px 8px;border-bottom:1px solid #e8edf3}
+  td{padding:7px 8px;border-bottom:1px solid #eef2f6}
+  .r{text-align:right}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+  tr.besteld td{color:#7c8899}
+  .leeg{color:#5b6b7e;padding:30px 0;text-align:center}
+  .voet{margin-top:22px;font-size:12.5px;color:#5b6b7e;display:flex;gap:14px;flex-wrap:wrap}
+  a{color:#286bad}
+  @media print{ body{background:#fff;padding:0} .blad{border:0;border-radius:0} .voet{display:none} }
+</style></head>
+<body><div class="blad">
+  <h1>Bestellijst — ${ontsnap(i.bedrijf || "Stakkx")}</h1>
+  <div class="sub">${rijen.length} artikel${rijen.length === 1 ? "" : "en"} onder of op het minimum ·
+    bijgewerkt ${ontsnap(nu)}</div>
+  ${inhoud}
+  <div class="voet">
+    <a href="/">← terug naar Stakkx</a>
+    <a href="/api/bestellijst.csv">download als CSV</a>
+    <span>Deze pagina ververst zichzelf niet — laad hem opnieuw voor de nieuwste stand.</span>
+  </div>
+</div></body></html>`;
+}
+
 /* ---------------- Statische bestanden ---------------- */
 
 const MIMES = {
@@ -179,11 +260,24 @@ async function route(req, res, url){
 
   /* --- app zelf: het scherm mag geladen worden, daarin staat het inlogscherm --- */
   if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
-  if(!p.startsWith("/api/"))           return bestand(res, p.slice(1));
+  if(!p.startsWith("/api/") && p !== "/bestellijst") return bestand(res, p.slice(1));
 
   /* --- wie is dit? --- */
   const token = koekjes(req)[KOEKJE] || "";
   const wie = token ? db.sessie(token) : null;
+
+  /* Vaste link naar de bestellijst: handig als bladwijzer of snelkoppeling,
+     en te printen. Wel eerst inloggen. */
+  if(p === "/bestellijst" && m === "GET"){
+    if(!wie){
+      res.writeHead(302, { Location: "/" });
+      return res.end();
+    }
+    const body = Buffer.from(bestelPagina(), "utf8");
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8",
+                         "Content-Length": body.length, "Cache-Control": "no-store" });
+    return res.end(body);
+  }
 
   if(p === "/api/start" && m === "GET"){
     const i = db.inst();
@@ -259,6 +353,12 @@ async function route(req, res, url){
     }));
   }
 
+  if(p === "/api/waardeverloop" && m === "GET")
+    return stuur(res, 200, db.waardeVerloop(url.searchParams.get("maanden")));
+
+  if(/^\/api\/artikelen\/[^/]+\/verbruik$/.test(p) && m === "GET")
+    return stuur(res, 200, db.verbruik(deel(3), url.searchParams.get("maanden")));
+
   if(p === "/api/gebruikers/tellingen" && m === "GET")
     return stuur(res, 200, db.mutatiesPerGebruiker());
 
@@ -272,6 +372,22 @@ async function route(req, res, url){
       "ETag": etag, "Cache-Control": "private, max-age=31536000"
     });
     return res.end(f.data);
+  }
+
+  if(p === "/api/bestellijst.csv" && m === "GET"){
+    const naam = `bestellijst-${new Date().toISOString().slice(0,10)}.csv`;
+    const body = Buffer.from(bestellijst.naarCsv(db.bestellijst()), "utf8");
+    res.writeHead(200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${naam}"`,
+      "Content-Length": body.length
+    });
+    return res.end(body);
+  }
+
+  if(p === "/api/bestellijst/nu" && m === "POST"){
+    const uit = bestellijst.schrijf(DATA, "handmatig");
+    return stuur(res, 200, { bestand: uit.bestand, regels: uit.regels, map: bestellijst.map(DATA) });
   }
 
   if(p === "/api/backup.json" && m === "GET"){
@@ -472,6 +588,7 @@ function lanAdres(){
 function start(poort){
   db.open(DBFILE);
   backup.plan(DBFILE, DATA);
+  bestellijst.plan(DATA);
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));

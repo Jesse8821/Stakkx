@@ -852,6 +852,77 @@ await test("scannen zegt eerlijk wat er kan en biedt intypen aan", async () => {
   }
 });
 
+await test("de trendgrafiek verschijnt op het dashboard", async () => {
+  await naar(pagina, "dashboard");
+  await pagina.waitForSelector("#trendWrap svg", { timeout: 10000 });
+  eis((await pagina.locator("#trendWrap svg .gr-lijn").count()) === 1, "één lijn in de grafiek");
+  eis((await pagina.locator("#trendWrap svg .gr-as").count()) > 2, "de assen hebben labels");
+  await pagina.selectOption("#trendPeriode", "3");
+  await pagina.waitForTimeout(700);
+  eis((await pagina.locator("#trendWrap svg").count()) === 1, "ook na het wisselen van periode");
+  /* muis erover: tekstballon met de waarde */
+  const doos = await pagina.locator("#trendWrap svg").boundingBox();
+  await pagina.mouse.move(doos.x + doos.width * 0.6, doos.y + doos.height / 2);
+  await pagina.waitForSelector(".gr-tip", { state:"visible", timeout: 5000 });
+  const tip = await pagina.locator(".gr-tip").textContent();
+  eis(/€/.test(tip), "de ballon toont een bedrag: " + tip.replace(/\s+/g, " "));
+});
+
+await test("het artikeldetail toont verbruik en stelt een minimum voor", async () => {
+  await naar(pagina, "voorraad");
+  /* een artikel met uitboekingen zoeken */
+  const id = await pagina.evaluate(() => {
+    const uit = db.mutaties.find(m => m.type === "uit" && m.artikelId);
+    return uit ? uit.artikelId : (db.artikelen[0] || {}).id;
+  });
+  await pagina.evaluate(i => openDetail(i), id);
+  await pagina.waitForSelector("#ovDetail.open");
+  await pagina.waitForSelector("#dtVerbruik svg, #dtVerbruik .grafiek-leeg", { timeout: 10000 });
+  const uitleg = await pagina.locator("#dtVerbruikUitleg").textContent();
+  eis(/uitgeboekt|nog niets/.test(uitleg), "er staat uitleg bij: " + uitleg.replace(/\s+/g," ").slice(0,100));
+  if(await pagina.locator("#dtNeemMin").count()){
+    const voorstel = Number((uitleg.match(/Voorgesteld minimum: (\d+)/) || [])[1]);
+    await pagina.click("#dtNeemMin");
+    await pagina.waitForFunction(([i, v]) => (db.artikelen.find(a => a.id === i) || {}).min === v,
+      [id, voorstel], { timeout: 8000 });
+  }
+  await pagina.click('#ovDetail [data-close]');
+});
+
+await test("de vaste link naar de bestellijst werkt en is beveiligd", async () => {
+  const eigen = await pagina.evaluate(async () => {
+    const r = await fetch("/bestellijst");
+    return { status: r.status, tekst: (await r.text()).slice(0, 400) };
+  });
+  eis(eigen.status === 200, "ingelogd komt de pagina binnen, kreeg " + eigen.status);
+  eis(/Bestellijst/.test(eigen.tekst), "het is de bestellijst");
+
+  const zonder = await (await browser.newContext()).newPage();
+  const antwoord = await zonder.goto(URL + "bestellijst");
+  /* zonder inloggen: doorgestuurd naar het inlogscherm */
+  await zonder.waitForSelector("#inlogScherm:not([hidden])");
+  eis(zonder.url().replace(/\/$/, "") === URL.replace(/\/$/, ""), "doorgestuurd naar het inlogscherm: " + zonder.url());
+  await zonder.close();
+});
+
+await test("de dagelijkse bestellijst is in te stellen en nu al te maken", async () => {
+  await naarInst(pagina, "meldingen");
+  await pagina.click('.mut label:has(input[name="bestelExport"][value="aan"])');
+  await pagina.fill("#setBestelTijd", "06:45");
+  await pagina.click("#btnMeldingOpslaan");
+  await pagina.waitForFunction(() => db.inst.bestelExport === true && db.inst.bestelExportTijd === "06:45",
+    null, { timeout: 8000 });
+  await pagina.click("#btnBestelNu");
+  await pagina.waitForFunction(() =>
+    (document.querySelector("#toasts").textContent || "").includes("Bestellijst weggeschreven"),
+    null, { timeout: 8000 });
+  const bestanden = fs.readdirSync(path.join(map, "bestellijst"));
+  eis(bestanden.some(n => n.startsWith("bestellijst_")), "er staat een bestand: " + bestanden.join(", "));
+  eis(bestanden.includes("bestellijst-laatste.csv"), "en een vaste naam met de nieuwste stand");
+  const inhoud = fs.readFileSync(path.join(map, "bestellijst", "bestellijst-laatste.csv"), "utf8");
+  eis(inhoud.includes("SKU;Artikel"), "met een kop erin");
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");
