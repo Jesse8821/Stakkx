@@ -1,0 +1,13 @@
+Over deze map
+=============
+
+Hier staan het oude bouwscript (bouw-client.py en deel2 t/m deel5.py) en de
+losse versie waar het scherm ooit uit gebouwd is (origineel-Stakkx.html).
+
+Die scripts werken niet meer. Ze zochten letterlijke stukken tekst in het
+oude scherm en vervingen die; het scherm is sindsdien flink gegroeid en is nu
+zelf het origineel. Wijzig het scherm dus rechtstreeks in:
+
+    ..\public\Stakkx.html
+
+Deze map is alleen nog naslag en is niet nodig om Stakkx te draaien.

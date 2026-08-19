@@ -1,16 +1,11 @@
 ===============================================================================
-  Stakkx — netwerkversie met database
+  Stakkx — magazijnbeheer op het netwerk
 ===============================================================================
 
-Wat is er anders dan de losse versie?
-
-  Vroeger: één HTML-bestand, gegevens in de browser van één computer.
-  Nu:      een klein serverprogramma met een echte database. Iedereen op het
-           netwerk werkt in dezelfde voorraad, en de gegevens staan buiten de
-           browser — met automatische back-ups.
-
-Het scherm is hetzelfde gebleven. Alle knoppen, schermen en instellingen die
-je gewend bent werken precies zoals eerst.
+Eén computer in het magazijn draait het programma; iedereen werkt mee via de
+browser. De gegevens staan in een database op die computer, met automatische
+back-ups. Iedereen logt in met een eigen pincode, zodat in de historie klopt
+wie wat geboekt heeft.
 
 
 -------------------------------------------------------------------------------
@@ -33,43 +28,51 @@ Er verschijnt een zwart venster met daarin twee adressen:
 Laat dat venster open staan zolang er gewerkt wordt. Sluit je het, dan stopt
 de server en kan niemand meer boeken.
 
+De eerste keer vraagt het scherm om een beheerder aan te maken: een naam en
+een pincode van 4 tot 6 cijfers. Die persoon kan daarna collega's toevoegen.
+
 
 -------------------------------------------------------------------------------
-2. DE ANDERE COMPUTERS
+2. INLOGGEN MET EEN PINCODE
 -------------------------------------------------------------------------------
 
-Op de andere computers hoeft niets geïnstalleerd te worden. Open de browser
+Iedereen kiest zijn eigen naam op het inlogscherm en toetst zijn pincode in.
+Die naam komt bij elke boeking in de historie te staan — daarom kan niemand
+meer zomaar een andere naam kiezen.
+
+  - Pincodes worden versleuteld bewaard. Ze zijn niet terug te lezen, ook niet
+    door een beheerder. Kwijt? Dan geeft een beheerder je een nieuwe.
+  - Na vijf keer een verkeerde pincode moet je een minuutje wachten.
+  - Na 8 uur zonder werken word je automatisch uitgelogd. Die tijd is
+    instelbaar bij Instellingen > Personalisatie.
+  - Er zijn twee rollen. Een MEDEWERKER boekt voorraad, verplaatst, archiveert
+    en print etiketten. Een BEHEERDER mag daarnaast bij Instellingen,
+    Importeren, Back-up, Gegevens wissen en het echt verwijderen van
+    artikelen. De server weigert die adressen ook echt; het is niet alleen een
+    verborgen knop.
+
+Werk je bij van een oudere versie? Dan krijgt iedereen die al in de lijst
+stond een tijdelijke pincode. Die staat op het inlogscherm én in het zwarte
+venster van de server. Bij de eerste keer inloggen moet je zelf een pincode
+kiezen; daarna verdwijnt de tijdelijke code van het scherm.
+
+
+-------------------------------------------------------------------------------
+3. DE ANDERE COMPUTERS EN TELEFOONS
+-------------------------------------------------------------------------------
+
+Op de andere apparaten hoeft niets geïnstalleerd te worden. Open de browser
 (Chrome of Edge) en ga naar het tweede adres, bijvoorbeeld:
 
      http://192.168.1.25:3000
 
-Tip: maak daar een snelkoppeling of bladwijzer van. Dat adres blijft gelijk
-zolang de magazijncomputer hetzelfde netwerkadres houdt. Vraag zo nodig aan
-je netwerkbeheerder om een vast adres, of gebruik de computernaam:
+Tip: maak daar een snelkoppeling of bladwijzer van. Ook telefoons en tablets
+op hetzelfde wifi-netwerk werken; het scherm past zich aan.
 
-     http://magazijn-pc:3000
-
-Ook telefoons en tablets op hetzelfde wifi-netwerk werken.
-
-
--------------------------------------------------------------------------------
-3. JE BESTAANDE GEGEVENS MEENEMEN
--------------------------------------------------------------------------------
-
-Open de nieuwe Stakkx op de computer waar je de oude versie gebruikte.
-Staat daar nog voorraad in, dan vraagt de app zelf:
-
-     "Op deze computer staan nog 250 artikelen uit de oude versie.
-      Wil je die overzetten naar de server?"
-
-Eén klik en alles staat erin: artikelen, historie, gebruikers, foto's,
-instellingen en de besteld-tags.
-
-Lukt dat niet, dan kan het ook met de hand:
-  - open de oude Stakkx.html, ga naar Instellingen > Back-up,
-    klik "Back-up downloaden"
-  - open de nieuwe Stakkx, ga naar Instellingen > Back-up,
-    klik "Back-up terugzetten" en kies dat bestand
+Scannen met de camera werkt alleen als de browser toegang tot de camera mag
+geven. Browsers doen dat op de computer zelf (localhost) altijd, en op andere
+apparaten alleen via https. Lukt het niet, dan zegt de app dat en kun je de
+code intypen of je USB-scanner gebruiken — die werkt altijd.
 
 
 -------------------------------------------------------------------------------
@@ -87,40 +90,89 @@ De laatste 40 kopieën blijven bewaard, oudere worden opgeruimd.
 
 Zet daarnaast af en toe een kopie buiten de deur (externe schijf, OneDrive).
 Dat kan via Instellingen > Back-up > "Back-up downloaden": dat bestand bevat
-alles, inclusief de volledige historie en de foto's.
+alles, inclusief de historie, de foto's, de leveranciers en de gebruikers met
+hun versleutelde pincode.
 
-Terugzetten van een kopie: stop de server, vervang
-  data\stakkx.db  door de gewenste kopie uit  data\backups
-(hernoem hem naar stakkx.db) en start opnieuw.
+Terugzetten van een back-up vervangt de artikelen, de historie en de foto's.
+De gebruikerslijst en de leveranciers blijven staan — anders zou je jezelf
+buitensluiten. Namen uit de back-up die hier nog niet bestaan komen erbij, met
+een tijdelijke pincode die op het inlogscherm te zien is.
+
+Wil je liever met het databasebestand zelf werken: stop de server, vervang
+data\stakkx.db door de gewenste kopie uit data\backups (hernoem hem naar
+stakkx.db) en start opnieuw.
 
 
 -------------------------------------------------------------------------------
-5. WAT ER WAAR STAAT
+5. DE DAGELIJKSE BESTELLIJST
+-------------------------------------------------------------------------------
+
+Bij Instellingen > Meldingen kun je aanzetten dat de server elke dag een
+bestand wegschrijft met alles wat onder het minimum zit. Dat komt in de map
+data\bestellijst, met de datum in de naam, plus altijd een
+bestellijst-laatste.csv met de nieuwste stand. Stond de computer op dat
+tijdstip uit, dan komt het bestand er alsnog zodra hij weer aan gaat.
+
+Daarnaast is er een vaste link:  http://<adres>:3000/bestellijst
+Die pagina kun je printen of als bladwijzer bewaren (je moet wel ingelogd
+zijn). En in de app zelf kan een browsermelding je waarschuwen op het moment
+dat een boeking iets onder het minimum brengt.
+
+
+-------------------------------------------------------------------------------
+6. WAT ER WAAR STAAT
 -------------------------------------------------------------------------------
 
   start.bat            starten met een dubbelklik
-  server.js            de server
-  db.js                de database: schema en alle bewerkingen
-  backup.js            de automatische back-ups
+  server.js            de server: adressen, sessies, rechten
+  db.js                de database: schema, migraties en alle bewerkingen
+  backup.js            de automatische kopieën
+  bestellijst.js       het dagelijkse bestellijst-bestand
   public\Stakkx.html   het scherm dat de browser laadt
-  data\stakkx.db    ALLE gegevens staan hier in
+  public\zxing.min.js  leest barcodes als de browser dat zelf niet kan
+                       (Apache 2.0, zie zxing-LICENSE.txt)
+  data\stakkx.db       ALLE gegevens staan hier in
   data\backups\        de automatische kopieën
+  data\bestellijst\    de dagelijkse bestellijst-bestanden
   test\                de testsuite  (npm test)
-  ontwikkeling\        het bouwscript dat het scherm uit de oude versie maakt
-                       (niet nodig om het programma te draaien)
+  ontwikkeling\        het oude bouwscript; niet nodig om te draaien
 
 
 -------------------------------------------------------------------------------
-6. VEELGESTELDE VRAGEN
+7. DE DATABASE BIJWERKEN
+-------------------------------------------------------------------------------
+
+Komt er een nieuwe versie van Stakkx, dan werkt de database zichzelf bij bij
+het starten. In het zwarte venster staat dan bijvoorbeeld:
+
+     Database bijgewerkt naar versie 5 — artikelen kunnen gearchiveerd worden
+
+Elke stap gebeurt in één keer of helemaal niet, dus je gegevens blijven heel.
+De server maakt vlak daarvoor sowieso een back-up. Draai je per ongeluk een
+oudere versie van het programma op een nieuwere database, dan start hij niet
+en zegt hij waarom.
+
+
+-------------------------------------------------------------------------------
+8. VEELGESTELDE VRAGEN
 -------------------------------------------------------------------------------
 
 Twee mensen boeken tegelijk hetzelfde artikel — wat gebeurt er?
   Niets bijzonders: beide boekingen tellen mee. De server rekent het nieuwe
-  aantal uit, niet de browser. In de oude versie overschreef de laatste de
-  eerste; dat kan nu niet meer.
+  aantal uit, niet de browser.
 
 Iemand boekt op de andere computer. Moet ik verversen?
   Nee. Je scherm werkt binnen een seconde vanzelf bij.
+
+Ik heb me vergist bij het boeken.
+  Ga naar Historie en klik op Terugdraaien bij die regel. Er komt dan een
+  tegenboeking bij; beide regels blijven staan. Regels verdwijnen niet uit de
+  historie — dat is precies waarom je erop kunt vertrouwen.
+
+Een artikel gebruiken we niet meer.
+  Archiveer het (in het artikelscherm). Het verdwijnt uit de lijsten en de
+  tellers, maar de historie blijft. Terugzetten kan altijd met het vinkje
+  "Toon gearchiveerd" op de voorraadpagina.
 
 De verbinding valt weg. Ben ik mijn werk kwijt?
   Nee. Er verschijnt een rode melding linksonder ("Geen verbinding") en
@@ -132,30 +184,27 @@ Poort 3000 is al bezet.
   (of pas start.bat aan)
 
 Kan dit ook over internet, van huis uit?
-  Technisch wel, maar dan moet er eerst een wachtwoordbeveiliging bij — nu is
-  iedereen op het netwerk zonder inlog welkom, precies zoals de losse versie.
-  Zet dit dus niet zomaar open naar buiten.
+  Er zit nu wel een inlog op, maar het verkeer gaat nog onversleuteld over het
+  netwerk (http). Voor gebruik buiten het eigen netwerk hoort daar eerst https
+  bij. Op het eigen bedrijfsnetwerk is het zoals het nu is prima.
 
 Hoeveel kan het aan?
-  Getest met 10.000 artikelen en 50.000 mutaties: de app opent in ongeveer een
-  halve seconde en een boeking kost ongeveer 10 milliseconden. Het
-  databasebestand was daarbij 11 MB.
-
-Hoeveel mensen tegelijk?
-  Voor een magazijn tot ongeveer 20 gelijktijdige gebruikers is dit ruim
-  voldoende. Wordt het groter of moeten er meerdere vestigingen op, dan is de
-  stap naar PostgreSQL de volgende — het meeste van deze code blijft dan gelijk.
+  Getest met 2.000 artikelen en 20.000 mutaties: de app opent in ongeveer een
+  vijfde seconde, zoeken in de voorraad kost tientallen milliseconden en
+  zoeken in de historie een halve seconde. Ruim voldoende voor een magazijn.
 
 
 -------------------------------------------------------------------------------
-7. TESTS DRAAIEN
+9. TESTS DRAAIEN
 -------------------------------------------------------------------------------
 
   npm test
 
-Dat draait de database- en servertests (45 stuks). De browsertests
-(test\test-ui.mjs en test\test-ui-migratie.mjs) hebben Playwright nodig:
+Dat draait de migratie-, database- en servertests (101 stuks). De browsertests
+hebben Playwright nodig:
 
   npm install playwright && npx playwright install chromium
-  node test/test-ui.mjs
-  node test/test-ui-migratie.mjs
+  node test/test-ui.mjs            de gewone bediening (54 tests)
+  node test/test-ui-migratie.mjs   overstappen, importeren, back-ups (12)
+  node test/test-doorloop.mjs      elk scherm op pc en telefoon (49)
+  node test/test-schaal.mjs        2.000 artikelen en 20.000 mutaties
