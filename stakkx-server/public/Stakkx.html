@@ -3865,6 +3865,43 @@ function tekenDash(){
   tekenTrend();
 }
 
+/* Wat laten we zien als er nog geen lijn te tekenen valt? Dat hangt ervan af
+   hoe ver je bent. Een leeg vlak met alleen uitleg helpt niemand vooruit, dus
+   staat er telkens een knop bij die de volgende stap zet — net als op de lege
+   Voorraad-pagina. */
+function legeTrend(){
+  const artikelen = actieveArtikelen();
+  if(!artikelen.length)
+    return `<div class="grafiek-leeg">
+      <div style="font-size:26px;line-height:1;margin-bottom:8px" aria-hidden="true">▦</div>
+      <strong style="color:var(--text)">Nog geen artikelen</strong><br>
+      Zodra je artikelen hebt met een inkoopprijs, tekent Stakkx hier vanzelf
+      wat je voorraad waard is geweest.
+      <div style="margin-top:12px"><button class="btn primary sm" type="button"
+        onclick="ga('voorraad'); openArtikel(null)">+ Voeg je eerste artikel toe</button></div>
+    </div>`;
+
+  const metPrijs = artikelen.filter(a => a.inkoop !== null && a.inkoop !== undefined && a.inkoop !== "" && Number(a.inkoop) > 0);
+  if(!metPrijs.length)
+    return `<div class="grafiek-leeg">
+      <div style="font-size:26px;line-height:1;margin-bottom:8px" aria-hidden="true">€</div>
+      <strong style="color:var(--text)">Nog geen inkoopprijzen</strong><br>
+      De waarde wordt gerekend met de inkoopprijs. Vul die bij een paar artikelen in,
+      dan verschijnt hier de lijn.
+      <div style="margin-top:12px"><button class="btn primary sm" type="button"
+        onclick="ga('voorraad')">Naar de voorraad →</button></div>
+    </div>`;
+
+  return `<div class="grafiek-leeg">
+    <div style="font-size:26px;line-height:1;margin-bottom:8px" aria-hidden="true">↻</div>
+    <strong style="color:var(--text)">Nog te weinig historie</strong><br>
+    De lijn wordt opgebouwd uit je in- en uitboekingen. Boek een paar mutaties,
+    dan groeit het verloop vanzelf.
+    <div style="margin-top:12px"><button class="btn primary sm" type="button"
+      onclick="ga('boeken')">Naar boeken →</button></div>
+  </div>`;
+}
+
 /* De trendgrafiek: hoeveel is de voorraad waard geweest? */
 let trendBezig = false;
 async function tekenTrend(){
@@ -3880,8 +3917,7 @@ async function tekenTrend(){
              `${p.stuks.toLocaleString("nl-NL")} stuks`
     }));
     if(!punten.length || punten.every(p => p.y === 0)){
-      wrap.innerHTML = `<div class="grafiek-leeg">Er is nog te weinig historie om een lijn te tekenen.
-        Vul inkoopprijzen in en boek een paar mutaties — dan verschijnt hier het verloop.</div>`;
+      wrap.innerHTML = legeTrend();
       return;
     }
     lijnGrafiek(wrap, punten, {

@@ -900,6 +900,35 @@ await test("de trendgrafiek verschijnt op het dashboard", async () => {
   eis(/€/.test(tip), "de ballon toont een bedrag: " + tip.replace(/\s+/g, " "));
 });
 
+await test("de lege waardegrafiek wijst je de weg in plaats van alleen uit te leggen", async () => {
+  await naar(pagina, "dashboard");
+  const uit = await pagina.evaluate(() => {
+    const echt = window.actieveArtikelen;
+    const proef = lijst => { window.actieveArtikelen = () => lijst; return legeTrend(); };
+    const r = {
+      geen:     proef([]),
+      geenPrijs: proef([{ id:"x", naam:"Doos", inkoop:null }]),
+      welPrijs:  proef([{ id:"x", naam:"Doos", inkoop:2.5 }])
+    };
+    window.actieveArtikelen = echt;
+    return r;
+  });
+  eis(/Voeg je eerste artikel toe/.test(uit.geen) && /openArtikel\(null\)/.test(uit.geen),
+      "zonder artikelen staat er een knop om er meteen één te maken");
+  eis(/Naar de voorraad/.test(uit.geenPrijs) && /Nog geen inkoopprijzen/.test(uit.geenPrijs),
+      "met artikelen zonder inkoopprijs verwijst hij naar de voorraad");
+  eis(/Naar boeken/.test(uit.welPrijs) && /te weinig historie/.test(uit.welPrijs),
+      "met prijzen maar zonder historie verwijst hij naar boeken");
+  /* en de knop doet ook echt iets */
+  await pagina.evaluate(() => {
+    document.getElementById("trendWrap").innerHTML = legeTrend();
+  });
+  eis(await pagina.locator("#trendWrap .btn").count() === 1, "er staat precies één knop in de lege staat");
+  await pagina.click("#trendWrap .btn");
+  eis(await pagina.locator("#page-boeken.active").count() === 1, "de knop brengt je naar de juiste pagina");
+  await naar(pagina, "dashboard");
+});
+
 await test("het artikeldetail toont verbruik en stelt een minimum voor", async () => {
   await naar(pagina, "voorraad");
   /* een artikel met uitboekingen zoeken */
