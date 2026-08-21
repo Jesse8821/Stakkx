@@ -1213,6 +1213,30 @@
           De vaste link is <span class="mono" id="bestelLink">/bestellijst</span> — maak daar een bladwijzer
           of snelkoppeling van. Je moet er wel voor ingelogd zijn.
         </div>
+
+        <div class="scheiding" style="max-width:640px;margin-top:22px"><span>Bericht naar je telefoon of chat</span></div>
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:640px;margin-bottom:12px">
+          Vul hier één webadres in, dan stuurt de <strong>server</strong> daar een bericht naartoe zodra een
+          artikel onder het minimum zakt — ook als er niemand voor het scherm zit. Werkt met
+          <span class="mono">ntfy.sh</span> (gratis, app op je telefoon), en met een inkomende webhook van
+          Slack, Discord, Teams, Zapier, Make of n8n. Laat het veld leeg om dit uit te zetten.
+        </p>
+        <div class="inp" style="max-width:640px">
+          <label for="setWebhook">Webhook-adres</label>
+          <input class="field mono" id="setWebhook" type="url" name="stakkx-webhook"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                 data-form-type="other" placeholder="https://ntfy.sh/mijn-magazijn">
+          <div class="hint">
+            Bij ntfy krijg je gewone tekst met een kop; bij de rest JSON met zowel
+            <span class="mono">text</span> (Slack) als <span class="mono">content</span> (Discord) en de
+            gegevens los. Je krijgt hoogstens één bericht per artikel per 12 uur, dus je wordt niet bedolven.
+            De dagelijkse samenvatting gaat op hetzelfde tijdstip als hierboven.
+          </div>
+        </div>
+        <div style="display:flex;gap:9px;flex-wrap:wrap">
+          <button class="btn primary" id="btnWebhookOpslaan">Opslaan</button>
+          <button class="btn" id="btnWebhookTest">Testbericht sturen</button>
+        </div>
       </div>
       <div class="card inst-sectie" data-inst="backup" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
@@ -1774,7 +1798,8 @@ const STD_INST = {
   lbVak: "Vak",
   sessieUren: 8,
   bestelExport: false,
-  bestelExportTijd: "07:30"
+  bestelExportTijd: "07:30",
+  webhook: ""
 };
 
 /* ---------------- Praten met de server ---------------- */
@@ -5796,6 +5821,48 @@ $("#btnMeldingOpslaan").addEventListener("click", async () => {
   }catch(e){ meldFout(e); }
 });
 
+/* Het webhook-adres apart opslaan, zodat een typefout in dit veld niet je
+   andere meldinginstellingen tegenhoudt. */
+const WEBHOOK_VAKKEN = { webhook: "#setWebhook" };
+
+$("#btnWebhookOpslaan").addEventListener("click", async () => {
+  wisVeldFouten(WEBHOOK_VAKKEN);
+  wisFoutBijTypen(WEBHOOK_VAKKEN);
+  const adres = $("#setWebhook").value.trim();
+  try{
+    const r = naSchrijven(await api("api/inst", { method:"PUT",
+      body: Object.assign({}, db.inst, { webhook: adres }) }));
+    db.inst = r.inst;
+    vulInstFormulier();
+    toast(r.inst.webhook
+      ? "Het webhook-adres is opgeslagen — probeer het uit met Testbericht sturen"
+      : "De webhook staat uit", "ok", 5000);
+  }catch(e){
+    if(!(e && e.veld && zetVeldFout(WEBHOOK_VAKKEN, e.veld, e.message))) meldFout(e);
+  }
+});
+
+$("#btnWebhookTest").addEventListener("click", async () => {
+  const knop = $("#btnWebhookTest");
+  wisVeldFouten(WEBHOOK_VAKKEN);
+  wisFoutBijTypen(WEBHOOK_VAKKEN);
+  const adres = $("#setWebhook").value.trim();
+  if(!adres) return zetVeldFout(WEBHOOK_VAKKEN, "webhook", "Vul eerst een adres in.") ||
+                    toast("Vul eerst een webhook-adres in", "warn");
+  knop.disabled = true;
+  const eerder = knop.textContent;
+  knop.textContent = "Bezig…";
+  try{
+    await api("api/webhook/test", { method:"POST", body: { webhook: adres } });
+    toast("Het testbericht is verstuurd — kijk of hij is aangekomen", "ok", 6000);
+  }catch(e){
+    if(!(e && e.veld && zetVeldFout(WEBHOOK_VAKKEN, e.veld, e.message))) meldFout(e);
+  }finally{
+    knop.disabled = false;
+    knop.textContent = eerder;
+  }
+});
+
 $("#btnBestelNu").addEventListener("click", async () => {
   const knop = $("#btnBestelNu");
   knop.disabled = true;
@@ -5871,6 +5938,7 @@ function vulInstFormulier(){
   $("#setSessie").value = String(i.sessieUren || STD_INST.sessieUren);
   $$('input[name="bestelExport"]').forEach(r => r.checked = (r.value === (i.bestelExport ? "aan" : "uit")));
   $("#setBestelTijd").value = i.bestelExportTijd || STD_INST.bestelExportTijd;
+  $("#setWebhook").value    = i.webhook || "";
   $("#bestelLink").textContent = location.origin + "/bestellijst";
   tekenMeldingUitleg();
   kleurKeuze = i.accent || STD_INST.accent;

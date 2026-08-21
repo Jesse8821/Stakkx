@@ -21,6 +21,7 @@ const os   = require("node:os");
 const db     = require("./db.js");
 const backup = require("./backup.js");
 const bestellijst = require("./bestellijst.js");
+const webhook = require("./webhook.js");
 
 const MAP      = __dirname;
 const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
@@ -109,6 +110,7 @@ function alleenBeheerder(p, m){
   if(p.startsWith("/api/backup")) return true;
   if(p === "/api/volgnr") return true;
   if(p === "/api/bestellijst/nu") return true;
+  if(p === "/api/webhook/test") return true;
   if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
   /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
@@ -479,7 +481,20 @@ async function route(req, res, url){
   if(p === "/api/boekingen" && m === "POST"){
     const uit = db.boek(Object.assign(await lees(req), { door: wie.naam }));
     meld();
+    /* Zakt het artikel hierdoor onder het minimum, dan gaat er een berichtje
+       naar de webhook. Bewust niet afwachten: de boeking is al gelukt en de
+       gebruiker hoeft niet te wachten op een server ergens anders. */
+    webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  /* Het webhook-adres uitproberen vanuit de instellingen. Het adres uit het
+     verzoek wordt gebruikt, zodat je kunt testen voordat je opslaat. */
+  if(p === "/api/webhook/test" && m === "POST"){
+    const { webhook: url } = await lees(req);
+    const uit = await webhook.proef(url);
+    if(!uit.ok) throw new db.Fout("Het testbericht kwam niet aan — " + uit.fout, 400, "webhook");
+    return stuur(res, 200, { ok: true });
   }
 
   /* Mutaties verwijderen bestaat niet meer: terugdraaien maakt een

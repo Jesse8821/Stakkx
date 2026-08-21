@@ -29,7 +29,8 @@ const STD_INST = {
   lbVak: "Vak",
   sessieUren: 8,           // na hoeveel uur zonder werken je opnieuw moet inloggen
   bestelExport: false,     // elke dag een bestellijst-bestand wegschrijven?
-  bestelExportTijd: "07:30"
+  bestelExportTijd: "07:30",
+  webhook: ""              // adres dat een POST krijgt als iets onder het minimum zakt
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -1601,6 +1602,20 @@ function inst(){
   return Object.assign({}, STD_INST, opgeslagen && typeof opgeslagen === "object" ? opgeslagen : {});
 }
 
+/* Een webhook-adres moet http of https zijn; leeg betekent uit. Liever hier
+   een duidelijke melding dan later een stille fout op de server. */
+function webhookAdres(waarde){
+  const s = tekst(waarde).trim();
+  if(!s) return "";
+  if(s.length > 500) throw new Fout("Dat webhook-adres is wel erg lang (max 500 tekens).", 400, "webhook");
+  let u;
+  try{ u = new URL(s); }
+  catch(e){ throw new Fout("Dat is geen geldig webadres. Begin met https:// of http://.", 400, "webhook"); }
+  if(u.protocol !== "https:" && u.protocol !== "http:")
+    throw new Fout("Een webhook-adres moet met https:// of http:// beginnen.", 400, "webhook");
+  return s;
+}
+
 function zetInst(v){
   const huidig = inst();
   const w = {
@@ -1616,7 +1631,8 @@ function zetInst(v){
     sessieUren: Number(v.sessieUren) > 0 ? Math.min(Math.floor(Number(v.sessieUren)), 720) : huidig.sessieUren,
     bestelExport: v.bestelExport === undefined ? huidig.bestelExport : !!v.bestelExport,
     bestelExportTijd: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(tekst(v.bestelExportTijd))
-      ? tekst(v.bestelExportTijd) : huidig.bestelExportTijd
+      ? tekst(v.bestelExportTijd) : huidig.bestelExportTijd,
+    webhook: v.webhook === undefined ? (huidig.webhook || "") : webhookAdres(v.webhook)
   };
   return transactie(() => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }

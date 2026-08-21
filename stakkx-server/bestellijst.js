@@ -9,6 +9,7 @@
 const fs   = require("node:fs");
 const path = require("node:path");
 const db   = require("./db.js");
+const webhook = require("./webhook.js");
 
 function map(data){
   const m = path.join(data, "bestellijst");
@@ -71,23 +72,46 @@ function vandaagAlGedaan(m){
   }catch(e){ return false; }
 }
 
+/* Is het al na het ingestelde tijdstip? */
+function hetIsTijd(i){
+  const [uur, min] = String(i.bestelExportTijd || "07:30").split(":").map(Number);
+  const nu = new Date();
+  return nu.getHours() * 60 + nu.getMinutes() >= uur * 60 + min;
+}
+
+/* De dagelijkse webhook-samenvatting gaat op hetzelfde tijdstip als het
+   bestand, maar staat er verder los van: je kunt de melding aan hebben
+   zonder dat er bestanden weggeschreven worden. Dit onthouden we in het
+   geheugen — na een herstart mag hij gerust opnieuw. */
+let webhookDag = "";
+
 /* Elke minuut kijken of het tijd is. Zo licht dat het niets kost, en het
    werkt ook als de computer tussendoor uit heeft gestaan: is de tijd
    voorbij en is het bestand van vandaag er nog niet, dan komt het er alsnog. */
 function plan(data){
   const t = setInterval(() => {
-    try{
-      const i = db.inst();
-      if(!i.bestelExport) return;
-      const m = map(data);
-      if(vandaagAlGedaan(m)) return;
-      const [uur, min] = String(i.bestelExportTijd || "07:30").split(":").map(Number);
-      const nu = new Date();
-      if(nu.getHours() * 60 + nu.getMinutes() < uur * 60 + min) return;
-      const uit = schrijf(data, "dagelijks");
-      console.log(`  Bestellijst weggeschreven: ${path.basename(uit.bestand)} (${uit.regels} artikelen)`);
-    }catch(e){
-      console.error("  Let op: de dagelijkse bestellijst maken lukte niet — " + e.message);
+    let i;
+    try{ i = db.inst(); }catch(e){ return; }
+
+    if(i.bestelExport){
+      try{
+        const m = map(data);
+        if(!vandaagAlGedaan(m) && hetIsTijd(i)){
+          const uit = schrijf(data, "dagelijks");
+          console.log(`  Bestellijst weggeschreven: ${path.basename(uit.bestand)} (${uit.regels} artikelen)`);
+        }
+      }catch(e){
+        console.error("  Let op: de dagelijkse bestellijst maken lukte niet — " + e.message);
+      }
+    }
+
+    if(i.webhook && webhookDag !== vandaag() && hetIsTijd(i)){
+      webhookDag = vandaag();
+      try{
+        webhook.dagelijks(db.bestellijst()).catch(() => {});
+      }catch(e){
+        console.error("  Let op: de dagelijkse webhook-melding lukte niet — " + e.message);
+      }
     }
   }, 60 * 1000);
   t.unref && t.unref();

@@ -4,7 +4,19 @@ process.removeAllListeners("warning");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const http = require("node:http");
 const { test, eis, eisGelijk, eisFout, rapport } = require("./hulp.js");
+
+/* Wachten tot iets waar is; de webhook gaat op de achtergrond weg, dus het
+   antwoord van de server komt eerder dan het bericht bij de ontvanger. */
+async function wachtOp(fn, ms = 4000){
+  const eind = Date.now() + ms;
+  while(Date.now() < eind){
+    if(fn()) return true;
+    await new Promise(r => setTimeout(r, 25));
+  }
+  throw new Error("te lang gewacht");
+}
 
 const map = fs.mkdtempSync(path.join(os.tmpdir(), "sf-api-"));
 process.env.STAKKX_DATA = map;
@@ -318,6 +330,78 @@ async function vraag(pad, opties){
     const r = await rauw("api/artikelen/" + metHistorie.id, { method:"DELETE" });
     eisGelijk(r.status, 409, "geweigerd");
     eis(String(r.data.fout).includes("Archiveer"), "met de tip om te archiveren: " + r.data.fout);
+  });
+
+  await test("de webhook krijgt bericht zodra een artikel onder het minimum zakt", async () => {
+    /* een nepontvanger die opschrijft wat er binnenkomt */
+    const binnen = [];
+    const ontvanger = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", d => body += d);
+      req.on("end", () => {
+        binnen.push({ pad: req.url, type: req.headers["content-type"] || "", body });
+        res.writeHead(204); res.end();
+      });
+    });
+    await new Promise(r => ontvanger.listen(0, "127.0.0.1", r));
+    const adres = "http://127.0.0.1:" + ontvanger.address().port + "/haak";
+
+    /* eerst uitproberen vanuit de instellingen */
+    await vraag("api/webhook/test", { method:"POST", body:{ webhook: adres } });
+    await wachtOp(() => binnen.length >= 1);
+    eis(/testbericht/i.test(binnen[0].body), "het testbericht komt aan: " + binnen[0].body.slice(0,80));
+
+    /* adres opslaan */
+    const inst = await vraag("api/inst", { method:"PUT",
+      body: Object.assign({}, (await vraag("api/state")).inst, { webhook: adres }) });
+    eisGelijk(inst.inst.webhook, adres, "het adres is bewaard");
+
+    /* artikel met minimum 5, voorraad 10; er gaan er 6 af -> onder het minimum */
+    const a = (await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"WH-1", naam:"Webhaakdoos", aantal:10, min:5, eenheid:"stuks" } })).artikel;
+    binnen.length = 0;
+    await vraag("api/boekingen", { method:"POST", body:{ artikelId:a.id, type:"uit", aantal:6 } });
+    await wachtOp(() => binnen.length >= 1);
+    const bericht = JSON.parse(binnen[0].body);
+    eis(/application\/json/.test(binnen[0].type), "een gewone ontvanger krijgt json");
+    eis(/Webhaakdoos/.test(bericht.text), "Slack-veld text bevat het artikel: " + bericht.text);
+    eis(/Webhaakdoos/.test(bericht.content), "Discord-veld content ook");
+    eisGelijk(bericht.gebeurtenis, "lage-voorraad");
+    eisGelijk(bericht.artikel.sku, "WH-1");
+    eisGelijk(bericht.artikel.aantal, 4);
+    eisGelijk(bericht.artikel.minimum, 5);
+
+    /* nog verder zakken geeft geen tweede bericht: alleen de overgang telt */
+    binnen.length = 0;
+    await vraag("api/boekingen", { method:"POST", body:{ artikelId:a.id, type:"uit", aantal:1 } });
+    await new Promise(r => setTimeout(r, 300));
+    eisGelijk(binnen.length, 0, "geen herhaling zolang het al te laag stond");
+
+    /* adres weer uit, zodat de rest van de tests niets stuurt */
+    await vraag("api/inst", { method:"PUT",
+      body: Object.assign({}, (await vraag("api/state")).inst, { webhook: "" }) });
+    ontvanger.close();
+  });
+
+  await test("een onzinnig webhook-adres wordt geweigerd, met het veld erbij", async () => {
+    const huidig = (await vraag("api/state")).inst;
+    const r = await rauw("api/inst", { method:"PUT",
+      body: Object.assign({}, huidig, { webhook: "zomaar wat" }) });
+    eisGelijk(r.status, 400, "geweigerd");
+    eisGelijk(r.data.veld, "webhook", "de melding wijst het juiste vak aan");
+    const ftp = await rauw("api/inst", { method:"PUT",
+      body: Object.assign({}, huidig, { webhook: "ftp://ergens/haak" }) });
+    eisGelijk(ftp.status, 400, "alleen http en https");
+    const leeg = await vraag("api/inst", { method:"PUT",
+      body: Object.assign({}, huidig, { webhook: "" }) });
+    eisGelijk(leeg.inst.webhook, "", "leeg laten mag: dan staat hij uit");
+
+    /* ntfy krijgt gewone tekst, de rest json — dat wordt aan het adres gezien */
+    const webhook = require("../webhook.js");
+    eisGelijk(webhook.isNtfy("https://ntfy.sh/mijn-magazijn"), true, "ntfy.sh herkend");
+    eisGelijk(webhook.isNtfy("https://ntfy.example.org/x"), false, "eigen ntfy-server op een ander adres niet");
+    eisGelijk(webhook.isNtfy("https://hooks.slack.com/services/x"), false, "slack is geen ntfy");
+    eisGelijk(webhook.geldigAdres("  https://x.nl/haak  "), "https://x.nl/haak", "spaties eromheen mogen");
   });
 
   await test("onbekend adres geeft 404, geen crash", async () => {
