@@ -469,6 +469,33 @@ await test("de zoekbalk in de zijbalk werkt overal, ook met een sneltoets", asyn
   await pagina.keyboard.press("Escape");
 });
 
+await test("de zoekvelden houden de autofill van de browser buiten de deur", async () => {
+  await naar(pagina, "dashboard");
+  eis(await pagina.locator(".zoekwrap .lokvak").count() === 2,
+      "er staan twee lokvakken vóór het zoekveld");
+  eis(await pagina.evaluate(() => document.getElementById("navZoek").hasAttribute("readonly")),
+      "het zoekveld staat op alleen-lezen zolang niemand het gebruikt");
+
+  await pagina.keyboard.press("Control+k");
+  eis(!(await pagina.evaluate(() => document.getElementById("navZoek").hasAttribute("readonly"))),
+      "zodra de cursor erin staat kun je gewoon typen");
+
+  /* Vult de browser er tóch een adres in zonder dat er getypt wordt? Weg ermee. */
+  await pagina.evaluate(() => {
+    const el = document.getElementById("navZoek");
+    el.value = "iemand@voorbeeld.nl";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  eis((await pagina.evaluate(() => document.getElementById("navZoek").value)) === "",
+      "een ongevraagd ingevuld e-mailadres wordt meteen gewist");
+
+  /* Wat je zelf typt blijft natuurlijk staan, ook al lijkt het op een adres. */
+  await pagina.keyboard.type("a@b.nl");
+  eis((await pagina.evaluate(() => document.getElementById("navZoek").value)) === "a@b.nl",
+      "wat je zelf intikt blijft wel staan");
+  await pagina.keyboard.press("Escape");
+});
+
 await test("sorteren laat zien op welke kolom en in welke richting", async () => {
   await naar(pagina, "voorraad");
   await pagina.click('#tblVoorraad thead th[data-sort="sku"]');

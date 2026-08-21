@@ -518,6 +518,13 @@
 .grafiek-wrap{position:relative;width:100%}
 .grafiek-wrap svg{width:100%;height:auto;display:block;overflow:visible}
 .grafiek-leeg{color:var(--text-dim);font-size:13.5px;text-align:center;padding:38px 10px}
+/* --- lokvak tegen autofill ---
+   Chrome/Edge vullen soms ongevraagd een opgeslagen e-mailadres in het eerste
+   veld dat ze voor een inlogveld aanzien. Deze twee velden staan daar vóór en
+   vangen dat op. Ze zijn onzichtbaar, niet aan te klikken en niet bereikbaar
+   met de tab-toets, maar wel "aanwezig" genoeg voor de browser. */
+.lokvak{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;border:0;
+  opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
 .voorstel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;
   background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;font-size:13px}
 .voorstel .btn{margin-left:auto}
@@ -644,6 +651,10 @@
       <p id="merkOnder">MAGAZIJNBEHEER</p>
     </div>
     <div class="zoekwrap">
+      <input class="lokvak" type="text" name="stakkx-lokvak-gebruiker" tabindex="-1" aria-hidden="true"
+             autocomplete="username" value="">
+      <input class="lokvak" type="password" name="stakkx-lokvak-wachtwoord" tabindex="-1" aria-hidden="true"
+             autocomplete="current-password" value="">
       <input class="field" id="navZoek" type="search" name="stakkx-zoeken" placeholder="Zoek artikel…  (Ctrl+K)"
              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
              enterkeyhint="search" data-form-type="other" data-lpignore="true" data-1p-ignore
@@ -1683,6 +1694,38 @@ const STAKKX_VERSIE = "2.1";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
+
+/* ---------------- Zoekvelden vrijhouden van autofill ----------------
+   De zoekvelden hebben al type="search", een eigen naam en autocomplete="off".
+   Chrome negeert dat helaas zodra hij een veld voor een inlogveld aanziet, en
+   plakt er dan een opgeslagen e-mailadres in. Twee extra sloten:
+
+   1. Het veld staat op "alleen lezen" tot je het zelf aanraakt. Een veld dat
+      niet te bewerken is, laat de browser met rust. Bij focus of een klik gaat
+      het slot er meteen af, dus je merkt er niets van — ook niet bij Ctrl+K.
+   2. Verschijnt er tóch een adres terwijl niemand aan het typen is, dan halen
+      we het weg voordat de rest van de app het ziet.
+
+   Dit staat bovenaan, zodat het vóór alle andere input-luisteraars draait. */
+function geenAutofill(el){
+  if(!el) return;
+  el.setAttribute("readonly", "readonly");
+  const vrijgeven = () => el.removeAttribute("readonly");
+  el.addEventListener("focus", vrijgeven);
+  el.addEventListener("pointerdown", vrijgeven);
+  el.addEventListener("touchstart", vrijgeven, { passive: true });
+  el.addEventListener("blur", () => { if(!el.value) el.setAttribute("readonly", "readonly"); });
+
+  /* Heb jij het zelf ingevoerd? Dan blijven we er vanaf. */
+  let vanJou = false;
+  ["keydown", "paste", "drop"].forEach(g => el.addEventListener(g, () => { vanJou = true; }));
+  el.addEventListener("blur", () => { vanJou = false; });
+  el.addEventListener("input", () => {
+    if(vanJou) return;
+    if(/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/.test(el.value)) el.value = "";
+  });
+}
+["#navZoek", "#zoek", "#boekZoek", "#histZoek"].forEach(s => geenAutofill($(s)));
 
 /* ---------------- Data ---------------- */
 /* Standaardinstellingen voor personalisatie */
