@@ -518,6 +518,14 @@
 .grafiek-wrap{position:relative;width:100%}
 .grafiek-wrap svg{width:100%;height:auto;display:block;overflow:visible}
 .grafiek-leeg{color:var(--text-dim);font-size:13.5px;text-align:center;padding:38px 10px}
+/* --- rol "alleen boeken": alles wat over geld gaat blijft uit beeld ---
+   De server stuurt de prijzen sowieso niet mee; dit haalt ook de lege
+   kolommen en vakken weg, zodat het scherm niet half leeg staat. */
+html[data-rol="boeker"] .prijs-alleen{display:none !important}
+/* Knoppen die gegevens veranderen mag een boeker niet gebruiken. De server
+   weigert ze toch; dit voorkomt knoppen die alleen maar een foutmelding
+   opleveren. Boeken zelf staat er bewust niet bij. */
+html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 /* --- snelkoppelingen op het boekscherm --- */
 .snelrij{display:flex;flex-wrap:wrap;gap:7px}
 .snelchip{display:inline-flex;align-items:center;gap:7px;max-width:100%;
@@ -718,11 +726,11 @@
           <div class="sub" id="dashSub">Overzicht van je magazijn</div>
         </div>
         <div class="head-actions">
-          <button class="btn primary" data-goto="voorraad">+ Nieuw artikel</button>
+          <button class="btn primary schrijf-alleen" data-goto="voorraad">+ Nieuw artikel</button>
         </div>
       </div>
       <div class="stats" id="dashStats"></div>
-      <div class="card" style="margin-bottom:16px">
+      <div class="card prijs-alleen" style="margin-bottom:16px">
         <div class="toolbar" style="margin-bottom:6px">
           <strong style="font-size:15px">Voorraadwaarde over tijd</strong>
           <select class="field" id="trendPeriode" style="margin-left:auto;padding:5px 9px;font-size:13px"
@@ -774,7 +782,7 @@
         </div>
         <div class="head-actions">
           <button class="btn" id="btnExportCsv">↓ Export CSV</button>
-          <button class="btn primary" id="btnNieuw">+ Nieuw artikel</button>
+          <button class="btn primary schrijf-alleen" id="btnNieuw">+ Nieuw artikel</button>
         </div>
       </div>
       <div class="toolbar">
@@ -793,7 +801,7 @@
           <input type="checkbox" id="toonArchief"> Toon gearchiveerd
         </label>
       </div>
-      <div class="balk" id="vrdBalk">
+      <div class="balk schrijf-alleen" id="vrdBalk">
         <strong id="vrdBalkTekst"></strong>
         <button class="btn sm" id="vrdBalkNiets">Selectie wissen</button>
         <span class="balk-acties">
@@ -808,15 +816,15 @@
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table id="tblVoorraad">
           <thead><tr>
-            <th class="nosort vink" scope="col"><input type="checkbox" id="vrdAlles"
+            <th class="nosort vink schrijf-alleen" scope="col"><input type="checkbox" id="vrdAlles"
                 aria-label="Alle zichtbare artikelen selecteren" title="Alles selecteren"></th>
             <th data-sort="sku" scope="col">SKU</th>
             <th data-sort="naam" scope="col">Naam</th>
             <th data-sort="locatie" scope="col">Locatie</th>
             <th data-sort="aantal" class="num" scope="col">Voorraad</th>
             <th data-sort="min" class="num" scope="col">Min.</th>
-            <th data-sort="inkoop" class="num" scope="col">Inkoop</th>
-            <th data-sort="waarde" class="num" scope="col">Waarde</th>
+            <th data-sort="inkoop" class="num prijs-alleen" scope="col">Inkoop</th>
+            <th data-sort="waarde" class="num prijs-alleen" scope="col">Waarde</th>
             <th data-sort="status" scope="col">Status</th>
           </tr></thead>
           <tbody id="tbodyVoorraad"></tbody>
@@ -1149,8 +1157,14 @@
             <label>Rol</label>
             <select class="field" id="nieuwRol">
               <option value="medewerker">Medewerker</option>
+              <option value="boeker">Alleen boeken</option>
               <option value="beheerder">Beheerder</option>
             </select>
+            <div class="hint" style="max-width:340px">
+              <strong>Medewerker</strong>: het gewone magazijnwerk.
+              <strong>Alleen boeken</strong>: voorraad bekijken en in-/uitboeken, geen prijzen.
+              <strong>Beheerder</strong>: mag ook bij instellingen, gebruikers en back-ups.
+            </div>
           </div>
         </div>
         <div style="margin:-4px 0 14px">
@@ -1359,8 +1373,8 @@
         <div class="hint">Deze tekst staat bij het artikel en is doorzoekbaar. Maximaal 2000 tekens.</div>
       </div>
 
-      <div class="scheiding"><span>Prijzen</span></div>
-      <div class="grid3">
+      <div class="scheiding prijs-alleen"><span>Prijzen</span></div>
+      <div class="grid3 prijs-alleen">
         <div class="inp">
           <label>Inkoopprijs excl. btw</label>
           <div class="euro"><span>€</span><input class="field" type="number" id="artInkoop" value="" min="0" step="0.01" placeholder="0,00"></div>
@@ -1378,7 +1392,7 @@
           </select>
         </div>
       </div>
-      <div id="artPrijsInfo" class="prijsinfo"></div>
+      <div id="artPrijsInfo" class="prijsinfo prijs-alleen"></div>
 
       <div class="scheiding"><span>Foto</span></div>
       <div class="fotorij">
@@ -1428,11 +1442,11 @@
     </div>
     <div class="modal-body" id="dtBody"></div>
     <div class="modal-foot">
-      <button class="btn" id="dtArchief" style="margin-right:auto">Archiveren</button>
-      <button class="btn danger" id="dtWeg" style="display:none">Definitief verwijderen</button>
+      <button class="btn schrijf-alleen" id="dtArchief" style="margin-right:auto">Archiveren</button>
+      <button class="btn danger schrijf-alleen" id="dtWeg" style="display:none">Definitief verwijderen</button>
       <button class="btn" data-close>Sluiten</button>
       <button class="btn" id="dtEtiket">⎙ Etiket</button>
-      <button class="btn" id="dtBewerk">Bewerken</button>
+      <button class="btn schrijf-alleen" id="dtBewerk">Bewerken</button>
       <button class="btn primary" id="dtBoek">Voorraad boeken</button>
     </div>
   </div>
@@ -2928,7 +2942,7 @@ async function openDetail(id){
       <div class="dt-notitie">${esc(a.notitie)}</div>
     </div>` : ""}
 
-    <div class="dt-vak">
+    ${magPrijzenZien() ? `<div class="dt-vak">
       <h4>Prijzen en waarde</h4>
       <div class="dt-grid">
         ${veld("Inkoop excl. btw", a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "—")}
@@ -2944,7 +2958,7 @@ async function openDetail(id){
           : "—")}
         ${veld("Aangemaakt", a.aangemaakt ? datum(a.aangemaakt) : "—")}
       </div>
-    </div>
+    </div>` : ""}
 
     <div class="dt-vak">
       <h4>Verbruik</h4>
@@ -3201,7 +3215,9 @@ function tekenVoorraad(){
 
   if(!db.artikelen.length){
     tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">▦</div>
-      Nog geen artikelen.<br><button class="btn primary sm" style="margin-top:11px" onclick="openArtikel(null)">+ Voeg je eerste artikel toe</button>
+      Nog geen artikelen.${magSchrijven()
+        ? `<br><button class="btn primary sm" style="margin-top:11px" onclick="openArtikel(null)">+ Voeg je eerste artikel toe</button>`
+        : `<div style="margin-top:8px">Vraag een collega om de eerste artikelen aan te maken.</div>`}
       </div></td></tr>`;
   }else if(!lijst.length){
     const verborgen = db.artikelen.length - actieveArtikelen().length;
@@ -3214,7 +3230,7 @@ function tekenVoorraad(){
     tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}${a.gearchiveerd?" gearchiveerd":""}"
       data-artikel="${esc(a.id)}" tabindex="0" role="button"
       aria-label="${esc(a.naam)}, ${esc(a.sku)}, ${a.aantal} ${esc(a.eenheid||"stuks")} — openen">
-      <td class="vink">
+      <td class="vink schrijf-alleen">
         <input type="checkbox" class="kiesArt" data-id="${esc(a.id)}"${gekozenArt.has(a.id)?" checked":""}
                aria-label="${esc(a.naam)} selecteren">
       </td>
@@ -3237,8 +3253,8 @@ function tekenVoorraad(){
       <td><span class="loc">${esc(locatie(a))}</span></td>
       <td class="num"><strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
       <td class="num" style="color:var(--text-dim)">${a.min || "—"}</td>
-      <td class="num">${a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "<span style='color:var(--text-dim)'>—</span>"}</td>
-      <td class="num">${waardeVan(a) > 0 ? euro(waardeVan(a)) : "<span style='color:var(--text-dim)'>—</span>"}</td>
+      <td class="num prijs-alleen">${a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "<span style='color:var(--text-dim)'>—</span>"}</td>
+      <td class="num prijs-alleen">${waardeVan(a) > 0 ? euro(waardeVan(a)) : "<span style='color:var(--text-dim)'>—</span>"}</td>
       <td>${statPill(a)}</td>
     </tr>`).join("");
 
@@ -3922,9 +3938,9 @@ function tekenDash(){
   $("#dashStats").innerHTML = `
     <div class="stat"><div class="lbl">Artikelen</div><div class="val">${arts.length}</div>
       <div class="note">${stuks.toLocaleString("nl-NL")} stuks in totaal</div></div>
-    <div class="stat g"><div class="lbl">Voorraadwaarde</div>
+    ${magPrijzenZien() ? `<div class="stat g"><div class="lbl">Voorraadwaarde</div>
       <div class="val" style="font-size:22px">${wTot > 0 ? euro(wTot) : "—"}</div>
-      <div class="note">${wTot > 0 ? "inkoop, excl. btw" : "vul inkoopprijzen in"}</div></div>
+      <div class="note">${wTot > 0 ? "inkoop, excl. btw" : "vul inkoopprijzen in"}</div></div>` : ""}
     <div class="stat d"><div class="lbl">Niet op voorraad</div><div class="val">${out.length}</div>
       <div class="note">${out.length ? "direct bestellen" : "alles aanwezig"}</div></div>
     <div class="stat w"><div class="lbl">Onder minimum</div><div class="val">${low.length}</div>
@@ -3986,8 +4002,8 @@ function legeTrend(){
       <strong style="color:var(--text)">Nog geen artikelen</strong><br>
       Zodra je artikelen hebt met een inkoopprijs, tekent Stakkx hier vanzelf
       wat je voorraad waard is geweest.
-      <div style="margin-top:12px"><button class="btn primary sm" type="button"
-        onclick="ga('voorraad'); openArtikel(null)">+ Voeg je eerste artikel toe</button></div>
+      ${magSchrijven() ? `<div style="margin-top:12px"><button class="btn primary sm" type="button"
+        onclick="ga('voorraad'); openArtikel(null)">+ Voeg je eerste artikel toe</button></div>` : ""}
     </div>`;
 
   const metPrijs = artikelen.filter(a => a.inkoop !== null && a.inkoop !== undefined && a.inkoop !== "" && Number(a.inkoop) > 0);
@@ -4015,7 +4031,7 @@ function legeTrend(){
 let trendBezig = false;
 async function tekenTrend(){
   const wrap = $("#trendWrap");
-  if(!wrap || trendBezig) return;
+  if(!wrap || trendBezig || !magPrijzenZien()) return;
   trendBezig = true;
   try{
     const maanden = Number($("#trendPeriode").value) || 6;
@@ -4201,8 +4217,8 @@ function tekenBestel(){
           dagen !== null ? `<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">nog ${dagen} dag${dagen === 1 ? "" : "en"} vooruit</div>` : ""}</td>
         <td><div class="row-actions">
           ${a.besteld
-            ? `<button class="btn sm" onclick="zetBesteld('${a.id}', false)" title="Haal de markering Besteld weg">Besteld ongedaan maken</button>`
-            : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
+            ? `<button class="btn sm schrijf-alleen" onclick="zetBesteld('${a.id}', false)" title="Haal de markering Besteld weg">Besteld ongedaan maken</button>`
+            : `<button class="btn sm primary schrijf-alleen" onclick="zetBesteld('${a.id}', true)" title="Markeer dit artikel als besteld">Markeer als besteld</button>`}
         </div></td></tr>`;
 
   $("#tbodyBestel").innerHTML = lijst.length
@@ -4218,9 +4234,9 @@ function tekenBestel(){
               ${stuks.toLocaleString("nl-NL")} te bestellen${
                 l && l.levertijd ? ` · levertijd ${l.levertijd} dagen` : ""}${
                 l && l.klantnummer ? ` · klantnr ${esc(l.klantnummer)}` : ""}</span>
-            <button class="btn sm bestelcsv" data-id="${esc(sleutel || "geen")}"
+            <button class="btn sm bestelcsv schrijf-alleen" data-id="${esc(sleutel || "geen")}"
                     title="Download deze regels als CSV — handig als bijlage bij de mail">↓ CSV</button>
-            ${l ? `<button class="btn sm primary bestelmail" data-id="${esc(l.id)}"
+            ${l ? `<button class="btn sm primary bestelmail schrijf-alleen" data-id="${esc(l.id)}"
                      ${l.email ? "" : "disabled"}
                      title="${l.email ? "Zet een e-mail klaar met deze artikelen" : "Vul eerst een e-mailadres in bij deze leverancier"}"
                    >✉ Bestelmail opmaken</button>` : ""}
@@ -4474,7 +4490,7 @@ function tekenHist(){
         const rij = mutRij(m, ["nr","wanneer","sku","artikel","type","aantal","van","naar","door","notitie"]);
         const kan = !m.teruggedraaidDoor && !m.terugdraaiingVan && m.artikelId;
         const staart = `<td><div class="row-actions">
-            <button class="btn sm td-knop" data-id="${m.id}"${kan ? "" : " disabled"}
+            <button class="btn sm td-knop schrijf-alleen" data-id="${m.id}"${kan ? "" : " disabled"}
               title="${m.teruggedraaidDoor ? "Deze mutatie is al teruggedraaid"
                      : m.terugdraaiingVan ? "Een terugdraaiing kun je niet nog eens terugdraaien"
                      : !m.artikelId ? "Het artikel van deze regel bestaat niet meer"
@@ -5016,15 +5032,22 @@ $("#dtEtiket").addEventListener("click", () => {
 /* ---------------- Export / import ---------------- */
 function exportCsv(){
   if(!db.artikelen.length) return toast("Geen artikelen om te exporteren", "warn");
+  /* Wie geen prijzen mag zien, krijgt ook geen lege prijskolommen: dat wekt
+     alleen maar de indruk dat er niets ingevuld staat. */
+  const metPrijs = magPrijzenZien();
+  const kop = ["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
+               "leverancier","bestelaantal","verpakking","notitie"]
+    .concat(metPrijs ? ["inkoop","verkoop","btw","waarde"] : [])
+    .concat(["besteld","status","gearchiveerd"]);
   download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
-    naarCsv(["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
-             "leverancier","bestelaantal","verpakking","notitie","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
+    naarCsv(kop,
       db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
-        levNaam(a),a.bestelaantal,a.verpakking || "", a.notitie || "",
-        a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
-        a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
-        btwVan(a), waardeVan(a) || "",
-        a.besteld ? "ja" : "", STAT_LBL[status(a)], a.gearchiveerd ? "ja" : ""])),
+        levNaam(a),a.bestelaantal,a.verpakking || "", a.notitie || ""]
+        .concat(metPrijs ? [
+          a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
+          a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
+          btwVan(a), waardeVan(a) || ""] : [])
+        .concat([a.besteld ? "ja" : "", STAT_LBL[status(a)], a.gearchiveerd ? "ja" : ""]))),
     "text/csv;charset=utf-8");
   toast("Voorraad geëxporteerd", "ok");
 }
@@ -5152,6 +5175,14 @@ let bezigMetInloggen = false;
 let volgtAl = false;             // de meeluister-verbinding maar één keer openen
 
 const beheerder = () => !!(ikBenHet && ikBenHet.rol === "beheerder");
+/* De rol "alleen boeken": kijken en boeken, geen prijzen, geen instellingen.
+   De server bewaakt dit echt; hier zetten we alleen de knoppen goed. */
+const alleenBoeken = () => !!(ikBenHet && ikBenHet.rol === "boeker");
+const magPrijzenZien = () => !alleenBoeken();
+/* Mag deze persoon gegevens veranderen (behalve boeken)? */
+const magSchrijven = () => !alleenBoeken();
+const ROL_LABEL = { beheerder:"Beheerder", medewerker:"Medewerker", boeker:"Alleen boeken" };
+const rolLabel = r => ROL_LABEL[r] || ROL_LABEL.medewerker;
 const letter = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
 
 /* ---- inlogscherm ---- */
@@ -5326,7 +5357,11 @@ async function naInloggen(){
    en de leverancierslijst mag iedereen; de rest is voor beheerders. */
 const INST_VOOR_IEDEREEN = ["account", "leveranciers"];
 function magInstSectie(naam){
-  return beheerder() || INST_VOOR_IEDEREEN.includes(naam);
+  if(beheerder()) return true;
+  /* Wie alleen mag boeken, ziet alleen zijn eigen account: daar zit het
+     wijzigen van je pincode en uitloggen. */
+  if(alleenBoeken()) return naam === "account";
+  return INST_VOOR_IEDEREEN.includes(naam);
 }
 
 function pasRolToe(){
@@ -5334,8 +5369,11 @@ function pasRolToe(){
   db.gebruiker = naam;
   $("#wieNaam").textContent = naam;
   $("#wieLetter").textContent = letter(naam);
-  $("#wieRol").textContent = beheerder() ? "beheerder" : "medewerker";
-  $("#btnProfiel").setAttribute("aria-label", `${naam}, ${beheerder() ? "beheerder" : "medewerker"} — open instellingen`);
+  const rol = ikBenHet ? ikBenHet.rol : "medewerker";
+  $("#wieRol").textContent = rolLabel(rol).toLowerCase();
+  $("#btnProfiel").setAttribute("aria-label", `${naam}, ${rolLabel(rol).toLowerCase()} — open instellingen`);
+  /* Eén schakelaar op de pagina; de css hangt daaraan wat er over geld gaat. */
+  document.documentElement.setAttribute("data-rol", rol);
   $("#btnProfiel").title = "Je account en de instellingen openen";
   $("#boekDoor").textContent = naam;
 
@@ -5352,13 +5390,16 @@ function tekenAccount(){
   const naam = ikBenHet ? ikBenHet.naam : "—";
   $("#accLetter").textContent = letter(naam);
   $("#accNaam").textContent = naam;
-  $("#accRol").textContent = beheerder() ? "Beheerder" : "Medewerker";
+  $("#accRol").textContent = rolLabel(ikBenHet ? ikBenHet.rol : "medewerker");
+  const uitlog = `Je wordt automatisch uitgelogd na ${db.inst.sessieUren || 8} uur zonder werken.`;
   $("#accUitleg").textContent = beheerder()
-    ? `Als beheerder mag je bij alles: instellingen, gebruikers, back-ups, importeren en wissen. ` +
-      `Je wordt automatisch uitgelogd na ${db.inst.sessieUren || 8} uur zonder werken.`
-    : `Je boekt voorraad, verplaatst artikelen, archiveert en print etiketten. ` +
-      `Voor instellingen, back-ups en gebruikers heb je een beheerder nodig. ` +
-      `Je wordt automatisch uitgelogd na ${db.inst.sessieUren || 8} uur zonder werken.`;
+    ? `Als beheerder mag je bij alles: instellingen, gebruikers, back-ups, importeren en wissen. ${uitlog}`
+    : alleenBoeken()
+      ? `Je bekijkt de voorraad en boekt in en uit. Prijzen en voorraadwaarde zie je niet, ` +
+        `en artikelen aanmaken of wijzigen, leveranciers, instellingen, gebruikers en back-ups ` +
+        `lopen via een collega. ${uitlog}`
+      : `Je boekt voorraad, verplaatst artikelen, archiveert en print etiketten. ` +
+        `Voor instellingen, back-ups en gebruikers heb je een beheerder nodig. ${uitlog}`;
   $("#accVersie").textContent = STAKKX_VERSIE;
   $("#accSchema").textContent = db.schemaversie ? "versie " + db.schemaversie : "—";
   $("#accAdres").textContent = location.origin;
@@ -5457,11 +5498,14 @@ function tekenGebruikers(){
       return `<tr>
         <td><strong>${esc(g.naam)}</strong>${ik ? ` <span class="pill ok" style="margin-left:6px">jij</span>` : ""}
           ${g.tijdelijk ? ` <span class="pill low" style="margin-left:6px">tijdelijke pincode</span>` : ""}</td>
-        <td>${g.rol === "beheerder" ? "Beheerder" : "Medewerker"}</td>
+        <td>${esc(rolLabel(g.rol))}</td>
         <td class="num" style="color:var(--text-dim)">${n}</td>
         <td><div class="row-actions">
-          <button class="btn sm gb-rol" data-naam="${esc(g.naam)}" data-rol="${g.rol === "beheerder" ? "medewerker" : "beheerder"}">${
-            g.rol === "beheerder" ? "Maak medewerker" : "Maak beheerder"}</button>
+          <select class="field sm gb-rol" data-naam="${esc(g.naam)}" style="width:auto;padding:5px 8px;font-size:12.5px"
+                  aria-label="Rol van ${esc(g.naam)}">
+            ${["medewerker","boeker","beheerder"].map(r =>
+              `<option value="${r}"${g.rol === r ? " selected" : ""}>${esc(rolLabel(r))}</option>`).join("")}
+          </select>
           <button class="btn sm gb-pin" data-naam="${esc(g.naam)}">Pincode wijzigen</button>
           <button class="btn sm gb-hernoem" data-naam="${esc(g.naam)}">Hernoem</button>
           <button class="btn sm danger gb-weg" data-naam="${esc(g.naam)}" aria-label="${esc(g.naam)} verwijderen">✕</button>
@@ -5469,7 +5513,7 @@ function tekenGebruikers(){
     }).join("")}</tbody></table></div>`;
 
   lijst.querySelectorAll(".gb-rol").forEach(b =>
-    b.addEventListener("click", () => zetRol(b.dataset.naam, b.dataset.rol)));
+    b.addEventListener("change", () => zetRol(b.dataset.naam, b.value)));
   lijst.querySelectorAll(".gb-pin").forEach(b =>
     b.addEventListener("click", () => nieuwePincodeVoor(b.dataset.naam)));
   lijst.querySelectorAll(".gb-hernoem").forEach(b =>

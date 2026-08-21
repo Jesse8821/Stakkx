@@ -1143,6 +1143,76 @@ await test("vanuit het artikelscherm doorklikken naar de locatie", async () => {
   await pagina.selectOption("#filtLoc", "");
 });
 
+await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async () => {
+  db.voegGebruikerToe("Bram", "4321", "boeker");
+  const p = await (await browser.newContext()).newPage();
+  p.setDefaultTimeout(8000);
+  const fouten = [];
+  p.on("pageerror", e => fouten.push(String(e)));
+  await p.goto(URL);
+  await inloggen(p, "Bram", "4321");
+
+  eis((await p.locator("#wieRol").textContent()) === "alleen boeken",
+      "de rol staat in de zijbalk: " + (await p.locator("#wieRol").textContent()));
+  eis(await p.evaluate(() => document.documentElement.dataset.rol === "boeker"),
+      "de pagina weet welke rol er ingelogd is");
+
+  /* dashboard: geen voorraadwaarde, geen waardegrafiek */
+  const stats = await p.locator("#dashStats").textContent();
+  eis(!/Voorraadwaarde/.test(stats), "de tegel Voorraadwaarde staat er niet: " + stats);
+  eis(!(await p.locator("#trendWrap").isVisible()), "de waardegrafiek is verborgen");
+
+  /* voorraad: geen prijskolommen, geen knop om iets te maken of te wijzigen */
+  await naar(p, "voorraad");
+  await p.waitForSelector("#tbodyVoorraad tr");
+  eis(!(await p.locator('#tblVoorraad th[data-sort="inkoop"]').isVisible()), "kolom Inkoop weg");
+  eis(!(await p.locator('#tblVoorraad th[data-sort="waarde"]').isVisible()), "kolom Waarde weg");
+  eis(!(await p.locator("#btnNieuw").isVisible()), "geen knop + Nieuw artikel");
+  eis(!(await p.locator("#vrdBalk .balk-acties").isVisible()) ||
+      !(await p.locator("#tbodyVoorraad .kiesArt").first().isVisible()),
+      "geen bulkacties");
+  eis(!/€/.test(await p.locator("#tbodyVoorraad").textContent()), "nergens een bedrag in de tabel");
+
+  /* het artikeldetail: geen prijzenblok, geen Bewerken */
+  const id = await p.evaluate(() => db.artikelen[0].id);
+  await p.evaluate(i => openDetail(i), id);
+  await p.waitForSelector("#ovDetail.open");
+  eis(!/Prijzen en waarde/.test(await p.locator("#ovDetail").textContent()), "geen prijzenblok");
+  eis(!(await p.locator("#dtBewerk").isVisible()), "geen knop Bewerken");
+  eis(!(await p.locator("#dtArchief").isVisible()), "geen knop Archiveren");
+  eis(await p.locator("#dtBoek").isVisible(), "boeken mag wel");
+  await p.click('#ovDetail [data-close]');
+
+  /* boeken werkt gewoon */
+  await naar(p, "boeken");
+  await p.selectOption("#boekArtikel", { index: 1 });
+  await kiesType(p, "uit");
+  await p.fill("#boekAantal", "1");
+  await p.click("#btnBoek");
+  await p.waitForFunction(() => /nieuwe voorraad/.test(document.querySelector("#toasts").textContent || ""));
+
+  /* instellingen: alleen Mijn account */
+  await p.click("#btnProfiel");
+  await p.waitForSelector("#page-instellingen.active");
+  const zichtbaar = await p.evaluate(() =>
+    [...document.querySelectorAll(".inst-btn")].filter(b => b.offsetParent !== null).map(b => b.dataset.inst));
+  eis(zichtbaar.length === 1 && zichtbaar[0] === "account",
+      "alleen Mijn account is bereikbaar, kreeg: " + zichtbaar.join(", "));
+  eis(/Prijzen en voorraadwaarde zie je niet/.test(await p.locator("#accUitleg").textContent()),
+      "bij Mijn account staat uitgelegd wat de rol inhoudt");
+
+  /* en de server weigert het ook echt, niet alleen de knoppen */
+  const status = await p.evaluate(async () => {
+    const r = await fetch("api/inst", { method:"PUT",
+      headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ bedrijf:"Gekaapt" }) });
+    return r.status;
+  });
+  eis(status === 403, "de server houdt de deur dicht, kreeg " + status);
+
+  eis(!fouten.length, "geen javascriptfouten bij deze rol: " + fouten.join(" | "));
+  await p.context().close();
+});
+
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
   await pagina.evaluate(() => { window.fetch = () => Promise.reject(new Error("weg")); });
   await naarInst(pagina, "gebruikers");

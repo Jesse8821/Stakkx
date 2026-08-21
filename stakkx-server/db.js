@@ -1382,10 +1382,28 @@ function gevenTijdelijkePincodes(){
   return zonder.map(r => r.naam);
 }
 
+/* ---------------- Rollen ----------------
+   beheerder  — mag alles, ook de instellingen, gebruikers en back-ups
+   medewerker — het gewone magazijnwerk: artikelen, boeken, leveranciers
+   boeker     — "alleen boeken": voorraad bekijken en in- en uitboeken, verder
+                niets, en ziet geen inkoop- of verkoopprijzen. Bedoeld voor
+                uitzendkrachten of de avonddienst.
+   Wat er precies wel en niet mag, bewaakt de server (zie server.js); de
+   knoppen in het scherm volgen alleen maar. */
+const ROLLEN = ["beheerder", "medewerker", "boeker"];
+const ROL_LABEL = { beheerder: "Beheerder", medewerker: "Medewerker", boeker: "Alleen boeken" };
+
+function rolVan(r){
+  return ROLLEN.includes(String(r || "").trim()) ? String(r).trim() : "medewerker";
+}
+
+/* Ziet deze rol de inkoop- en verkoopprijzen? */
+function magPrijzen(rol){ return rolVan(rol) !== "boeker"; }
+
 function rijNaarGebruiker(r){
   return {
     naam: r.naam,
-    rol: r.rol === "beheerder" ? "beheerder" : "medewerker",
+    rol: rolVan(r.rol),
     tijdelijk: !!r.tijdelijk
   };
 }
@@ -1409,7 +1427,7 @@ function voegGebruikerToe(naam, pincode, rol){
   if(!n) throw new Fout("Vul een naam in.", 400, "naam");
   if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
   const p = controleerPincode(pincode);
-  const r = rol === "beheerder" ? "beheerder" : "medewerker";
+  const r = rolVan(rol);
   return transactie(() => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?)").get(n);
     if(bestaat) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
@@ -1445,7 +1463,7 @@ function hernoemGebruiker(oud, nieuw){
 /* Rol wisselen. De laatste beheerder mag niet verdwijnen, anders komt er
    niemand meer bij de instellingen. */
 function zetRol(naam, rol){
-  const r = rol === "beheerder" ? "beheerder" : "medewerker";
+  const r = rolVan(rol);
   return transactie(() => {
     const g = gebruiker(naam);
     if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
@@ -1791,7 +1809,7 @@ function importeerBackup(p){
       if(typeof g === "string") onthoud(g);
       else if(g && typeof g === "object")
         onthoud(g.naam, {
-          rol: g.rol === "beheerder" ? "beheerder" : "medewerker",
+          rol: rolVan(g.rol),
           pincode: /^scrypt\$/.test(String(g.pincode||"")) ? g.pincode : "",
           tijdelijk: g.tijdelijk ? 1 : 0
         });
@@ -1884,6 +1902,7 @@ module.exports = {
   boek, boekEen, zetBesteld,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,
+  ROLLEN, ROL_LABEL, rolVan, magPrijzen,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

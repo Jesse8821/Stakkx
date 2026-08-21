@@ -121,6 +121,32 @@ function alleenBeheerder(p, m){
   return false;
 }
 
+/* ---------------- Wat mag de rol "alleen boeken"? ----------------
+   Een boeker mag kijken en boeken, en verder niets. Alles wat gegevens
+   verandert blijft dicht — behalve zijn eigen pincode wijzigen en uitloggen,
+   want anders kan hij niet eens fatsoenlijk inloggen. Ook alles wat over geld
+   gaat is dicht: de waardegrafiek, en de prijzen worden uit de gegevens
+   gehaald voordat ze het scherm bereiken (zie zonderPrijzen).
+
+   Dit staat hier op de server. De knoppen in het scherm volgen dezelfde
+   regels, maar dat is gemak — dit is het slot. */
+
+const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen"]);
+const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/tellingen"]);
+
+function nietVoorBoeker(p, m){
+  if(BOEKER_MAG_NIET_LEZEN.has(p)) return true;
+  if(p.startsWith("/api/backup")) return true;
+  if(m === "GET" || m === "HEAD") return false;
+  return !BOEKER_MAG_SCHRIJVEN.has(p);
+}
+
+/* Prijzen eruit halen. Leeg in plaats van weg: de app kent "geen prijs
+   bekend" al, dus dan hoeft er verder niets aangepast te worden. */
+function zonderPrijzen(a){
+  return Object.assign({}, a, { inkoop: "", verkoop: "" });
+}
+
 /* ---------------- Meeluisteren (server-sent events) ----------------
    Elke browser houdt één lijntje open. Verandert er iets — op welke
    computer dan ook — dan krijgt iedereen het nieuwe versienummer en
@@ -320,6 +346,10 @@ async function route(req, res, url){
   if(alleenBeheerder(p, m) && wie.rol !== "beheerder")
     return stuur(res, 403, { fout: "Hier mag alleen een beheerder bij." });
 
+  if(wie.rol === "boeker" && nietVoorBoeker(p, m))
+    return stuur(res, 403, { fout:
+      "Met de rol \"alleen boeken\" kun je hier niet bij. Vraag een beheerder als je meer nodig hebt." });
+
   if(p === "/api/uitloggen" && m === "POST"){
     db.uitloggen(token);
     zetKoekje(res, "", 0);
@@ -337,7 +367,11 @@ async function route(req, res, url){
   }
 
   /* --- lezen --- */
-  if(p === "/api/state" && m === "GET")   return stuur(res, 200, db.state());
+  if(p === "/api/state" && m === "GET"){
+    const st = db.state();
+    if(!db.magPrijzen(wie.rol)) st.artikelen = st.artikelen.map(zonderPrijzen);
+    return stuur(res, 200, st);
+  }
   if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: db.versie() });
   if(p === "/api/events" && m === "GET")  return stream(req, res);
 

@@ -404,6 +404,56 @@ async function vraag(pad, opties){
     eisGelijk(webhook.geldigAdres("  https://x.nl/haak  "), "https://x.nl/haak", "spaties eromheen mogen");
   });
 
+  await test("de rol alleen boeken mag kijken en boeken, en verder niets", async () => {
+    /* de beheerder maakt de gebruiker aan */
+    const lijst = await vraag("api/gebruikers", { method:"POST",
+      body:{ naam:"Bram", pincode:"4321", rol:"boeker" } });
+    eisGelijk((lijst.gebruikers.find(g => g.naam === "Bram") || {}).rol, "boeker", "de rol is bewaard");
+
+    const beheerKoekje = koekje;
+    koekje = "";
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Bram", pincode:"4321" } });
+    const ik = await vraag("api/sessie");
+    eisGelijk(ik.gebruiker.rol, "boeker", "Bram is ingelogd als boeker");
+
+    /* kijken mag, maar zonder prijzen */
+    const st = await vraag("api/state");
+    eis(st.artikelen.length > 0, "hij ziet de artikelen wel");
+    eis(st.artikelen.every(a => a.inkoop === "" && a.verkoop === ""),
+        "geen enkele inkoop- of verkoopprijs komt mee");
+
+    /* boeken mag */
+    const doel = st.artikelen.find(a => a.aantal > 2 && !a.gearchiveerd);
+    const geboekt = await vraag("api/boekingen", { method:"POST",
+      body:{ artikelId: doel.id, type:"uit", aantal:1 } });
+    eisGelijk(geboekt.mutatie.door, "Bram", "de boeking staat op zijn naam");
+
+    /* de rest niet */
+    for(const [pad, opties] of [
+      ["api/artikelen",        { method:"POST", body:{ sku:"NEE-1", naam:"Mag niet" } }],
+      ["api/leveranciers",     { method:"POST", body:{ naam:"Mag ook niet" } }],
+      ["api/inst",             { method:"PUT",  body:{ bedrijf:"Gekaapt" } }],
+      ["api/gebruikers",       { method:"POST", body:{ naam:"X", pincode:"1111" } }],
+      ["api/backup.json",      {}],
+      ["api/waardeverloop",    {}],
+      ["api/mutaties/x/terugdraaien", { method:"POST", body:{} }]
+    ]){
+      const r = await rauw(pad, opties);
+      eisGelijk(r.status, 403, `${pad} is dicht voor een boeker (kreeg ${r.status})`);
+    }
+
+    /* zijn eigen pincode wijzigen moet wel, anders kan hij niets */
+    const pc = await rauw("api/pincode", { method:"POST", body:{ oud:"4321", nieuw:"4322" } });
+    eisGelijk(pc.status, 200, "zijn eigen pincode wijzigen mag");
+
+    /* en de beheerder ziet de prijzen nog gewoon */
+    await vraag("api/uitloggen", { method:"POST" });
+    koekje = beheerKoekje;
+    const stB = await vraag("api/state");
+    eis(stB.artikelen.some(a => a.inkoop !== "" && a.inkoop != null),
+        "de beheerder ziet de prijzen wel");
+  });
+
   await test("onbekend adres geeft 404, geen crash", async () => {
     const r = await fetch(basisUrl + "api/bestaat-niet", { headers:{ Cookie: koekje } });
     eis(r.status === 404, "404");

@@ -93,6 +93,14 @@ pagina.setDefaultTimeout(60000);
 const jsFouten = [];
 pagina.on("pageerror", e => jsFouten.push(String(e)));
 
+/* De zoekvelden staan op alleen-lezen tot je ze aanraakt; dat houdt de
+   autofill van de browser buiten de deur. Een echte gebruiker klikt er eerst
+   in, dus dat doen we hier ook. */
+async function tikIn(sel, tekst){
+  await pagina.click(sel);
+  await pagina.fill(sel, tekst);
+}
+
 /* inloggen als eerste beheerder */
 await pagina.goto(URL);
 await pagina.waitForSelector("#inlogEerste:not([hidden])");
@@ -114,12 +122,12 @@ await meet("naar het voorraadscherm", async () => {
 });
 
 await meet("zoeken in de voorraad", async () => {
-  await pagina.fill("#zoek", "Artikel 1242");
+  await tikIn("#zoek", "Artikel 1242");
   await pagina.waitForFunction(() => document.querySelectorAll("#tbodyVoorraad tr").length === 1);
 });
 
 await meet("sorteren op waarde", async () => {
-  await pagina.fill("#zoek", "");
+  await tikIn("#zoek", "");
   await pagina.click('#tblVoorraad thead th[data-sort="waarde"]');
   await pagina.waitForSelector('#tblVoorraad th[data-sort="waarde"].gesorteerd');
 });
@@ -134,7 +142,7 @@ await meet("naar de historie", async () => {
 });
 
 await meet("zoeken in de historie", async () => {
-  await pagina.fill("#histZoek", "spoedorder");
+  await tikIn("#histZoek", "spoedorder");
   await pagina.waitForFunction(() => {
     const rijen = Array.from(document.querySelectorAll("#tbodyHist tr[data-mutatie]"));
     return rijen.length > 5 && rijen.every(r => /spoedorder/.test(r.textContent));
@@ -149,7 +157,7 @@ console.log("  historie-ondertitel bij zoeken:", histSub);
 if(!/400/.test(histSub)) fouten.push("zoeken in de historie vindt niet alle regels: " + histSub);
 
 await meet("filteren op persoon", async () => {
-  await pagina.fill("#histZoek", "");
+  await tikIn("#histZoek", "");
   await pagina.selectOption("#histDoor", "Medewerker 3");
   /* alleen echte mutatieregels bekijken; onderaan staat een knop "toon meer" */
   await pagina.waitForFunction(() => {
