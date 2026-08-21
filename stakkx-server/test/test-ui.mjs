@@ -924,6 +924,22 @@ await test("scannen zegt eerlijk wat er kan en biedt intypen aan", async () => {
   }
 });
 
+await test("het besteladvies op het scherm is hetzelfde als dat van de server", async () => {
+  await naar(pagina, "bestellijst");
+  await pagina.waitForSelector("#tbodyBestel tr");
+  const opScherm = await pagina.evaluate(() =>
+    bestelLijst().map(r => ({ sku: r.a.sku, bestellen: r.bestellen })).sort((x,y) => x.sku.localeCompare(y.sku)));
+  const opServer = db.bestellijst()
+    .map(r => ({ sku: r.sku, bestellen: r.bestellen })).sort((x,y) => x.sku.localeCompare(y.sku));
+  eis(opScherm.length === opServer.length,
+      `evenveel regels (scherm ${opScherm.length}, server ${opServer.length})`);
+  for(let i = 0; i < opServer.length; i++){
+    eis(opScherm[i].sku === opServer[i].sku && opScherm[i].bestellen === opServer[i].bestellen,
+        `zelfde advies voor ${opServer[i].sku}: scherm ${JSON.stringify(opScherm[i])}, ` +
+        `server ${JSON.stringify(opServer[i])}`);
+  }
+});
+
 await test("de trendgrafiek verschijnt op het dashboard", async () => {
   await naar(pagina, "dashboard");
   await pagina.waitForSelector("#trendWrap svg", { timeout: 10000 });

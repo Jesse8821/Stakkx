@@ -50,6 +50,30 @@ function open(bestand){
   return db;
 }
 
+/* ---------------- Waarom één plek per artikel? ----------------
+   Een artikel heeft hier precies één locatie (magazijn / stelling / vak) en
+   één voorraadaantal. Dat is een bewuste keuze, geen vergetelheid.
+
+   De volledige variant zou een aparte tabel zijn — voorraad_per_locatie met
+   (artikel, magazijn, stelling, vak, aantal) — en dan verandert álles mee:
+   elke boeking moet vragen "van welke plek?", de voorraadtabel toont ineens
+   meerdere regels per artikel, de bestellijst moet optellen over plekken, de
+   CSV-import en de back-up krijgen een geneste vorm, etiketten weten niet meer
+   welke plek erop moet, en het minimum geldt per artikel of per plek — twee
+   verschillende antwoorden die je allebei moet uitleggen.
+
+   Wat het in dit magazijn zou opleveren, doen twee bestaande dingen al:
+   - **verplaatsen** is een eigen boekingstype (van-locatie / naar-locatie).
+     Ligt iets ergens anders, dan boek je dat en staat het in de historie.
+   - het **notitieveld** op het artikel is de plek voor "ligt ook nog een doos
+     op zolder" zolang dat een uitzondering is.
+
+   Wordt het regel in plaats van uitzondering — meerdere echte magazijnen met
+   eigen tellingen — dan is dit het moment om die tabel alsnog te maken, met
+   een migratiestap die de huidige locatie als eerste regel wegschrijft. Tot
+   die tijd weegt de eenvoud zwaarder: één artikel, één aantal, geen twijfel
+   over waar de voorraad staat. */
+
 function schema(){
   db.exec(`
     CREATE TABLE IF NOT EXISTS artikelen (
@@ -1111,10 +1135,22 @@ function bestellijst(){
     })
     .map(a => {
       const tekort = Math.max(0, (Number(a.min) || 0) - (Number(a.aantal) || 0));
-      const bestellen = Math.max(Number(a.bestelaantal) || 0, tekort, a.aantal <= 0 ? 1 : 0);
       const l = a.leverancierId ? levs.get(a.leverancierId) : null;
       const levertijd = l && l.levertijd ? Number(l.levertijd) : 0;
       const dag = perDag[a.id] || 0;
+
+      /* Het advies houdt rekening met de levertijd: wat er wéggaat terwijl je
+         op de levering wacht, plus de helft als speling. Zonder ingevulde
+         levertijd rekenen we met twee weken. Zit er een verpakkingsgrootte op
+         het artikel, dan ronden we af op hele verpakkingen.
+         Dezelfde berekening staat in Stakkx.html (bestelAdvies), zodat het
+         scherm, de vaste link en het dagelijkse bestand gelijk lopen. */
+      const overbruggen = dag > 0 ? Math.ceil(dag * (levertijd || 14) * 1.5) : 0;
+      let bestellen = Math.max(Number(a.bestelaantal) || 0, tekort + overbruggen,
+                               a.aantal <= 0 ? 1 : 0);
+      const doos = Number(a.verpakking) || 0;
+      if(doos > 1 && bestellen > 0) bestellen = Math.ceil(bestellen / doos) * doos;
+
       /* Hoeveel dagen kun je nog vooruit, en haal je de levertijd? */
       const dagenVoorraad = dag > 0 ? Math.floor((Number(a.aantal) || 0) / dag) : null;
       const dringend = a.aantal <= 0 ||
@@ -1122,6 +1158,7 @@ function bestellijst(){
       return {
         sku: a.sku, naam: a.naam, locatie: [a.magazijn, a.stelling, a.vak].filter(Boolean).join("-"),
         aantal: a.aantal, min: a.min, eenheid: a.eenheid, bestellen,
+        tekort, overbruggen, verpakking: doos,
         leverancier: l ? l.naam : (a.leverancier || ""),
         klantnummer: l ? l.klantnummer : "",
         levertijd,

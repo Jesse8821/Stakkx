@@ -277,6 +277,29 @@ test("de bestellijst rekent uit wat dringend is", () => {
   eisGelijk(r1.dringend, false, "levertijd 3 dagen haal je makkelijk");
   eisGelijk(r2.dringend, true, "levertijd 60 dagen haal je niet");
   eis(lijst.indexOf(r2) < lijst.indexOf(r1), "het dringende artikel staat bovenaan");
+
+  /* Het advies telt het tekort op bij wat er tijdens de levertijd nog weggaat
+     (verbruik per dag x levertijd x 1,5). Beide artikelen hebben hetzelfde
+     tekort van 100, dus het verschil komt puur van de levertijd. */
+  eisGelijk(r1.tekort, 100, "tekort ten opzichte van het minimum");
+  eis(r2.overbruggen > r1.overbruggen * 5,
+      `een levertijd van 60 dagen vraagt veel meer dan die van 3 (${r1.overbruggen} vs ${r2.overbruggen})`);
+  eisGelijk(r1.bestellen, r1.tekort + r1.overbruggen, "advies = tekort + wat er in de levertijd weggaat");
+  eisGelijk(r2.bestellen, r2.tekort + r2.overbruggen, "en hetzelfde bij de trage leverancier");
+  eis(r2.bestellen > r1.bestellen, "bij een langere levertijd bestel je meer");
+});
+
+test("het besteladvies rondt af op hele verpakkingen", () => {
+  const l = db.nieuweLeverancier({ naam:"Doosjes BV", levertijd: 7 });
+  const a = db.nieuwArtikel(basis({ sku:"VP-1", naam:"Tape per doos", aantal:1, min:10,
+                                    verpakking: 6, leverancierId: l.id }), "test").artikel;
+  const r = db.bestellijst().find(x => x.sku === "VP-1");
+  eis(r, "staat op de bestellijst");
+  eisGelijk(r.verpakking, 6, "de verpakkingsgrootte gaat mee");
+  eisGelijk(r.tekort, 9, "negen tekort");
+  eisGelijk(r.bestellen, 12, "9 stuks tekort wordt 12: twee dozen van 6");
+  eis(r.bestellen % 6 === 0, "altijd hele verpakkingen");
+  db.zetArchief(a.id, true);   // uit de bestellijst halen, de rest van de tests niet in de weg zitten
 });
 
 test("instellingen bewaren en teruglezen", () => {
