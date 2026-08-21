@@ -45,6 +45,21 @@ test("dubbele barcode wordt geweigerd", () => {
   return eisFout(() => db.nieuwArtikel(basis({ sku:"SF-1003", barcode:"123" })), "barcode");
 });
 
+test("een artikel heeft een vrij notitieveld", () => {
+  const a = db.nieuwArtikel(basis({ sku:"SF-1090", naam:"Krimpfolie",
+    notitie:"Alleen per rol van 6 te bestellen.\nVervanger: SF-1091." })).artikel;
+  eis(a.notitie === "Alleen per rol van 6 te bestellen.\nVervanger: SF-1091.",
+      "de notitie komt er ongeschonden uit, kreeg: " + JSON.stringify(a.notitie));
+  const b = db.wijzigArtikel(a.id, basis({ sku:"SF-1090", naam:"Krimpfolie", notitie:"" }));
+  eisGelijk(b.notitie, "", "leeg maken mag ook");
+  eis(db.artikelen().find(x => x.id === a.id).notitie === "", "en dat blijft zo in de lijst");
+});
+
+test("een te lange notitie wordt geweigerd met de veldnaam erbij", () => {
+  const m = foutMelding(() => db.nieuwArtikel(basis({ sku:"SF-1092", notitie:"x".repeat(2001) })));
+  eis(/notitie/i.test(m), "de melding noemt het veld: " + m);
+});
+
 test("lege prijs blijft leeg, geen 0", () => {
   const a = db.nieuwArtikel(basis({ sku:"SF-1004", naam:"Zonder prijs" })).artikel;
   eisGelijk(a.inkoop, "");

@@ -274,6 +274,16 @@ const MIGRATIES = [
       kolomErbij("mutaties", "naar_locatie", "naar_locatie TEXT");
       kolomErbij("artikelen", "verpakking",  "verpakking INTEGER NOT NULL DEFAULT 0");
     }
+  },
+  {
+    v: 8,
+    naam: "een vrij notitieveld bij het artikel",
+    doe(){
+      /* Ruimte voor wat niet in een vakje past: hoe je het bestelt, waar het
+         voor gebruikt wordt, welke maat de vervanger heeft. Los van de
+         "besteld"-notitie, want die hoort bij één bestelling. */
+      kolomErbij("artikelen", "notitie", "notitie TEXT NOT NULL DEFAULT ''");
+    }
   }
 ];
 
@@ -414,7 +424,7 @@ function uid(){
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
   besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking`;
+  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -423,6 +433,7 @@ function rijNaarArtikel(r){
     magazijn: r.magazijn, stelling: r.stelling, vak: r.vak,
     aantal: r.aantal, min: r.min, eenheid: r.eenheid,
     verpakking: Number(r.verpakking) || 0,
+    notitie: r.notitie || "",
     leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
     inkoop:  r.inkoop  === null ? "" : r.inkoop,
     verkoop: r.verkoop === null ? "" : r.verkoop,
@@ -502,6 +513,7 @@ function velden(v, strikt){
     leverancier:  tekst(v.leverancier).trim(),
     bestelaantal: nietNeg(v.bestelaantal),
     verpakking:   nietNeg(v.verpakking),
+    notitie:      tekst(v.notitie).slice(0, 2000),
     inkoop:       bedrag(v.inkoop),
     verkoop:      bedrag(v.verkoop),
     btw:          btwVan(v.btw)
@@ -521,6 +533,7 @@ function velden(v, strikt){
     leverancier:  tekstStrikt(v.leverancier, "leverancier", "de leverancier", 80, false),
     bestelaantal: geheelStrikt(v.bestelaantal, "bestelaantal", "Het bestelaantal"),
     verpakking:   geheelStrikt(v.verpakking, "verpakking", "Het aantal per verpakking"),
+    notitie:      tekstStrikt(v.notitie, "notitie", "de notitie", 2000, false),
     inkoop:       bedragStrikt(v.inkoop, "inkoop", "De inkoopprijs"),
     verkoop:      bedragStrikt(v.verkoop, "verkoop", "De verkoopprijs"),
     btw
@@ -574,10 +587,11 @@ function nieuwArtikel(v, door){
     const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.min,
-           w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.inkoop, w.verkoop, w.btw, nu());
+           w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie,
+           w.inkoop, w.verkoop, w.btw, nu());
     zetFoto(id, v.foto);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
@@ -599,9 +613,9 @@ function wijzigArtikel(id, v){
     const lev = bepaalLeverancier(v);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
       "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
-      inkoop=?, verkoop=?, btw=? WHERE id=?`)
+      notitie=?, inkoop=?, verkoop=?, btw=? WHERE id=?`)
       .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.min, w.eenheid,
-           lev.naam, lev.id, w.bestelaantal, w.verpakking, w.inkoop, w.verkoop, w.btw, id);
+           lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw, id);
     zetFoto(id, v.foto);
     bumpVersie();
     return artikel(id);
@@ -1636,9 +1650,9 @@ function importeerBackup(p){
 
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,besteld_notitie,
-       gearchiveerd,gearchiveerd_tijd)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,
+       besteld_notitie,gearchiveerd,gearchiveerd_tijd)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -1660,7 +1674,7 @@ function importeerBackup(p){
       const lev = bepaalLeverancier(a);
       inA.run(id, sku, w.naam || sku, w.barcode, w.magazijn, w.stelling, w.vak,
               nietNeg(a.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
-              w.inkoop, w.verkoop, w.btw, tekst(a.aangemaakt) || nu(),
+              w.notitie, w.inkoop, w.verkoop, w.btw, tekst(a.aangemaakt) || nu(),
               b ? (tekst(b.tijd) || nu()) : null,
               b ? tekst(b.door) : null,
               b ? tekst(b.notitie) : null,
@@ -1763,21 +1777,21 @@ function importeerRijen(rijen){
         const lev = bepaalLeverancier(r);
         db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
           aantal=?, "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
-          inkoop=?, verkoop=?, btw=? WHERE id=?`)
+          notitie=?, inkoop=?, verkoop=?, btw=? WHERE id=?`)
           .run(w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
                nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
-               w.inkoop, w.verkoop, w.btw, best.id);
+               w.notitie, w.inkoop, w.verkoop, w.btw, best.id);
         bij++;
       }else{
         const id = uid();
         const lev = bepaalLeverancier(r);
         db.prepare(`INSERT INTO artikelen
           (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-           bestelaantal,verpakking,inkoop,verkoop,btw,aangemaakt)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+           bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(id, w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
                nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
-               w.inkoop, w.verkoop, w.btw, nu());
+               w.notitie, w.inkoop, w.verkoop, w.btw, nu());
         zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
         nieuw++;
       }

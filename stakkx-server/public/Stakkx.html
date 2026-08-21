@@ -518,6 +518,8 @@
 .grafiek-wrap{position:relative;width:100%}
 .grafiek-wrap svg{width:100%;height:auto;display:block;overflow:visible}
 .grafiek-leeg{color:var(--text-dim);font-size:13.5px;text-align:center;padding:38px 10px}
+.dt-notitie{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px}
 /* --- lokvak tegen autofill ---
    Chrome/Edge vullen soms ongevraagd een opgeslagen e-mailadres in het eerste
    veld dat ze voor een inlogveld aanzien. Deze twee velden staan daar vóór en
@@ -766,7 +768,7 @@
       </div>
       <div class="toolbar">
         <input class="field search" id="zoek" type="search" name="stakkx-voorraad-zoeken"
-               placeholder="Zoek op naam, SKU, barcode of locatie…"
+               placeholder="Zoek op naam, SKU, barcode, locatie of notitie…"
                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                data-form-type="other" data-lpignore="true" data-1p-ignore>
         <select class="field" id="filtLoc"><option value="">Alle locaties</option></select>
@@ -1204,7 +1206,7 @@
       </div>
       <div class="card inst-sectie" data-inst="importeren" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px">
-          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, inkoop, verkoop, btw</span>.
+          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, notitie, inkoop, verkoop, btw</span>.
           Bestaande SKU's worden bijgewerkt.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
@@ -1300,6 +1302,13 @@
           <div class="hint">Bijvoorbeeld 6 rollen tape per doos, of 25 dozen per pallet.
             Bij het boeken kun je dan kiezen: losse stuks of verpakkingen. Laat 0 staan als dat niet speelt.</div>
         </div>
+      </div>
+      <div class="inp">
+        <label for="artNotitie">Notities <span style="font-weight:400">(optioneel)</span></label>
+        <textarea class="field" id="artNotitie" rows="3" maxlength="2000"
+                  name="stakkx-artikel-notitie" autocomplete="off" data-form-type="other"
+                  placeholder="Alles wat niet in een vakje past — bijvoorbeeld: alleen per doos van 6 te bestellen, of: vervanger is artikel SF-1042."></textarea>
+        <div class="hint">Deze tekst staat bij het artikel en is doorzoekbaar. Maximaal 2000 tekens.</div>
       </div>
 
       <div class="scheiding"><span>Prijzen</span></div>
@@ -2171,6 +2180,7 @@ function zkZoek(q){
     if(sku.includes(t) || bc.includes(t)) return 5;
     if(locatie(a).toLowerCase().includes(t)) return 6;
     if(String(a.leverancier||"").toLowerCase().includes(t)) return 7;
+    if(String(a.notitie||"").toLowerCase().includes(t)) return 8;
     return -1;
   };
   return db.artikelen
@@ -2344,7 +2354,8 @@ const ART_VAKKEN = {
   sku:"#artSku", naam:"#artNaam", barcode:"#artBarcode", magazijn:"#artMag",
   stelling:"#artStel", vak:"#artVak", min:"#artMin", aantal:"#artAantal",
   eenheid:"#artEenheid", leverancier:"#artLev", bestelaantal:"#artBestel",
-  verpakking:"#artVerpakking", inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
+  verpakking:"#artVerpakking", notitie:"#artNotitie",
+  inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
 };
 const BOEK_VAKKEN = { aantal:"#boekAantal", verpakkingen:"#boekAantal", magazijn:"#boekNaarMag" };
 
@@ -2631,6 +2642,7 @@ function openArtikel(id){
   vulLevSelect("#artLev", a ? (a.leverancierId||"") : "");
   $("#artBestel").value  = a ? (a.bestelaantal||0) : 0;
   $("#artVerpakking").value = a ? (a.verpakking||0) : 0;
+  $("#artNotitie").value = a ? (a.notitie||"") : "";
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
   $("#artBtw").value     = String(a ? btwVan(a) : BTW_STD);
@@ -2703,6 +2715,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     leverancierId: $("#artLev").value,
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
     verpakking:   Math.max(0, Math.floor(Number($("#artVerpakking").value)||0)),
+    notitie:  $("#artNotitie").value.trim(),
     inkoop:   prijsUit("#artInkoop"),
     verkoop:  prijsUit("#artVerkoop"),
     btw:      Number($("#artBtw").value),
@@ -2860,6 +2873,11 @@ async function openDetail(id){
         ${veld("Per verpakking", a.verpakking ? `${a.verpakking} ${esc(a.eenheid || "stuks")}` : "—")}
       </div>
     </div>
+
+    ${a.notitie ? `<div class="dt-vak">
+      <h4>Notities</h4>
+      <div class="dt-notitie">${esc(a.notitie)}</div>
+    </div>` : ""}
 
     <div class="dt-vak">
       <h4>Prijzen en waarde</h4>
@@ -3100,7 +3118,7 @@ function gefilterd(){
     if(fs && status(a) !== fs) return false;
     if(fl && (a.magazijn||"") !== fl) return false;
     if(!q) return true;
-    return [a.sku, a.naam, a.barcode, locatie(a), a.leverancier]
+    return [a.sku, a.naam, a.barcode, locatie(a), a.leverancier, a.notitie]
       .some(v => String(v||"").toLowerCase().includes(q));
   });
   const ORDE = { out:0, low:1, ok:2 };
@@ -4803,9 +4821,9 @@ function exportCsv(){
   if(!db.artikelen.length) return toast("Geen artikelen om te exporteren", "warn");
   download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
     naarCsv(["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
-             "leverancier","bestelaantal","verpakking","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
+             "leverancier","bestelaantal","verpakking","notitie","inkoop","verkoop","btw","waarde","besteld","status","gearchiveerd"],
       db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
-        levNaam(a),a.bestelaantal,a.verpakking || "",
+        levNaam(a),a.bestelaantal,a.verpakking || "", a.notitie || "",
         a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
         a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
         btwVan(a), waardeVan(a) || "",

@@ -169,6 +169,46 @@ await test("artikel aanmaken met beginvoorraad", async () => {
   eis((await pagina.locator("#voorraadSub").textContent()).includes("voorraadwaarde"), "voorraadwaarde berekend");
 });
 
+await test("een artikel kan een vrije notitie krijgen, zichtbaar en doorzoekbaar", async () => {
+  await naar(pagina, "voorraad");
+  /* bij het bestaande artikel een notitie zetten */
+  const id = await pagina.evaluate(() => db.artikelen[0].id);
+  await pagina.evaluate(i => openArtikel(i), id);
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNotitie", "Alleen per pallet bestellen.\nVervanger: SF-9999.");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForSelector("#ovArtikel.open", { state:"detached" }).catch(() => {});
+  await pagina.waitForFunction(() => (db.artikelen[0].notitie || "").includes("pallet"));
+
+  /* staat hij in het vergrote scherm? */
+  await pagina.evaluate(i => openDetail(i), id);
+  await pagina.waitForSelector("#ovDetail.open");
+  const tekst = await pagina.locator("#ovDetail").textContent();
+  eis(/Notities/.test(tekst) && /Alleen per pallet bestellen/.test(tekst),
+      "de notitie staat in het artikeldetail");
+  await pagina.click('#ovDetail [data-close]');
+
+  /* en kun je erop zoeken? */
+  await pagina.click("#zoek");
+  await pagina.fill("#zoek", "pallet");
+  await pagina.waitForFunction(() => document.querySelectorAll("#tbodyVoorraad tr").length === 1);
+  eis((await pagina.locator("#tbodyVoorraad").textContent()).includes("Kartonnen doos"),
+      "zoeken op een woord uit de notitie vindt het artikel");
+  await pagina.fill("#zoek", "");
+
+  /* weer weghalen laat het blok verdwijnen */
+  await pagina.evaluate(i => openArtikel(i), id);
+  await pagina.waitForSelector("#ovArtikel.open");
+  await pagina.fill("#artNotitie", "");
+  await pagina.click("#btnArtOpslaan");
+  await pagina.waitForFunction(() => !db.artikelen[0].notitie);
+  await pagina.evaluate(i => openDetail(i), id);
+  await pagina.waitForSelector("#ovDetail.open");
+  eis(!/Notities/.test(await pagina.locator("#ovDetail").textContent()),
+      "zonder notitie staat het blok er niet");
+  await pagina.click('#ovDetail [data-close]');
+});
+
 await test("het artikelnummer komt van de server", async () => {
   await pagina.click("#btnNieuw");
   await pagina.waitForSelector("#ovArtikel.open");
