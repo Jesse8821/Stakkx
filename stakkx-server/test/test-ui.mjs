@@ -730,6 +730,41 @@ await test("de bestellijst staat per leverancier gegroepeerd", async () => {
   eis(kop.includes("KL-8842"), "en het klantnummer");
   eis(await pagina.locator("#tbodyBestel .bestelmail").first().isEnabled(),
       "de knop Bestelmail opmaken kan gebruikt worden");
+  eis(await pagina.locator("#tbodyBestel .bestelcsv").first().isEnabled(),
+      "en er staat een CSV-knop naast, om als bijlage mee te sturen");
+});
+
+await test("de bestellijst is te filteren op leverancier, met een mailknop in de kop", async () => {
+  await naar(pagina, "bestellijst");
+  await pagina.waitForSelector("#tbodyBestel tr.groepkop");
+
+  /* zonder filter: mailknop uit, alle regels in beeld */
+  eis(await pagina.locator("#btnBestelMail").isDisabled(),
+      "zonder gekozen leverancier kun je niet mailen");
+  const alles = await pagina.locator("#tbodyBestel tr:not(.groepkop)").count();
+
+  /* het lijstje bevat alleen leveranciers waar echt iets voor open staat */
+  const opties = await pagina.evaluate(() =>
+    [...document.querySelectorAll("#bestelLev option")].map(o => o.textContent));
+  eis(opties[0] === "Alle leveranciers", "de eerste optie is Alle leveranciers");
+  eis(opties.includes("Verpakking BV"), "Verpakking BV staat erbij: " + opties.join(", "));
+
+  const id = await pagina.evaluate(() =>
+    (db.leveranciers.find(l => l.naam === "Verpakking BV") || {}).id);
+  await pagina.selectOption("#bestelLev", id);
+  await pagina.waitForFunction(() => !document.querySelector("#btnBestelMail").disabled);
+  const gefilterd = await pagina.locator("#tbodyBestel tr:not(.groepkop)").count();
+  eis(gefilterd > 0 && gefilterd <= alles, `gefilterd ${gefilterd} van ${alles} regels`);
+  eis((await pagina.locator("#tbodyBestel tr.groepkop").count()) === 1,
+      "nog maar één groepskop");
+  eis((await pagina.locator("#bestelLevInfo").textContent()).includes("van de"),
+      "er staat bij hoeveel regels je ziet");
+
+  /* terug naar alles */
+  await pagina.selectOption("#bestelLev", "");
+  await pagina.waitForFunction(n => document.querySelectorAll("#tbodyBestel tr:not(.groepkop)").length === n,
+                               alles);
+  eis(await pagina.locator("#btnBestelMail").isDisabled(), "de mailknop staat weer uit");
 });
 
 await test("bulkacties: minimum instellen voor de selectie", async () => {
@@ -1004,7 +1039,9 @@ await test("de lege waardegrafiek wijst je de weg in plaats van alleen uit te le
       "met artikelen zonder inkoopprijs verwijst hij naar de voorraad");
   eis(/Naar boeken/.test(uit.welPrijs) && /te weinig historie/.test(uit.welPrijs),
       "met prijzen maar zonder historie verwijst hij naar boeken");
-  /* en de knop doet ook echt iets */
+  /* en de knop doet ook echt iets. Eerst wachten tot de echte grafiek klaar
+     is met tekenen, anders overschrijft die onze lege staat weer. */
+  await pagina.waitForSelector("#trendWrap svg", { timeout: 10000 });
   await pagina.evaluate(() => {
     document.getElementById("trendWrap").innerHTML = legeTrend();
   });

@@ -917,7 +917,9 @@
         <div><h2>Bestellijst</h2><div class="sub" id="bestelSub"></div></div>
         <div class="head-actions">
           <button class="btn" id="btnBestelPrint">⎙ Afdrukken</button>
-          <button class="btn primary" id="btnBestelCsv">↓ Export CSV</button>
+          <button class="btn" id="btnBestelCsv">↓ Export CSV</button>
+          <button class="btn primary" id="btnBestelMail" disabled
+                  title="Kies eerst een leverancier">✉ Bestelmail</button>
         </div>
       </div>
       <p style="color:var(--text-dim);font-size:13.5px;margin:-8px 0 14px">
@@ -926,6 +928,12 @@
         <strong>Dringend</strong> betekent: met het verbruik van de laatste maanden red je het niet meer tot de
         levering binnen is.
       </p>
+      <div class="toolbar">
+        <select class="field" id="bestelLev" aria-label="Filter op leverancier" style="max-width:320px">
+          <option value="">Alle leveranciers</option>
+        </select>
+        <span class="hint" id="bestelLevInfo" style="margin:0"></span>
+      </div>
       <div class="card" style="padding:6px 6px 2px">
         <div class="table-wrap"><table>
           <thead><tr>
@@ -4088,9 +4096,51 @@ function adviesUitleg(a, advies){
   return regels.length ? "Advies: " + regels.join(" · ") : "Advies";
 }
 
+/* Welke leverancier staat er in het filterlijstje? "" = allemaal. */
+function bestelFilter(){
+  const el = $("#bestelLev");
+  return el ? el.value : "";
+}
+
+/* De leveranciers die daadwerkelijk iets te bestellen hebben; alleen die
+   zetten we in het lijstje, anders staat het vol met partijen waar niets
+   voor open staat. */
+function vulBestelLevFilter(alles){
+  const el = $("#bestelLev");
+  if(!el) return;
+  const huidig = el.value;
+  const ids = new Set(alles.map(r => r.a.leverancierId || ""));
+  const opties = db.leveranciers.filter(l => ids.has(l.id));
+  el.innerHTML = `<option value="">Alle leveranciers</option>` +
+    opties.map(l => `<option value="${esc(l.id)}">${esc(l.naam)}</option>`).join("") +
+    (ids.has("") ? `<option value="geen">Zonder leverancier</option>` : "");
+  /* Staat de gekozen leverancier er niet meer bij (alles binnen), dan vallen
+     we netjes terug op "alle". */
+  el.value = [...el.options].some(o => o.value === huidig) ? huidig : "";
+}
+
 function tekenBestel(){
-  const lijst = bestelLijst();
+  const alles = bestelLijst();
+  vulBestelLevFilter(alles);
+  const gekozen = bestelFilter();
+  const lijst = !gekozen ? alles
+    : alles.filter(r => gekozen === "geen" ? !r.a.leverancierId : r.a.leverancierId === gekozen);
   const toon = lijst.slice(0, 400);
+
+  /* De knop in de kop mailt de leverancier waarop je hebt gefilterd. */
+  const knop = $("#btnBestelMail");
+  const lGekozen = gekozen && gekozen !== "geen" ? leverancierVan(gekozen) : null;
+  knop.disabled = !(lGekozen && lGekozen.email && lijst.length);
+  knop.dataset.id = lGekozen ? lGekozen.id : "";
+  knop.title = !gekozen        ? "Kies eerst een leverancier in het filterlijstje"
+             : gekozen === "geen" ? "Deze artikelen hebben geen leverancier"
+             : !lGekozen          ? "Kies eerst een leverancier"
+             : !lGekozen.email    ? `${lGekozen.naam} heeft nog geen e-mailadres — vul dat in bij Instellingen › Leveranciers`
+             : !lijst.length      ? "Er staat niets open bij deze leverancier"
+             : `Zet een bestelmail klaar voor ${lGekozen.naam}`;
+  $("#bestelLevInfo").textContent = gekozen
+    ? `${lijst.length} van de ${alles.length} regels in beeld — Export CSV en Afdrukken volgen dit filter`
+    : "";
 
   /* Per leverancier bij elkaar: zo bestel je in één keer alles bij dezelfde
      partij, in plaats van drie keer bellen. */
@@ -4143,6 +4193,8 @@ function tekenBestel(){
               ${stuks.toLocaleString("nl-NL")} te bestellen${
                 l && l.levertijd ? ` · levertijd ${l.levertijd} dagen` : ""}${
                 l && l.klantnummer ? ` · klantnr ${esc(l.klantnummer)}` : ""}</span>
+            <button class="btn sm bestelcsv" data-id="${esc(sleutel || "geen")}"
+                    title="Download deze regels als CSV — handig als bijlage bij de mail">↓ CSV</button>
             ${l ? `<button class="btn sm primary bestelmail" data-id="${esc(l.id)}"
                      ${l.email ? "" : "disabled"}
                      title="${l.email ? "Zet een e-mail klaar met deze artikelen" : "Vul eerst een e-mailadres in bij deze leverancier"}"
@@ -4155,6 +4207,8 @@ function tekenBestel(){
 
   $$("#tbodyBestel .bestelmail").forEach(b =>
     b.addEventListener("click", () => maakBestelmail(b.dataset.id)));
+  $$("#tbodyBestel .bestelcsv").forEach(b =>
+    b.addEventListener("click", () => bestelCsv(b.dataset.id === "geen" ? "geen" : b.dataset.id)));
 
   const nBesteld = lijst.filter(r => r.a.besteld).length;
   $("#bestelSub").textContent = lijst.length
@@ -4233,13 +4287,17 @@ function maakBestelmail(leverancierId){
     "",
     ...regels,
     "",
+    `In totaal ${totaal} ${rijen.length === 1 ? "stuk" : "stuks"} over ${rijen.length} ` +
+      `artikel${rijen.length === 1 ? "" : "en"}.`,
     l.klantnummer ? `Ons klantnummer bij u: ${l.klantnummer}` : "",
+    l.levertijd ? `Levertijd zoals bij ons bekend: ${l.levertijd} dagen.` : "",
     "",
     "Met vriendelijke groet,",
     db.gebruiker || "",
     bedrijf
   ].filter(r => r !== "").join("\n");
 
+  const totaal = rijen.reduce((n, r) => n + r.bestellen, 0);
   const onderwerp = `Bestelling ${bedrijf} — ${new Date().toLocaleDateString("nl-NL")}`;
   const adres = `mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst)}`;
 
@@ -4252,7 +4310,8 @@ function maakBestelmail(leverancierId){
     return;
   }
   window.location.href = adres;
-  toast(`Bestelmail voor ${l.naam} klaargezet in je e-mailprogramma`, "ok", 5000);
+  toast(`Bestelmail voor ${l.naam} klaargezet in je e-mailprogramma. ` +
+        `Een bijlage nodig? Gebruik de knop ↓ CSV bij deze leverancier.`, "ok", 7000);
 }
 
 function kopieerNaarKlembord(tekst){
@@ -4268,22 +4327,34 @@ function kopieerNaarKlembord(tekst){
   el.remove();
 }
 
-$("#btnBestelCsv").addEventListener("click", () => {
-  const lijst = bestelLijst();
+function bestelCsv(alleenLeverancier){
+  const id = alleenLeverancier !== undefined ? alleenLeverancier : bestelFilter();
+  const lijst = bestelLijst().filter(r =>
+    !id ? true : id === "geen" ? !r.a.leverancierId : r.a.leverancierId === id);
   if(!lijst.length) return toast("Niets te bestellen", "warn");
-  download(`bestellijst-${new Date().toISOString().slice(0,10)}.csv`,
-    naarCsv(["SKU","Artikel","Locatie","Voorraad","Minimum","Advies","Eenheid","Leverancier",
+  const l = id && id !== "geen" ? leverancierVan(id) : null;
+  const naamdeel = l ? "-" + l.naam.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "";
+  download(`bestellijst${naamdeel}-${new Date().toISOString().slice(0,10)}.csv`,
+    naarCsv(["SKU","Artikel","Locatie","Voorraad","Minimum","Advies","Eenheid","Leverancier","Levertijd",
              "Inkoop excl. btw","Besteld","Besteld op","Notitie","Status"],
       lijst.map(({a,bestellen}) => [a.sku,a.naam,locatie(a),a.aantal,a.min,bestellen,a.eenheid,levNaam(a),
+        (() => { const x = a.leverancierId ? leverancierVan(a.leverancierId) : null;
+                 return x && x.levertijd ? x.levertijd : ""; })(),
         a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
         a.besteld ? "ja" : "",
         a.besteld ? new Date(a.besteld.tijd).toLocaleDateString("nl-NL") : "",
         a.besteld ? (a.besteld.notitie||"") : "",
         STAT_LBL[status(a)]])),
     "text/csv;charset=utf-8");
-  toast("Bestellijst geëxporteerd", "ok");
-});
+  toast(l ? `Bestellijst voor ${l.naam} geëxporteerd` : "Bestellijst geëxporteerd", "ok");
+}
+$("#btnBestelCsv").addEventListener("click", () => bestelCsv());
 $("#btnBestelPrint").addEventListener("click", () => window.print());
+$("#bestelLev").addEventListener("change", () => tekenBestel());
+$("#btnBestelMail").addEventListener("click", () => {
+  const id = $("#btnBestelMail").dataset.id;
+  if(id) maakBestelmail(id);
+});
 
 /* ---------------- Historie ---------------- */
 function filterMutaties(bron){
