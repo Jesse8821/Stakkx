@@ -229,6 +229,35 @@ await test("boeken past de voorraad aan en logt de mutatie", async () => {
   eis(hist.includes("Jesse"), "op naam van Jesse");
 });
 
+await test("de snelkoppelingen op het boekscherm kiezen een artikel in één klik", async () => {
+  await naar(pagina, "boeken");
+  await pagina.waitForSelector("#boekSnelVak:not([style*='display: none'])");
+  const chips = await pagina.locator("#boekSnel .snelchip").count();
+  eis(chips >= 1 && chips <= 8, "er staan tussen de 1 en 8 snelkoppelingen, kreeg " + chips);
+  const eerste = pagina.locator("#boekSnel .snelchip").first();
+  eis((await eerste.textContent()).includes("Kartonnen doos"),
+      "het laatst geboekte artikel staat vooraan: " + (await eerste.textContent()));
+
+  /* eerst het artikel loslaten, zodat de klik ook echt iets doet */
+  await pagina.selectOption("#boekArtikel", "");
+  await eerste.click();
+  await pagina.waitForFunction(() => document.querySelector("#boekArtikel").value !== "");
+  eis(await pagina.locator("#boekSnel .snelchip.gekozen").count() === 1,
+      "de aangeklikte snelkoppeling licht op");
+  eis((await pagina.locator("#boekPreview").textContent()).includes("Kartonnen doos"),
+      "de voorbeeldregel toont het gekozen artikel");
+  eis(await pagina.evaluate(() => document.activeElement.id === "boekAantal"),
+      "de cursor staat meteen in het aantalveld");
+
+  /* een zoekterm mag de snelkoppeling niet blokkeren */
+  await pagina.click("#boekZoek");
+  await pagina.fill("#boekZoek", "bestaatniet");
+  await eerste.click();
+  await pagina.waitForFunction(() => document.querySelector("#boekArtikel").value !== "");
+  eis((await pagina.locator("#boekZoek").inputValue()) === "",
+      "het zoekfilter wordt opgeheven, anders is het artikel niet kiesbaar");
+});
+
 await test("meer uitboeken dan er ligt wordt geweigerd", async () => {
   await naar(pagina, "boeken");
   await pagina.selectOption("#boekArtikel", { index: 1 });

@@ -518,6 +518,17 @@
 .grafiek-wrap{position:relative;width:100%}
 .grafiek-wrap svg{width:100%;height:auto;display:block;overflow:visible}
 .grafiek-leeg{color:var(--text-dim);font-size:13.5px;text-align:center;padding:38px 10px}
+/* --- snelkoppelingen op het boekscherm --- */
+.snelrij{display:flex;flex-wrap:wrap;gap:7px}
+.snelchip{display:inline-flex;align-items:center;gap:7px;max-width:100%;
+  background:var(--surface);border:1px solid var(--border);border-radius:999px;
+  padding:6px 12px;font:inherit;font-size:13px;color:var(--text);cursor:pointer;
+  transition:border-color .12s, background .12s}
+.snelchip:hover{border-color:var(--accent)}
+.snelchip.gekozen{border-color:var(--accent);background:color-mix(in srgb, var(--accent) 12%, transparent)}
+.snelchip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.snelchip .aa{color:var(--text-dim);font-size:12px;font-variant-numeric:tabular-nums}
+.snelchip .aa.op{color:var(--danger)}
 .dt-notitie{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;
   background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px}
 /* --- lokvak tegen autofill ---
@@ -820,6 +831,11 @@
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:16px" id="boekGrid">
         <div class="card">
+          <div class="inp" id="boekSnelVak" style="display:none">
+            <label>Recent geboekt</label>
+            <div class="snelrij" id="boekSnel"></div>
+            <div class="hint">De artikelen die het laatst in- of uitgeboekt zijn — door jou of een collega.</div>
+          </div>
           <div class="inp">
             <label>Artikel</label>
             <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -3438,6 +3454,7 @@ function vulBoekSelect(behoud){
       : "";
   }
   tekenBoekPreview();
+  tekenBoekSnel();
   tekenBoekRecent();
 }
 
@@ -3546,6 +3563,9 @@ function snelBoek(id){
   $("#boekArtikel").value = id;
   $("#boekArtikel").size = 1;
   tekenBoekPreview();
+  tekenBoekSnel();
+  $("#boekAantal").focus();
+  $("#boekAantal").select();
 }
 
 $("#btnBoek").addEventListener("click", async () => {
@@ -3661,6 +3681,44 @@ function mutRij(m, kolommen){
   };
   return `<tr data-mutatie="${esc(m.id)}"${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
          kolommen.map(k => c[k]).join("") + "</tr>";
+}
+
+/* ---------------- Snelkoppelingen op het boekscherm ----------------
+   De artikelen die het laatst geboekt zijn, als knopjes. Wie de hele dag
+   dezelfde vijf dingen in- en uitboekt, hoeft zo niet telkens opnieuw te
+   zoeken of te scannen. De lijst komt uit de mutatiehistorie, dus hij is
+   voor iedereen hetzelfde en hij vult zichzelf. */
+const SNEL_MAX = 8;
+
+function snelArtikelen(){
+  const gezien = new Set();
+  const uit = [];
+  for(const m of db.mutaties){
+    if(!m.artikelId || gezien.has(m.artikelId)) continue;
+    gezien.add(m.artikelId);
+    const a = db.artikelen.find(x => x.id === m.artikelId);
+    if(!a || a.gearchiveerd) continue;      // gearchiveerd kun je niet boeken
+    uit.push(a);
+    if(uit.length >= SNEL_MAX) break;
+  }
+  return uit;
+}
+
+function tekenBoekSnel(){
+  const vak = $("#boekSnelVak"), rij = $("#boekSnel");
+  if(!vak || !rij) return;
+  const lijst = snelArtikelen();
+  vak.style.display = lijst.length ? "" : "none";
+  if(!lijst.length){ rij.innerHTML = ""; return; }
+  const gekozen = $("#boekArtikel").value;
+  rij.innerHTML = lijst.map(a => `<button type="button" class="snelchip${
+      a.id === gekozen ? " gekozen" : ""}" data-id="${esc(a.id)}"
+      title="${esc(a.sku)} · ${esc(a.naam)} — ${a.aantal} ${esc(a.eenheid || "stuks")} op voorraad">
+      <span class="nm">${esc(a.naam)}</span>
+      <span class="aa${a.aantal <= 0 ? " op" : ""}">${a.aantal}</span>
+    </button>`).join("");
+  $$("#boekSnel .snelchip").forEach(b =>
+    b.addEventListener("click", () => snelBoek(b.dataset.id)));
 }
 
 function tekenBoekRecent(){
@@ -5871,7 +5929,7 @@ function alles(){
   if(p === "page-voorraad")     tekenVoorraad();
   if(p === "page-bestellijst")  tekenBestel();
   if(p === "page-historie")     tekenHist();
-  if(p === "page-boeken")       tekenBoekRecent();
+  if(p === "page-boeken"){ tekenBoekSnel(); tekenBoekRecent(); }
   if(p === "page-instellingen") tekenWisSub();
 }
 
