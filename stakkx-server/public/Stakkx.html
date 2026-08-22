@@ -2,8 +2,17 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stakkx — Magazijnbeheer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Laat de browser weten dat er twee thema's zijn: dan krijgen de
+     schuifbalken en de standaard-invoervelden meteen de goede kleur. -->
+<meta name="color-scheme" content="dark light">
+<!-- De kleur van de browserbalk op een telefoon/tablet; wordt in
+     pasInstellingenToe() bijgewerkt als je van thema of accent wisselt. -->
+<meta name="theme-color" id="metaThema" content="#0f1419">
+<!-- Pictogram voor het tabblad. Als tekening in het bestand zelf, zodat er
+     geen los bestand bij hoeft en de app in één map blijft passen. -->
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1419'/%3E%3Cpath d='M6 11 16 6l10 5v10l-10 5-10-5Zm0 0 10 5 10-5M16 16v10' fill='none' stroke='%233b9eff' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Stakkx — magazijnbeheer</title>
 <style>
   /* Donker thema (standaard) */
   :root{
@@ -28,7 +37,16 @@
     --ok-bg:#12331f; --warn-bg:#3a2c0e; --danger-bg:#3a1717;
     --rij-hover:#1b242e;
     --rij-lijn:#212b36;
-    --radius:10px;
+    /* Eén schaal voor afgeronde hoeken, zodat kaarten, knoppen en velden
+       hetzelfde ritme houden. */
+    --radius:12px;
+    --radius-s:9px;
+    --radius-xs:7px;
+    /* Drie diepteniveaus. Ze staan hier los, zodat het lichte thema er
+       zachtere schaduwen van kan maken zonder elke regel over te schrijven. */
+    --sch-1:0 1px 2px rgba(0,0,0,.30);
+    --sch-2:0 4px 14px rgba(0,0,0,.34);
+    --sch-3:0 18px 48px rgba(0,0,0,.50);
     --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
   /* Licht thema */
@@ -50,6 +68,9 @@
     --ok-bg:#e3f6ea; --warn-bg:#fdf1d8; --danger-bg:#fbe4e4;
     --rij-hover:#f6f9fc;
     --rij-lijn:#e8edf3;
+    --sch-1:0 1px 2px rgba(23,43,77,.07);
+    --sch-2:0 4px 14px rgba(23,43,77,.09);
+    --sch-3:0 18px 48px rgba(23,43,77,.16);
   }
   html[data-thema="licht"] .brand .dot{box-shadow:none}
   html[data-thema="licht"] .toast{box-shadow:0 8px 24px rgba(20,40,70,.16)}
@@ -129,7 +150,21 @@
   }
   .nav-btn:hover{background:var(--surface-2);color:var(--text)}
   .nav-btn.active{background:var(--accent-dim);color:#fff}
-  .nav-btn .ic{width:17px;text-align:center;font-size:15px}
+  /* ---------- Iconen ----------
+     Alle iconen zijn lijntekeningen die de tekstkleur overnemen. Ze schalen
+     mee met de tekstgrootte (1em), dus ze blijven staan waar ze horen als
+     iemand de browser groter zet. */
+  .ico-set{display:none}
+  .ic,.ic-s,.ic-groot{
+    fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;
+  }
+  .ic{width:18px;height:18px}
+  .ic-s{width:15px;height:15px;stroke-width:1.9}
+  .ic-groot{width:38px;height:38px;stroke-width:1.3}
+  /* een paar iconen staan er beter uit met een dunnere lijn */
+  .ic use[href="#i-tandwiel"],.ic-s use[href="#i-tandwiel"]{stroke-width:1.5}
+  .nav-btn .ic{width:18px;height:18px}
   .nav-btn .badge{
     margin-left:auto;background:var(--danger);color:#fff;font-size:10.5px;
     font-weight:700;padding:1px 6px;border-radius:9px;min-width:19px;text-align:center;
@@ -147,34 +182,65 @@
   .head-actions{display:flex;gap:8px;flex-wrap:wrap}
 
   /* ---------- Components ---------- */
+  /* Alle knoppen zijn even hoog (36 px) en even breed opgebouwd, zodat een
+     rij knoppen een rechte lijn vormt in plaats van een zaagtand. */
   .btn{
-    padding:8px 14px;border-radius:8px;border:1px solid var(--veldrand);
+    min-height:36px;padding:0 14px;border-radius:var(--radius-s);border:1px solid var(--veldrand);
     background:var(--surface-2);cursor:pointer;font-weight:550;font-size:13.5px;
-    transition:.13s;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+    transition:background .13s,border-color .13s,box-shadow .13s,transform .08s;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;
+    box-shadow:var(--sch-1);
   }
   .btn:hover{background:var(--rij-hover);border-color:var(--text-dim)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--op-accent)}
-  .btn.primary:hover{filter:brightness(1.12)}
+  /* een knop mag voelen alsof hij indrukt */
+  .btn:active{transform:translateY(1px);box-shadow:none}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--op-accent);font-weight:620}
+  .btn.primary:hover{filter:brightness(1.10)}
   .btn.danger{color:var(--danger);border-color:var(--danger-bg)}
-  .btn.danger:hover{background:var(--danger-bg)}
-  .btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
-  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.danger:hover{background:var(--danger-bg);border-color:var(--danger)}
+  .btn.sm{min-height:29px;padding:0 10px;font-size:12.5px;border-radius:var(--radius-xs);box-shadow:none}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .btn:disabled:active{transform:none}
 
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:20px}
-  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px 17px;position:relative;overflow:hidden}
-  .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
-  .stat.w::before{background:var(--warn)} .stat.d::before{background:var(--danger)} .stat.g::before{background:var(--ok)}
-  .stat .lbl{font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.7px;font-weight:600}
-  .stat .val{font-size:27px;font-weight:680;margin-top:5px;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
-  .stat .note{font-size:12px;color:var(--text-dim);margin-top:2px}
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px;box-shadow:var(--sch-1);
+  }
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:12px;margin-bottom:20px}
+  .stat{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:15px 17px 15px 20px;position:relative;overflow:hidden;box-shadow:var(--sch-1);
+    --stat-kleur:var(--accent);
+  }
+  /* Het gekleurde streepje aan de linkerkant loopt niet meer tot in de hoeken
+     door, zodat het de ronding van de kaart volgt in plaats van hem af te
+     snijden. Daarnaast een heel lichte kleurwas, zodat je in één oogopslag
+     ziet welke tegel om aandacht vraagt. */
+  .stat::before{
+    content:"";position:absolute;left:7px;top:14px;bottom:14px;width:3px;border-radius:3px;
+    background:var(--stat-kleur);
+  }
+  .stat::after{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:46px;pointer-events:none;
+    background:linear-gradient(90deg, color-mix(in srgb, var(--stat-kleur) 7%, transparent), transparent);
+  }
+  .stat.w{--stat-kleur:var(--warn)} .stat.d{--stat-kleur:var(--danger)} .stat.g{--stat-kleur:var(--ok)}
+  .stat .lbl{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;font-weight:650}
+  .stat .val{font-size:28px;font-weight:680;margin-top:6px;letter-spacing:-.7px;
+    font-variant-numeric:tabular-nums;line-height:1.1}
+  .stat .note{font-size:12px;color:var(--text-dim);margin-top:4px}
 
   .toolbar{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
   .field{
-    background:var(--surface-2);border:1px solid var(--veldrand);border-radius:8px;
-    padding:8px 11px;outline:none;transition:.13s;
+    background:var(--surface-2);border:1px solid var(--veldrand);border-radius:var(--radius-s);
+    min-height:36px;padding:7px 11px;outline:none;transition:border-color .13s,box-shadow .13s;
   }
-  .field:focus{border-color:var(--accent);background:var(--surface-2)}
+  /* de rand alleen laten oplichten is te subtiel; een dunne ring erbij maakt
+     onmiskenbaar duidelijk in welk vak je staat te typen */
+  .field:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
   .search{flex:1;min-width:200px}
   /* aanvinkveld in een werkbalk, met de tekst ernaast */
   .vinkje{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--text-dim);
@@ -199,7 +265,8 @@
   thead th[data-sort]:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
   thead th.gesorteerd{color:var(--accent-tekst)}
   thead th .pijl{font-size:9px;margin-left:4px;letter-spacing:0}
-  tbody td{padding:10px 11px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
+  tbody td{padding:11px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
+  tbody tr{transition:background .1s}
   tbody tr:hover{background:var(--rij-hover)}
   tbody tr:last-child td{border-bottom:0}
   .num{text-align:right;font-variant-numeric:tabular-nums}
@@ -207,7 +274,8 @@
   .sku{color:var(--accent-tekst);font-weight:600;white-space:nowrap}
   .loc{
     display:inline-block;background:var(--surface-2);border:1px solid var(--border);
-    padding:1px 8px;border-radius:6px;font-size:12px;font-family:ui-monospace,Menlo,monospace;
+    padding:2px 8px;border-radius:var(--radius-xs);font-size:12px;white-space:nowrap;
+    font-family:ui-monospace,Menlo,monospace;
   }
   .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:650;letter-spacing:.2px}
   .pill.ok{background:var(--ok-bg);color:var(--ok)}
@@ -220,6 +288,7 @@
   table.muts td:nth-child(2){white-space:normal}
   .empty{text-align:center;padding:46px 20px;color:var(--text-dim)}
   .empty .big{font-size:34px;opacity:.35;margin-bottom:8px}
+  .empty .ic-groot{opacity:.4;margin:0 auto 10px;display:block}
   .table-wrap{overflow-x:auto}
 
   /* ---------- Modal ---------- */
@@ -229,15 +298,20 @@
   }
   .overlay.open{display:flex;align-items:flex-start;justify-content:center}
   .modal{
-    background:var(--surface);border:1px solid var(--border);border-radius:13px;
-    width:100%;max-width:520px;margin:auto;animation:pop .17s ease;
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    width:100%;max-width:520px;margin:auto;animation:pop .17s ease;box-shadow:var(--sch-3);
   }
   .modal.wide{max-width:760px}
   @keyframes pop{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1;transform:none}}
   .modal-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
   .modal-head h3{font-size:17px;font-weight:640}
-  .x{background:none;border:0;color:var(--text-dim);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
-  .x:hover{color:var(--text)}
+  .x{
+    background:none;border:0;color:var(--text-dim);cursor:pointer;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;
+    width:30px;height:30px;border-radius:var(--radius-s);flex:0 0 auto;
+    transition:background .12s,color .12s;
+  }
+  .x:hover{color:var(--text);background:var(--surface-2)}
   .modal-body{padding:20px}
   .modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:9px;justify-content:flex-end}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
@@ -245,7 +319,7 @@
   .inp{margin-bottom:13px}
   .inp label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:5px;font-weight:600}
   .inp input,.inp select,.inp textarea{width:100%}
-  .inp .hint{font-size:11.5px;color:var(--text-dim);margin-top:4px}
+  .inp .hint,.hint{font-size:11.5px;color:var(--text-dim);margin-top:4px;line-height:1.55}
   /* melding onder het vak waar hij bij hoort */
   .veldfout{color:var(--danger);font-size:12.5px;margin-top:5px;display:flex;gap:5px;align-items:flex-start}
   .veldfout::before{content:"!";flex:0 0 auto;width:14px;height:14px;border-radius:50%;
@@ -260,7 +334,7 @@
   #toasts{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
   .toast{
     background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--accent);
-    padding:11px 16px;border-radius:9px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.4);
+    padding:11px 16px;border-radius:var(--radius-s);font-size:13.5px;box-shadow:var(--sch-2);
     animation:slide .2s ease;max-width:340px;
   }
   .toast.ok{border-left-color:var(--ok)} .toast.err{border-left-color:var(--danger)} .toast.warn{border-left-color:var(--warn)}
@@ -301,7 +375,8 @@
   }
   .fotovak img{width:100%;height:100%;object-fit:cover;display:none}
   .fotovak img.on{display:block}
-  .fotoleeg{color:var(--text-dim);font-size:12px;text-align:center;padding:6px}
+  .fotoleeg{color:var(--text-dim);font-size:12px;padding:6px;
+    display:flex;align-items:center;justify-content:center;gap:6px;opacity:.8}
 
   .mini{
     width:34px;height:34px;border-radius:7px;object-fit:cover;flex-shrink:0;
@@ -323,7 +398,8 @@
     display:flex;align-items:center;justify-content:center;
   }
   .dt-foto img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
-  .dt-foto .leeg{color:var(--text-dim);font-size:13px}
+  .dt-foto .leeg{color:var(--text-dim);font-size:13px;display:flex;flex-direction:column;
+    align-items:center;gap:8px;opacity:.75}
   .dt-kern{flex:1;min-width:230px}
   .dt-groot{display:flex;align-items:baseline;gap:9px;margin-bottom:4px}
   .dt-groot .n{font-size:32px;font-weight:680;font-variant-numeric:tabular-nums;letter-spacing:-.8px}
@@ -413,15 +489,25 @@
   }
   .scan-hit{padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;margin-top:13px}
 
-  .mut{display:flex;gap:8px;margin-bottom:15px;flex-wrap:wrap}
-  .mut label{flex:1 1 44%}
+  /* Vier gelijke vakken in een 2x2-raster. Als rij liepen ze uiteen (drie
+     naast elkaar, de vierde alleen op een tweede regel); zo staan ze altijd
+     netjes en zijn het meteen forse knoppen om met een handschoen aan te
+     raken. */
+  .mut{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:15px}
   .mut label{
-    flex:1;padding:11px;text-align:center;border:1px solid var(--border);border-radius:9px;
-    cursor:pointer;font-weight:600;font-size:13.5px;transition:.13s;background:var(--surface-2);
+    display:flex;align-items:center;justify-content:center;
+    min-height:44px;padding:9px 11px;text-align:center;
+    border:1px solid var(--border);border-radius:var(--radius-s);
+    cursor:pointer;font-weight:600;font-size:13.5px;background:var(--surface-2);
+    transition:border-color .13s,background .13s;
   }
   .mut input{display:none}
+  .mut label>span{display:inline-flex;align-items:center;gap:7px}
   .mut input:checked+span{color:#fff}
-  .mut label:has(input:checked){border-color:var(--accent);background:var(--accent-dim)}
+  .mut label:has(input:checked){
+    border-color:var(--accent);background:var(--accent-dim);
+    box-shadow:0 0 0 1px var(--accent) inset;
+  }
   .mut label:hover{border-color:var(--text-dim)}
 
   .stepper{display:flex;gap:8px;align-items:center}
@@ -476,43 +562,6 @@
     .sku{color:#000}
     a[href]::after{content:""}
   }
-  @media(max-width:860px){
-    .app{flex-direction:column}
-    .sidebar{
-      width:100%;height:auto;position:static;
-      display:grid;grid-template-columns:auto 1fr;align-items:center;
-    }
-    .brand{border-bottom:0;white-space:nowrap;grid-row:1;grid-column:1/-1;padding:12px 14px 8px}
-    .brand p{display:none}
-    /* Menu op een eigen regel over de volle breedte, met omslaan in plaats van
-       zijwaarts scrollen: zo staat elk scherm gewoon in beeld op een telefoon. */
-    nav{display:flex;gap:5px;padding:0 10px 8px;grid-row:2;grid-column:1/-1;flex-wrap:wrap;overflow:visible}
-    .nav-btn{width:auto;white-space:nowrap;flex-shrink:0}
-    /* het kopje kost te veel breedte in de horizontale balk */
-    .nav-kop{display:none}
-    /* zoekbalk onder het menu */
-    .zoekwrap{grid-column:1/-1;grid-row:3;padding:8px 10px;border-top:1px solid var(--border)}
-    #navZoekLijst.open{left:10px;right:10px;width:auto;max-width:none}
-    /* gebruiker + instellingen op een eigen regel eronder */
-    .sidebar-foot{
-      grid-column:1/-1;grid-row:4;
-      flex-direction:row;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap;
-      border-top:1px solid var(--border);
-    }
-    .sidebar-foot .mini-knoppen{margin-left:auto}
-    .wie-ben-ik{padding:0}
-    .sidebar-foot label{display:none}
-    .sidebar-foot select{flex:1;min-width:0}
-    .sidebar-foot .nav-btn{margin-top:0!important;flex-shrink:0}
-    main{padding:18px 15px 50px}
-    .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
-    /* boekscherm: formulier en recente mutaties onder elkaar in plaats van
-       naast elkaar, anders wordt het formulier onbruikbaar smal */
-    #boekGrid{grid-template-columns:minmax(0,1fr)!important}
-    /* op een telefoon zijn twee knoppen per regel prettiger dan vier */
-    .mut label{flex:1 1 100%}
-    .etiket-vel{grid-template-columns:repeat(2,1fr)!important}
-  }
 
 /* --- grafieken --- */
 .grafiek-wrap{position:relative;width:100%}
@@ -549,11 +598,12 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 .voorstel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;
   background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;font-size:13px}
 .voorstel .btn{margin-left:auto}
-.gr-raster{stroke:var(--rij-lijn);stroke-width:1}
+.gr-raster{stroke:var(--rij-lijn);stroke-width:1;shape-rendering:crispEdges}
 .gr-as{fill:var(--text-dim);font-size:11px}
-.gr-lijn{fill:none;stroke:var(--accent-tekst);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.gr-vlak{fill:var(--accent);opacity:.12}
-.gr-staaf{fill:var(--accent-tekst)}
+.gr-lijn{fill:none;stroke:var(--accent-tekst);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.gr-vlak{fill:url(#grVerloop)}
+.gr-staaf{fill:var(--accent-tekst);opacity:.85}
+.gr-staaf:hover{opacity:1}
 .gr-staaf.leeg{fill:var(--border)}
 .gr-punt{fill:var(--accent-tekst);stroke:var(--surface);stroke-width:2}
 .gr-kruis{stroke:var(--text-dim);stroke-width:1;stroke-dasharray:3 3}
@@ -589,14 +639,23 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
   align-items:center;justify-content:center;padding:20px;overflow-y:auto}
 .inlog[hidden]{display:none}
 .inlog-kaart{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);
-  border-radius:14px;padding:26px 24px 22px;margin:auto}
+  border-radius:16px;padding:28px 26px 24px;margin:auto;box-shadow:var(--sch-3)}
 .inlog-merk{font-size:22px;font-weight:680;display:flex;align-items:center;gap:9px;letter-spacing:-.3px}
 .inlog-merk .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .inlog-sub{color:var(--text-dim);font-size:13.5px;margin:6px 0 18px}
 .inlog-namen{display:flex;flex-direction:column;gap:8px}
 .naamknop{display:flex;align-items:center;gap:11px;width:100%;padding:13px 15px;background:var(--surface-2);
-  border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:16px;font-weight:600;text-align:left}
+  border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:16px;font-weight:600;
+  text-align:left;transition:border-color .13s,background .13s,transform .08s}
 .naamknop:hover{border-color:var(--accent);background:var(--rij-hover)}
+.naamknop:active{transform:translateY(1px)}
+/* Het rondje met de eerste letter van je naam. Er stond wel een regel voor
+   .naamknop .rond en .profiel .rond, maar niet voor .rond zelf — daardoor was
+   de letter op het pincodescherm ("J jesse") kale tekst zonder rondje. */
+.rond{
+  width:32px;height:32px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
+  display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto;
+}
 .naamknop .rond{width:34px;height:34px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
   display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:0 0 auto}
 .naamknop .rol{margin-left:auto;font-size:11.5px;color:var(--text-dim);font-weight:500}
@@ -611,10 +670,15 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 .pin-hint{text-align:center;font-size:11.5px;color:var(--text-dim);margin-bottom:12px}
 .pin-pad button.ok:disabled{opacity:.4;cursor:not-allowed}
 .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.pin-pad button{height:56px;font-size:21px;font-weight:640;border-radius:11px;border:1px solid var(--border);
-  background:var(--surface-2);cursor:pointer;font-variant-numeric:tabular-nums}
+.pin-pad button{height:56px;font-size:21px;font-weight:640;border-radius:var(--radius);
+  border:1px solid var(--border);background:var(--surface-2);cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:background .1s,border-color .1s,transform .06s;
+  display:flex;align-items:center;justify-content:center}
 .pin-pad button:hover{background:var(--rij-hover);border-color:var(--text-dim)}
+/* een cijferblok hoort te "tikken" als je erop drukt */
+.pin-pad button:active{transform:scale(.96);background:var(--accent-dim)}
 .pin-pad button.ok{background:var(--accent);border-color:var(--accent);color:var(--op-accent)}
+.pin-pad button.ok .ic,.pin-pad button.klein .ic{width:22px;height:22px;stroke-width:2.2}
 .pin-pad button.klein{font-size:16px}
 .inlog-tijdelijk{margin-top:18px;background:var(--warn-bg);border:1px solid var(--warn);
   border-radius:10px;padding:12px 14px;font-size:13px}
@@ -625,7 +689,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 /* het profiel onderin is de ingang naar de instellingen */
 .profiel{
   display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;
-  background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);
   cursor:pointer;text-align:left;transition:.13s;color:var(--text);
 }
 .profiel:hover{border-color:var(--accent);background:var(--rij-hover)}
@@ -657,14 +721,171 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 .verb.weg{color:var(--danger);font-weight:600}
 .startfout{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
   background:var(--bg);padding:24px}
-.startfout .kaart{max-width:520px;background:var(--card);border:1px solid var(--lijn);
-  border-radius:14px;padding:26px 28px}
+/* Dit scherm verwees naar drie kleuren die niet bestonden (--card, --lijn,
+   --bg2). Daardoor viel juist het scherm dat een probleem moet uitleggen
+   zonder kaart en zonder rand op de achtergrond weg. */
+.startfout .kaart{max-width:520px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:26px 28px;box-shadow:var(--sch-3)}
 .startfout h2{font-size:19px;margin-bottom:10px}
 .startfout p{color:var(--text-dim);font-size:14px;line-height:1.65;margin-bottom:10px}
-.startfout code{font-family:ui-monospace,monospace;background:var(--bg2);padding:2px 6px;border-radius:5px}
+.startfout code{font-family:ui-monospace,monospace;background:var(--surface-2);
+  border:1px solid var(--border);padding:2px 6px;border-radius:5px}
+
+/* ======================================================================
+   Smal scherm: telefoon en tablet rechtop
+
+   De zijbalk wordt een smalle balk bovenaan. Eerder stond alles onder
+   elkaar (merk, menu, zoekbalk, profiel), waardoor je op een telefoon
+   eerst zo'n 600 pixels moest wegscrollen voordat het scherm zelf begon.
+   Nu: merk + zoeken + profiel op één regel, het menu daaronder als een
+   strip die je opzij schuift. De balk blijft bovenin staan, dus het menu
+   is altijd binnen handbereik — ook halverwege een lange voorraadlijst.
+
+   Deze regels staan bewust helemaal onderaan het stijlblad: css laat bij
+   gelijke zwaarte de láátste regel winnen, dus alles wat hierboven staat
+   wordt hier betrouwbaar overschreven.
+   ====================================================================== */
+  @media(max-width:860px){
+    .app{flex-direction:column}
+    .sidebar{
+      width:100%;height:auto;position:sticky;top:0;z-index:80;
+      display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+      column-gap:10px;border-right:0;border-bottom:1px solid var(--border);
+      box-shadow:var(--sch-1);
+    }
+    .brand{border-bottom:0;white-space:nowrap;grid-row:1;grid-column:1;padding:10px 0 10px 14px}
+    .brand h1{font-size:17px}
+    .brand p{display:none}
+    /* zoekbalk naast het merk, midden op de regel */
+    .zoekwrap{grid-column:2;grid-row:1;padding:8px 0;position:relative}
+    .zoekwrap .field{font-size:15px}      /* 15px voorkomt inzoomen op iOS */
+    #navZoekLijst.open{left:0;right:0;width:auto;max-width:none}
+    /* profiel rechts, alleen het rondje met de letter */
+    .sidebar-foot{
+      grid-column:3;grid-row:1;border-top:0;padding:8px 12px 8px 0;
+      flex-direction:row;align-items:center;gap:8px;
+    }
+    .verb{display:none}                    /* de verbindingslamp past hier niet */
+    .profiel{padding:6px;gap:0;border-radius:50%}
+    .profiel-tekst,.profiel-pijl{display:none}
+    /* Menu als strip die je opzij schuift: alle vijf de schermen blijven op
+       één regel staan in plaats van te gaan omslaan. */
+    nav{
+      display:flex;gap:6px;padding:0 12px 9px;grid-row:2;grid-column:1/-1;
+      overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;
+      scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    }
+    nav::-webkit-scrollbar{display:none}
+    /* rechts vervaagt de strip, zodat je ziet dat er nog meer staat */
+    nav{mask-image:linear-gradient(to right, #000 calc(100% - 26px), transparent);
+        -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 26px), transparent)}
+    .nav-btn{width:auto;white-space:nowrap;flex-shrink:0;margin-bottom:0;padding:8px 13px}
+    .nav-kop{display:none}
+    #navInst .nav-btn.terug{padding-left:9px}
+    main{padding:18px 15px 50px}
+    .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+    /* boekscherm: formulier en recente mutaties onder elkaar in plaats van
+       naast elkaar, anders wordt het formulier onbruikbaar smal */
+    #boekGrid{grid-template-columns:minmax(0,1fr)!important}
+    .etiket-vel{grid-template-columns:repeat(2,1fr)!important}
+  }
+  @media(max-width:700px){
+    /* Een tabel die zich in 380 pixels wringt, perst elke kolom tot losse
+       letters onder elkaar. Beter is: de kolommen houden hun breedte en de
+       tabel schuift zijwaarts binnen zijn eigen kader. Het schaduwrandje
+       rechts laat zien dat daar nog iets staat. */
+    .table-wrap{position:relative;
+      background:
+        linear-gradient(to right, var(--surface) 30%, transparent) left / 24px 100% no-repeat,
+        linear-gradient(to left,  var(--surface) 30%, transparent) right / 24px 100% no-repeat,
+        radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.20), transparent) left / 12px 100% no-repeat,
+        radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.20), transparent) right / 12px 100% no-repeat;
+      background-attachment:local, local, scroll, scroll;
+    }
+    .table-wrap>table{min-width:760px}
+    .table-wrap>table.muts{min-width:580px}
+  }
+  @media(max-width:560px){
+    /* op een telefoon is de merknaam de eerste die plaats maakt voor de
+       zoekbalk; het gekleurde bolletje blijft staan als herkenningspunt */
+    .brand h1 span:not(.dot){display:none}
+    .brand{padding-left:12px}
+    main{padding:16px 12px 46px}
+    .page-head h2{font-size:20px}
+    /* knoppen in een paginakop over de volle breedte: makkelijker te raken
+       dan drie halve knoppen naast elkaar */
+    .head-actions{width:100%}
+    .head-actions .btn{flex:1 1 auto;justify-content:center}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .stat{padding:12px 13px 12px 17px}
+    .stat .val{font-size:23px}
+    .stat .note{font-size:11.5px}
+    /* alle vier de boekingstypes onder elkaar: forse knoppen, ook met
+       werkhandschoenen aan */
+    .mut{grid-template-columns:minmax(0,1fr)}
+    .card{padding:14px}
+    /* de tabellen schuiven zijwaarts in plaats van hun kolommen plat te
+       drukken tot losse letters onder elkaar */
+    table{font-size:13.5px}
+    tbody td,thead th{padding:9px 8px}
+    /* Vensters mogen de volle breedte gebruiken; 24 pixels marge aan beide
+       kanten is op een telefoon zonde van de ruimte. */
+    .overlay{padding:10px}
+    .modal-body{padding:16px}
+    .modal-head,.modal-foot{padding:14px 16px}
+    .modal-foot .btn{flex:1 1 auto}
+    .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+    /* Een leeg fotovak van 210 bij 210 duwde alle gegevens van het scherm af.
+       Op een telefoon is een lage strook genoeg. */
+    .dt-foto{width:100%;height:150px}
+    /* twee gegevens naast elkaar in plaats van één; scheelt de helft aan
+       scrollen in het artikelscherm */
+    .dt-grid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
+  }
 </style>
 </head>
 <body>
+<!-- ======================================================================
+     Iconen. Eén set lijntekeningen in plaats van losse tekentekens (▤ ☻ ⌂ …):
+     die werden op elke computer anders getekend en soms in kleur. Deze
+     tekeningen erven de tekstkleur (currentColor) en schalen mee met de tekst.
+     Gebruik in html:  <svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg>
+     Gebruik in js:    ico("voorraad")           — zie de hulpfunctie ico()
+     ====================================================================== -->
+<svg class="ico-set" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="4.8" rx="1.6"/><rect x="13.5" y="10.7" width="7.5" height="10.3" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/></symbol>
+<symbol id="i-voorraad" viewBox="0 0 24 24"><path d="M3 7.6 12 3l9 4.6M3 7.6v8.8L12 21l9-4.6V7.6M3 7.6 12 12.2l9-4.6M12 12.2V21"/></symbol>
+<symbol id="i-boeken" viewBox="0 0 24 24"><path d="M4 8h13m-3.5-3.5L17 8l-3.5 3.5M20 16H7m3.5-3.5L7 16l3.5 3.5"/></symbol>
+<symbol id="i-bestellijst" viewBox="0 0 24 24"><path d="M9 4.5h6M8 4.5h8a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 16 20.5H8A1.5 1.5 0 0 1 6.5 19V6A1.5 1.5 0 0 1 8 4.5ZM12 9v4.2M12 16.3v.05"/></symbol>
+<symbol id="i-historie" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.6V9.4h4.8M12 7.6V12l3.1 1.9"/></symbol>
+<symbol id="i-terug" viewBox="0 0 24 24"><path d="M20 12H4.5m6-6-6 6 6 6"/></symbol>
+<symbol id="i-account" viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="3.9"/><path d="M4.7 20.2a7.6 7.6 0 0 1 14.6 0"/></symbol>
+<symbol id="i-personalisatie" viewBox="0 0 24 24"><path d="M12 3.2 13.9 9l5.9.2-4.7 3.6 1.7 5.7L12 15.2 7.2 18.5l1.7-5.7L4.2 9.2 10.1 9Z"/></symbol>
+<symbol id="i-gebruikers" viewBox="0 0 24 24"><circle cx="9.2" cy="8.2" r="3.4"/><path d="M3 19.4a6.4 6.4 0 0 1 12.4 0M16.2 5.2a3.4 3.4 0 0 1 0 6.6M17.6 13.6a6.4 6.4 0 0 1 3.6 5.8"/></symbol>
+<symbol id="i-leveranciers" viewBox="0 0 24 24"><path d="M2.8 6.5h10.4v9.7H2.8zM13.2 10h3.6l2.9 3v3.2h-6.5zM6.2 19.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM17 19.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z"/></symbol>
+<symbol id="i-meldingen" viewBox="0 0 24 24"><path d="M18 9.4a6 6 0 1 0-12 0c0 4.9-1.9 6.3-1.9 6.3h15.8S18 14.3 18 9.4ZM13.7 19a2 2 0 0 1-3.4 0"/></symbol>
+<symbol id="i-backup" viewBox="0 0 24 24"><ellipse cx="12" cy="5.9" rx="7.6" ry="2.9"/><path d="M4.4 5.9v12.2c0 1.6 3.4 2.9 7.6 2.9s7.6-1.3 7.6-2.9V5.9M4.4 12c0 1.6 3.4 2.9 7.6 2.9s7.6-1.3 7.6-2.9"/></symbol>
+<symbol id="i-importeren" viewBox="0 0 24 24"><path d="M12 15.6V3.4m-4.4 4.4L12 3.4l4.4 4.4M4 15.2v3.6a1.8 1.8 0 0 0 1.8 1.8h12.4a1.8 1.8 0 0 0 1.8-1.8v-3.6"/></symbol>
+<symbol id="i-wissen" viewBox="0 0 24 24"><path d="M4.4 6.6h15.2M9.6 6.6V4.4h4.8v2.2M6.6 6.6l.9 12.6a1.6 1.6 0 0 0 1.6 1.4h5.8a1.6 1.6 0 0 0 1.6-1.4l.9-12.6M10.3 10.4v6.4M13.7 10.4v6.4"/></symbol>
+<symbol id="i-tandwiel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.1 14.6a1.6 1.6 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a1.9 1.9 0 1 1-3.8 0v-.2a1.6 1.6 0 0 0-2.8-1.1l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0-1.1-2.7h-.3a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.7.3h.1a1.6 1.6 0 0 0 1-1.4v-.3a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 2.7 1.1l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.4 1Z"/></symbol>
+<symbol id="i-scannen" viewBox="0 0 24 24"><path d="M3.4 8.4V5.6a2.2 2.2 0 0 1 2.2-2.2h2.8M15.6 3.4h2.8a2.2 2.2 0 0 1 2.2 2.2v2.8M20.6 15.6v2.8a2.2 2.2 0 0 1-2.2 2.2h-2.8M8.4 20.6H5.6a2.2 2.2 0 0 1-2.2-2.2v-2.8M3.4 12h17.2"/></symbol>
+<symbol id="i-afdrukken" viewBox="0 0 24 24"><path d="M7 8.6V3.6h10v5M7 18.4H5.4A1.9 1.9 0 0 1 3.5 16.5v-4.6a1.9 1.9 0 0 1 1.9-1.9h13.2a1.9 1.9 0 0 1 1.9 1.9v4.6a1.9 1.9 0 0 1-1.9 1.9H17M7 14.6h10v6H7z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.2" width="18" height="13.6" rx="2"/><path d="m3.6 6.4 8.4 6 8.4-6"/></symbol>
+<symbol id="i-verplaatsen" viewBox="0 0 24 24"><path d="M3.5 12h17m-5.5-5.5L20.5 12 15 17.5"/></symbol>
+<symbol id="i-omlaag" viewBox="0 0 24 24"><path d="M12 3.8v16m-6-6 6 6 6-6"/></symbol>
+<symbol id="i-omhoog" viewBox="0 0 24 24"><path d="M12 20.2V4.2m-6 6 6-6 6 6"/></symbol>
+<symbol id="i-gelijk" viewBox="0 0 24 24"><path d="M4.5 9.2h15M4.5 14.8h15"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M20.5 18.4a1.9 1.9 0 0 1-1.9 1.9H5.4a1.9 1.9 0 0 1-1.9-1.9V9.1a1.9 1.9 0 0 1 1.9-1.9h2.8l1.6-2.5h4.4l1.6 2.5h2.8a1.9 1.9 0 0 1 1.9 1.9Z"/><circle cx="12" cy="13.4" r="3.4"/></symbol>
+<symbol id="i-foto" viewBox="0 0 24 24"><rect x="3.2" y="4.6" width="17.6" height="14.8" rx="2.2"/><circle cx="8.6" cy="9.8" r="1.7"/><path d="m3.6 17.2 4.8-4.6 3.4 3.2 3.6-3.6 5 5"/></symbol>
+<symbol id="i-zoeken" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m15.8 15.8 4.4 4.4"/></symbol>
+<symbol id="i-doos" viewBox="0 0 24 24"><path d="M3 7.6 12 3l9 4.6M3 7.6v8.8L12 21l9-4.6V7.6M3 7.6 12 12.2l9-4.6M12 12.2V21"/></symbol>
+<symbol id="i-kruis" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-etiket" viewBox="0 0 24 24"><path d="M11.1 3.5H4.9a1.4 1.4 0 0 0-1.4 1.4v6.2a1.4 1.4 0 0 0 .4 1l8.6 8.6a1.4 1.4 0 0 0 2 0l6.2-6.2a1.4 1.4 0 0 0 0-2l-8.6-8.6a1.4 1.4 0 0 0-1-.4Z"/><path d="M7.9 7.9h.01"/></symbol>
+<symbol id="i-maan" viewBox="0 0 24 24"><path d="M20.4 13.9A8.6 8.6 0 1 1 10.1 3.6a6.7 6.7 0 0 0 10.3 10.3Z"/></symbol>
+<symbol id="i-zon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.5 6.5 4.9 4.9M19.1 19.1l-1.6-1.6M17.5 6.5l1.6-1.6M4.9 19.1l1.6-1.6"/></symbol>
+<symbol id="i-vink" viewBox="0 0 24 24"><path d="m4.8 12.6 4.8 4.8 9.6-10.8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.6v14.8M4.6 12h14.8"/></symbol>
+</defs></svg>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
@@ -683,25 +904,25 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
       <div id="navZoekLijst"></div>
     </div>
     <nav>
-      <button class="nav-btn active" data-page="dashboard"><span class="ic" aria-hidden="true">▤</span>Dashboard</button>
-      <button class="nav-btn" data-page="voorraad"><span class="ic" aria-hidden="true">▦</span>Voorraad</button>
-      <button class="nav-btn" data-page="boeken"><span class="ic" aria-hidden="true">⇄</span>Boeken</button>
-      <button class="nav-btn" data-page="bestellijst"><span class="ic" aria-hidden="true">!</span>Bestellijst<span class="badge" id="navBadge" aria-label="artikelen die nog besteld moeten worden"></span></button>
-      <button class="nav-btn" data-page="historie"><span class="ic" aria-hidden="true">↻</span>Historie</button>
+      <button class="nav-btn active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</button>
+      <button class="nav-btn" data-page="voorraad"><svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg>Voorraad</button>
+      <button class="nav-btn" data-page="boeken"><svg class="ic" aria-hidden="true"><use href="#i-boeken"/></svg>Boeken</button>
+      <button class="nav-btn" data-page="bestellijst"><svg class="ic" aria-hidden="true"><use href="#i-bestellijst"/></svg>Bestellijst<span class="badge" id="navBadge" aria-label="artikelen die nog besteld moeten worden"></span></button>
+      <button class="nav-btn" data-page="historie"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg>Historie</button>
     </nav>
 
     <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
     <nav id="navInst" class="verborgen">
-      <button class="nav-btn terug" id="btnInstTerug"><span class="ic" aria-hidden="true">←</span>Terug naar menu</button>
+      <button class="nav-btn terug" id="btnInstTerug"><svg class="ic" aria-hidden="true"><use href="#i-terug"/></svg>Terug naar menu</button>
       <div class="nav-kop">Instellingen</div>
-      <button class="nav-btn inst-btn active" data-inst="account"><span class="ic" aria-hidden="true">☻</span>Mijn account</button>
-      <button class="nav-btn inst-btn" data-inst="personalisatie"><span class="ic" aria-hidden="true">✦</span>Personalisatie</button>
-      <button class="nav-btn inst-btn" data-inst="gebruikers"><span class="ic" aria-hidden="true">☺</span>Gebruikers</button>
-      <button class="nav-btn inst-btn" data-inst="leveranciers"><span class="ic" aria-hidden="true">⌂</span>Leveranciers</button>
-      <button class="nav-btn inst-btn" data-inst="meldingen"><span class="ic" aria-hidden="true">!</span>Meldingen</button>
-      <button class="nav-btn inst-btn" data-inst="backup"><span class="ic" aria-hidden="true">↕</span>Back-up</button>
-      <button class="nav-btn inst-btn" data-inst="importeren"><span class="ic" aria-hidden="true">↑</span>Importeren</button>
-      <button class="nav-btn inst-btn" data-inst="wissen"><span class="ic" aria-hidden="true">✕</span>Gegevens wissen</button>
+      <button class="nav-btn inst-btn active" data-inst="account"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg>Mijn account</button>
+      <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg>Personalisatie</button>
+      <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg>Gebruikers</button>
+      <button class="nav-btn inst-btn" data-inst="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg>Leveranciers</button>
+      <button class="nav-btn inst-btn" data-inst="meldingen"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg>Meldingen</button>
+      <button class="nav-btn inst-btn" data-inst="backup"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg>Back-up</button>
+      <button class="nav-btn inst-btn" data-inst="importeren"><svg class="ic" aria-hidden="true"><use href="#i-importeren"/></svg>Importeren</button>
+      <button class="nav-btn inst-btn" data-inst="wissen"><svg class="ic" aria-hidden="true"><use href="#i-wissen"/></svg>Gegevens wissen</button>
     </nav>
     <div class="sidebar-foot">
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst">Verbonden</span></div>
@@ -712,7 +933,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
           <span class="profiel-onder" id="wieRol"></span>
           <span class="profiel-inst">Instellingen &rsaquo;</span>
         </span>
-        <span class="profiel-pijl" aria-hidden="true">⚙</span>
+        <svg class="ic profiel-pijl" aria-hidden="true"><use href="#i-tandwiel"/></svg>
       </button>
     </div>
   </aside>
@@ -781,7 +1002,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
           <div class="sub" id="voorraadSub"></div>
         </div>
         <div class="head-actions">
-          <button class="btn" id="btnExportCsv">↓ Export CSV</button>
+          <button class="btn" id="btnExportCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> Export CSV</button>
           <button class="btn primary schrijf-alleen" id="btnNieuw">+ Nieuw artikel</button>
         </div>
       </div>
@@ -848,21 +1069,21 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
             <label>Artikel</label>
             <div style="display:flex;gap:8px;margin-bottom:8px">
               <input class="field" id="boekZoek" type="search" name="stakkx-boek-zoeken"
-                     placeholder="Zoek op naam, SKU, barcode of locatie…"
+                     placeholder="Naam, SKU of barcode…"
                      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                      data-form-type="other" data-lpignore="true" data-1p-ignore
                      style="flex:1;min-width:0">
-              <button class="btn" type="button" id="btnScanBoek" title="Scan een barcode met de camera">▣ Scannen</button>
+              <button class="btn" type="button" id="btnScanBoek" title="Scan een barcode met de camera"><svg class="ic-s" aria-hidden="true"><use href="#i-scannen"/></svg> Scannen</button>
             </div>
             <select class="field" id="boekArtikel" size="1"><option value="">— kies een artikel —</option></select>
             <div class="hint" id="boekZoekInfo"></div>
           </div>
           <div id="boekPreview"></div>
           <div class="mut">
-            <label><input type="radio" name="mtype" value="in" checked><span>↓ Inboeken</span></label>
-            <label><input type="radio" name="mtype" value="uit"><span>↑ Uitboeken</span></label>
-            <label><input type="radio" name="mtype" value="correctie"><span>= Correctie</span></label>
-            <label><input type="radio" name="mtype" value="verplaatsing"><span>⇢ Verplaatsen</span></label>
+            <label><input type="radio" name="mtype" value="in" checked><span><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> Inboeken</span></label>
+            <label><input type="radio" name="mtype" value="uit"><span><svg class="ic-s" aria-hidden="true"><use href="#i-omhoog"/></svg> Uitboeken</span></label>
+            <label><input type="radio" name="mtype" value="correctie"><span><svg class="ic-s" aria-hidden="true"><use href="#i-gelijk"/></svg> Correctie</span></label>
+            <label><input type="radio" name="mtype" value="verplaatsing"><span><svg class="ic-s" aria-hidden="true"><use href="#i-verplaatsen"/></svg> Verplaatsen</span></label>
           </div>
           <div class="inp" id="boekAantalVak">
             <label id="lblAantal">Aantal</label>
@@ -924,10 +1145,10 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
       <div class="page-head">
         <div><h2>Bestellijst</h2><div class="sub" id="bestelSub"></div></div>
         <div class="head-actions">
-          <button class="btn" id="btnBestelPrint">⎙ Afdrukken</button>
-          <button class="btn" id="btnBestelCsv">↓ Export CSV</button>
+          <button class="btn" id="btnBestelPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> Afdrukken</button>
+          <button class="btn" id="btnBestelCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> Export CSV</button>
           <button class="btn primary" id="btnBestelMail" disabled
-                  title="Kies eerst een leverancier">✉ Bestelmail</button>
+                  title="Kies eerst een leverancier"><svg class="ic-s" aria-hidden="true"><use href="#i-mail"/></svg> Bestelmail</button>
         </div>
       </div>
       <p style="color:var(--text-dim);font-size:13.5px;margin:-8px 0 14px">
@@ -959,7 +1180,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
     <section class="page" id="page-historie">
       <div class="page-head">
         <div><h2>Historie</h2><div class="sub" id="histSub"></div></div>
-        <div class="head-actions"><button class="btn" id="btnHistCsv">↓ Export CSV</button></div>
+        <div class="head-actions"><button class="btn" id="btnHistCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> Export CSV</button></div>
       </div>
       <div class="toolbar">
         <input class="field search" id="histZoek" type="search" name="stakkx-historie-zoeken"
@@ -1044,8 +1265,8 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
         <div class="inp" style="max-width:640px">
           <label>Weergave</label>
           <div class="mut" style="margin-bottom:0">
-            <label><input type="radio" name="thema" value="donker"><span>◐ Donker</span></label>
-            <label><input type="radio" name="thema" value="licht"><span>☀ Licht</span></label>
+            <label><input type="radio" name="thema" value="donker"><span><svg class="ic-s" aria-hidden="true"><use href="#i-maan"/></svg> Donker</span></label>
+            <label><input type="radio" name="thema" value="licht"><span><svg class="ic-s" aria-hidden="true"><use href="#i-zon"/></svg> Licht</span></label>
           </div>
         </div>
 
@@ -1143,31 +1364,34 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
           die naam komt bij elke mutatie in de historie te staan. Een <strong>beheerder</strong> mag er
           bovendien bij de instellingen, het importeren, de back-ups en het wissen.
         </p>
-        <div class="grid3" style="max-width:640px;align-items:end">
-          <div class="inp">
+        <!-- De uitleg bij Rol stond eerder ín de derde kolom. Die maakte die
+             kolom zo hoog dat de drie vakken niet meer op één lijn stonden.
+             Nu staat de uitleg onder de hele rij. -->
+        <div class="grid3" style="max-width:640px;align-items:start">
+          <div class="inp" style="margin-bottom:0">
             <label>Naam</label>
             <input class="field" id="nieuwGebruiker" placeholder="Naam van de medewerker">
           </div>
-          <div class="inp">
+          <div class="inp" style="margin-bottom:0">
             <label>Pincode (4–6 cijfers)</label>
             <input class="field mono" id="nieuwPincode" inputmode="numeric" autocomplete="off"
                    maxlength="6" placeholder="bv. 4821">
           </div>
-          <div class="inp">
+          <div class="inp" style="margin-bottom:0">
             <label>Rol</label>
             <select class="field" id="nieuwRol">
               <option value="medewerker">Medewerker</option>
               <option value="boeker">Alleen boeken</option>
               <option value="beheerder">Beheerder</option>
             </select>
-            <div class="hint" style="max-width:340px">
-              <strong>Medewerker</strong>: het gewone magazijnwerk.
-              <strong>Alleen boeken</strong>: voorraad bekijken en in-/uitboeken, geen prijzen.
-              <strong>Beheerder</strong>: mag ook bij instellingen, gebruikers en back-ups.
-            </div>
           </div>
         </div>
-        <div style="margin:-4px 0 14px">
+        <div class="hint" style="max-width:640px;margin-top:8px">
+          <strong>Medewerker</strong>: het gewone magazijnwerk.
+          <strong>Alleen boeken</strong>: voorraad bekijken en in-/uitboeken, geen prijzen.
+          <strong>Beheerder</strong>: mag ook bij instellingen, gebruikers en back-ups.
+        </div>
+        <div style="margin:14px 0">
           <button class="btn primary" id="btnAddUser">+ Toevoegen</button>
         </div>
         <div class="err" id="userErr" style="margin:-6px 0 12px"></div>
@@ -1260,9 +1484,9 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
           Hieronder haal je daarnaast een back-up naar je eigen computer — handig om buiten de deur te bewaren.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
-          <button class="btn primary" id="btnExportJson">↓ Back-up downloaden</button>
+          <button class="btn primary" id="btnExportJson"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> Back-up downloaden</button>
           <button class="btn" id="btnBackupNu">Kopie op de server maken</button>
-          <button class="btn" id="btnImportJson">↑ Back-up terugzetten</button>
+          <button class="btn" id="btnImportJson"><svg class="ic-s" aria-hidden="true"><use href="#i-importeren"/></svg> Back-up terugzetten</button>
           <input type="file" id="fileJson" accept=".json,application/json" style="display:none">
         </div>
       </div>
@@ -1272,7 +1496,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
           Bestaande SKU's worden bijgewerkt.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
-          <button class="btn" id="btnImportCsv">↑ CSV importeren</button>
+          <button class="btn" id="btnImportCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-importeren"/></svg> CSV importeren</button>
           <button class="btn" id="btnTemplate">Voorbeeldbestand</button>
           <input type="file" id="fileCsv" accept=".csv,text/csv" style="display:none">
         </div>
@@ -1290,10 +1514,12 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 
 <!-- ============ ARTIKEL MODAL ============ -->
 <div class="overlay" id="ovArtikel">
-  <div class="modal">
+  <!-- breed: dit formulier heeft rijen van drie kolommen; in de smalle maat
+       werden de keuzelijsten afgekapt -->
+  <div class="modal wide">
     <div class="modal-head">
       <h3 id="artTitel">Nieuw artikel</h3>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="artId">
@@ -1305,8 +1531,8 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
         <div class="inp">
           <label>Barcode</label>
           <div style="display:flex;gap:8px">
-            <input class="field mono" id="artBarcode" placeholder="scan of typ de code" style="flex:1;min-width:0">
-            <button class="btn" type="button" id="btnScanArt" title="Scannen met de camera">▣ Scannen</button>
+            <input class="field mono" id="artBarcode" placeholder="scan of typ" style="flex:1;min-width:0">
+            <button class="btn" type="button" id="btnScanArt" title="Scannen met de camera"><svg class="ic-s" aria-hidden="true"><use href="#i-scannen"/></svg> Scannen</button>
           </div>
           <div class="hint">Scan met de camera, met je USB-scanner (klik eerst in het veld), of typ de code over.</div>
         </div>
@@ -1398,12 +1624,12 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
       <div class="fotorij">
         <div class="fotovak" id="artFotoVak">
           <img id="artFotoImg" alt="">
-          <div class="fotoleeg" id="artFotoLeeg">Geen foto</div>
+          <div class="fotoleeg" id="artFotoLeeg"><svg class="ic" aria-hidden="true"><use href="#i-foto"/></svg> Geen foto</div>
         </div>
         <div style="flex:1;min-width:0">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" type="button" id="btnFoto">Bestand kiezen</button>
-            <button class="btn" type="button" id="btnFotoCam">▣ Camera</button>
+            <button class="btn" type="button" id="btnFotoCam"><svg class="ic-s" aria-hidden="true"><use href="#i-camera"/></svg> Camera</button>
             <button class="btn danger" type="button" id="btnFotoWeg" style="display:none">Verwijderen</button>
             <input type="file" id="fileFoto" accept="image/*" style="display:none">
           </div>
@@ -1416,7 +1642,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
       <div id="fotoCamBox">
         <video id="fotoVid" playsinline muted></video>
         <div class="cam-knoppen">
-          <button class="btn primary" type="button" id="btnKiek">◉ Foto maken</button>
+          <button class="btn primary" type="button" id="btnKiek"><svg class="ic-s" aria-hidden="true"><use href="#i-camera"/></svg> Foto maken</button>
           <button class="btn" type="button" id="btnCamStop">Annuleren</button>
         </div>
       </div>
@@ -1438,14 +1664,14 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
         <h3 id="dtNaam" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Artikel</h3>
         <div class="mono sku" id="dtSku" style="font-size:12.5px;margin-top:2px"></div>
       </div>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body" id="dtBody"></div>
     <div class="modal-foot">
       <button class="btn schrijf-alleen" id="dtArchief" style="margin-right:auto">Archiveren</button>
       <button class="btn danger schrijf-alleen" id="dtWeg" style="display:none">Definitief verwijderen</button>
       <button class="btn" data-close>Sluiten</button>
-      <button class="btn" id="dtEtiket">⎙ Etiket</button>
+      <button class="btn" id="dtEtiket"><svg class="ic-s" aria-hidden="true"><use href="#i-etiket"/></svg> Etiket</button>
       <button class="btn schrijf-alleen" id="dtBewerk">Bewerken</button>
       <button class="btn primary" id="dtBoek">Voorraad boeken</button>
     </div>
@@ -1465,7 +1691,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 <!-- ============ BESTELD-TAG MODAL ============ -->
 <div class="overlay" id="ovBesteldTag">
   <div class="modal" style="max-width:440px">
-    <div class="modal-head"><h3 id="btTitel">Markeren als besteld</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
+    <div class="modal-head"><h3 id="btTitel">Markeren als besteld</h3><button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <input type="hidden" id="btId">
       <div id="btPreview"></div>
@@ -1485,7 +1711,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 <!-- ============ BEVESTIG MODAL ============ -->
 <div class="overlay" id="ovConfirm">
   <div class="modal" style="max-width:420px">
-    <div class="modal-head"><h3 id="cfTitel">Bevestigen</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
+    <div class="modal-head"><h3 id="cfTitel">Bevestigen</h3><button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p></div>
     <div class="modal-foot">
       <button class="btn" data-close>Annuleren</button>
@@ -1497,7 +1723,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 <!-- ============ MEDEDELING ============ -->
 <div class="overlay" id="ovMelding">
   <div class="modal" style="max-width:440px">
-    <div class="modal-head"><h3 id="mdTitel">Let op</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
+    <div class="modal-head"><h3 id="mdTitel">Let op</h3><button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body"><div id="mdTekst" style="font-size:14px;color:var(--text-dim);line-height:1.55"></div></div>
     <div class="modal-foot"><button class="btn primary" data-close>Begrepen</button></div>
   </div>
@@ -1508,7 +1734,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
   <div class="modal" style="max-width:520px">
     <div class="modal-head">
       <h3 id="scanTitel">Barcode scannen</h3>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="scanvak">
@@ -1539,7 +1765,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
   <div class="modal wide">
     <div class="modal-head">
       <h3 id="etiketTitel">Etiketten printen</h3>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="toolbar" style="margin-bottom:14px">
@@ -1573,7 +1799,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
     </div>
     <div class="modal-foot">
       <button class="btn" data-close>Sluiten</button>
-      <button class="btn primary" id="etiketPrint">⎙ Afdrukken</button>
+      <button class="btn primary" id="etiketPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> Afdrukken</button>
     </div>
   </div>
 </div>
@@ -1586,7 +1812,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
   <div class="modal">
     <div class="modal-head">
       <h3 id="levTitel">Nieuwe leverancier</h3>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="levId">
@@ -1641,7 +1867,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
   <div class="modal" style="max-width:480px">
     <div class="modal-head">
       <h3 id="bulkTitel">Geselecteerde artikelen</h3>
-      <button class="x" data-close aria-label="Venster sluiten">&times;</button>
+      <button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <p style="font-size:13.5px;margin-bottom:14px" id="bulkAantal"></p>
@@ -1658,7 +1884,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 <!-- ============ MUTATIE TERUGDRAAIEN ============ -->
 <div class="overlay" id="ovTerugdraai">
   <div class="modal" style="max-width:460px">
-    <div class="modal-head"><h3>Mutatie terugdraaien</h3><button class="x" data-close aria-label="Sluiten">&times;</button></div>
+    <div class="modal-head"><h3>Mutatie terugdraaien</h3><button class="x" data-close aria-label="Sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <input type="hidden" id="tdId">
       <div id="tdPreview"></div>
@@ -1680,7 +1906,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
 <!-- ============ PINCODE WIJZIGEN ============ -->
 <div class="overlay" id="ovPincode">
   <div class="modal" style="max-width:420px">
-    <div class="modal-head"><h3 id="pcTitel">Pincode wijzigen</h3><button class="x" data-close aria-label="Venster sluiten">&times;</button></div>
+    <div class="modal-head"><h3 id="pcTitel">Pincode wijzigen</h3><button class="x" data-close aria-label="Venster sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" id="pcUitleg">
         Kies een eigen pincode van 4 tot 6 cijfers. Hou hem voor jezelf.
@@ -1720,7 +1946,7 @@ html[data-rol="boeker"] .schrijf-alleen{display:none !important}
       <div class="pin-hint" id="pinHint">Een pincode heeft 4 tot 6 cijfers</div>
       <div class="pin-pad" id="pinPad"></div>
       <div class="err" id="inlogErr" style="text-align:center"></div>
-      <button class="btn" id="inlogAnder" style="width:100%;justify-content:center;margin-top:12px">← Andere naam</button>
+      <button class="btn" id="inlogAnder" style="width:100%;margin-top:12px"><svg class="ic-s" aria-hidden="true"><use href="#i-terug"/></svg> Andere naam</button>
     </div>
 
     <div id="inlogEerste" hidden>
@@ -2003,6 +2229,12 @@ function esc(v){
   return String(v ?? "").replace(/[&<>"']/g, c =>
     ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
+/* Een icoon uit de set bovenaan de pagina, voor stukjes html die hier in
+   javascript worden opgebouwd. klasse: "ic" (naast tekst), "ic-s" (in een
+   knop) of "ic-groot" (een leeg scherm). */
+function ico(naam, klasse){
+  return `<svg class="${klasse || "ic"}" aria-hidden="true"><use href="#i-${naam}"/></svg>`;
+}
 function datum(iso){
   const d = new Date(iso);
   if(isNaN(d)) return "—";
@@ -2085,13 +2317,24 @@ function pasInstellingenToe(){
   $("#merkNaam").textContent = i.bedrijf || STD_INST.bedrijf;
   $("#merkOnder").textContent = i.ondertitel || "";
   $("#merkOnder").style.display = (i.ondertitel||"").trim() ? "" : "none";
-  document.title = (i.bedrijf || STD_INST.bedrijf) + " — voorraadbeheer";
+  document.title = (i.bedrijf || STD_INST.bedrijf) + " — magazijnbeheer";
 
   // eigen woorden voor de locatievelden
   $("#lblMag").textContent  = i.lbMagazijn || STD_INST.lbMagazijn;
   $("#lblStel").textContent = i.lbStelling || STD_INST.lbStelling;
   $("#lblVak").textContent  = i.lbVak      || STD_INST.lbVak;
   $("#filtLoc").setAttribute("data-label", i.lbMagazijn || STD_INST.lbMagazijn);
+
+  /* Tabbladpictogram en browserbalk meekleuren met het gekozen accent, zodat
+     een eigen bedrijfskleur ook buiten het venster terugkomt. */
+  const achter = licht ? "#ffffff" : "#0f1419";
+  $("#favicon").href =
+    "data:image/svg+xml," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+      `<rect width="32" height="32" rx="7" fill="${achter}"/>` +
+      `<path d="M6 11 16 6l10 5v10l-10 5-10-5Zm0 0 10 5 10-5M16 16v10" fill="none" ` +
+      `stroke="${acc}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`);
+  $("#metaThema").content = licht ? "#f4f6f9" : "#0f1419";
 }
 
 /* ---------------- Prijzen en btw ---------------- */
@@ -2882,7 +3125,7 @@ async function openDetail(id){
       <div class="dt-foto">
         ${a.foto
           ? `<img src="${esc(a.foto)}" alt="${esc(a.naam)}" onclick="toonFoto('${esc(a.id)}')">`
-          : `<div class="leeg">Geen foto</div>`}
+          : `<div class="leeg">${ico("foto","ic-groot")}<span>Geen foto</span></div>`}
       </div>
       <div class="dt-kern">
         <div class="dt-groot">
@@ -2901,7 +3144,7 @@ async function openDetail(id){
         <div class="dt-tags">
           ${statPill(a)}
           <span class="loc">${esc(locatie(a))}</span>
-          ${a.besteld ? `<span class="pill besteld">✓ Besteld</span>` : ""}
+          ${a.besteld ? `<span class="pill besteld">${ico("vink","ic-s")} Besteld</span>` : ""}
         </div>
         ${a.besteld ? `<div class="dt-vak" style="margin-bottom:0">
           <h4>Besteld</h4>
@@ -3214,7 +3457,7 @@ function tekenVoorraad(){
   gekozenArt.forEach(id => { if(!db.artikelen.some(a => a.id === id)) gekozenArt.delete(id); });
 
   if(!db.artikelen.length){
-    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">▦</div>
+    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty">${ico("doos","ic-groot")}
       Nog geen artikelen.${magSchrijven()
         ? `<br><button class="btn primary sm" style="margin-top:11px" onclick="openArtikel(null)">+ Voeg je eerste artikel toe</button>`
         : `<div style="margin-top:8px">Vraag een collega om de eerste artikelen aan te maken.</div>`}
@@ -3225,7 +3468,7 @@ function tekenVoorraad(){
       ? `<div style="margin-top:8px">${verborgen} artikel${verborgen===1?" is":"en zijn"} gearchiveerd —
          zet hierboven <strong>Toon gearchiveerd</strong> aan om ${verborgen===1?"het":"ze"} te zien.</div>`
       : "";
-    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty"><div class="big">⌕</div>Geen artikelen gevonden met deze filters.${tip}</div></td></tr>`;
+    tb.innerHTML = `<tr><td colspan="${KOL}"><div class="empty">${ico("zoeken","ic-groot")}Geen artikelen gevonden met deze filters.${tip}</div></td></tr>`;
   }else{
     tb.innerHTML = toon.map(a => `<tr class="klikbaar${gekozenArt.has(a.id)?" gekozen":""}${a.gearchiveerd?" gearchiveerd":""}"
       data-artikel="${esc(a.id)}" tabindex="0" role="button"
@@ -3239,12 +3482,12 @@ function tekenVoorraad(){
         <div class="naamcel">
           ${a.foto
             ? `<img class="mini" src="${esc(a.foto)}" alt="">`
-            : `<div class="mini leeg" title="Geen foto">▦</div>`}
+            : `<div class="mini leeg" title="Geen foto">${ico("foto")}</div>`}
           <div style="min-width:0">
             <div style="font-weight:560">${esc(a.naam)}</div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
               ${a.barcode ? `<span class="mono" style="color:var(--text-dim);font-size:11.5px">${esc(a.barcode)}</span>` : ""}
-              ${a.besteld ? `<span class="pill besteld" style="font-size:10.5px">✓ Besteld</span>` : ""}
+              ${a.besteld ? `<span class="pill besteld" style="font-size:10.5px">${ico("vink","ic-s")} Besteld</span>` : ""}
               ${a.gearchiveerd ? `<span class="pill archief">gearchiveerd</span>` : ""}
             </div>
           </div>
@@ -3775,7 +4018,7 @@ function tekenBoekRecent(){
   const lijst = db.mutaties.slice(0,12);
   tb.innerHTML = lijst.length
     ? lijst.map(m => mutRij(m, ["wanneer","artikel","type","aantal","naar","door"])).join("")
-    : `<tr><td colspan="6"><div class="empty"><div class="big">⇄</div>Nog geen mutaties geboekt</div></td></tr>`;
+    : `<tr><td colspan="6"><div class="empty">${ico("boeken","ic-groot")}Nog geen mutaties geboekt</div></td></tr>`;
 }
 
 /* ---------------- Grafieken ----------------
@@ -3838,8 +4081,14 @@ function lijnGrafiek(wrap, punten, { waardeTekst = v => String(v), xTekst = v =>
     return `<text class="gr-as" x="${px(i)}" y="${GR.hoogte - 8}" text-anchor="${anker}">${esc(xTekst(p.x))}</text>`;
   }).join("");
 
+  /* Het vlak onder de lijn loopt van licht gekleurd bovenaan naar niets
+     onderaan. Een egale vlek trok de aandacht weg van de lijn zelf. */
   wrap.innerHTML = `<svg viewBox="0 0 ${GR.breedte} ${GR.hoogte}" preserveAspectRatio="none"
       role="img" aria-label="grafiek">
+      <defs><linearGradient id="grVerloop" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent)" stop-opacity=".26"/>
+        <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+      </linearGradient></defs>
       ${lijnen.join("")}
       <path class="gr-vlak" d="${vlak}"/>
       <path class="gr-lijn" d="${pad}" vector-effect="non-scaling-stroke"/>
@@ -3959,20 +4208,20 @@ function tekenDash(){
         <td class="num"><strong>${a.aantal}</strong></td>
         <td class="num" style="color:var(--text-dim)">${a.min||"—"}</td>
         <td>${statPill(a)}${
-          a.besteld ? ` <span class="pill besteld">✓ Besteld</span>` : ""}</td>
+          a.besteld ? ` <span class="pill besteld">${ico("vink","ic-s")} Besteld</span>` : ""}</td>
         <td><div class="row-actions">
           <button class="btn sm" onclick="snelBoek('${a.id}')" title="Voorraad bijboeken">Boeken</button>
           ${a.besteld
             ? ""
             : `<button class="btn sm primary" onclick="zetBesteld('${a.id}', true)" title="Markeer als besteld">Bestellen</button>`}
         </div></td></tr>`).join("")
-    : `<tr><td colspan="6"><div class="empty"><div class="big">✓</div>${
+    : `<tr><td colspan="6"><div class="empty">${ico("vink","ic-groot")}${
         arts.length ? "Alle artikelen zijn voldoende op voorraad" : "Nog geen artikelen — voeg er een toe om te beginnen"}</div></td></tr>`;
 
   const m = db.mutaties.slice(0,8);
   $("#dashMuts").innerHTML = m.length
     ? m.map(x => mutRij(x, ["wanneer","artikel","type","aantal","door"])).join("")
-    : `<tr><td colspan="5"><div class="empty"><div class="big">⇄</div>Nog geen mutaties</div></td></tr>`;
+    : `<tr><td colspan="5"><div class="empty">${ico("boeken","ic-groot")}Nog geen mutaties</div></td></tr>`;
 
   // wat al besteld is vraagt geen aandacht meer
   const aandacht = out.length + low.length;
@@ -3998,7 +4247,7 @@ function legeTrend(){
   const artikelen = actieveArtikelen();
   if(!artikelen.length)
     return `<div class="grafiek-leeg">
-      <div style="font-size:26px;line-height:1;margin-bottom:8px" aria-hidden="true">▦</div>
+      ${ico("doos","ic-groot")}
       <strong style="color:var(--text)">Nog geen artikelen</strong><br>
       Zodra je artikelen hebt met een inkoopprijs, tekent Stakkx hier vanzelf
       wat je voorraad waard is geweest.
@@ -4018,7 +4267,7 @@ function legeTrend(){
     </div>`;
 
   return `<div class="grafiek-leeg">
-    <div style="font-size:26px;line-height:1;margin-bottom:8px" aria-hidden="true">↻</div>
+    ${ico("historie","ic-groot")}
     <strong style="color:var(--text)">Nog te weinig historie</strong><br>
     De lijn wordt opgebouwd uit je in- en uitboekingen. Boek een paar mutaties,
     dan groeit het verloop vanzelf.
@@ -4235,15 +4484,15 @@ function tekenBestel(){
                 l && l.levertijd ? ` · levertijd ${l.levertijd} dagen` : ""}${
                 l && l.klantnummer ? ` · klantnr ${esc(l.klantnummer)}` : ""}</span>
             <button class="btn sm bestelcsv schrijf-alleen" data-id="${esc(sleutel || "geen")}"
-                    title="Download deze regels als CSV — handig als bijlage bij de mail">↓ CSV</button>
+                    title="Download deze regels als CSV — handig als bijlage bij de mail">${ico("omlaag","ic-s")} CSV</button>
             ${l ? `<button class="btn sm primary bestelmail schrijf-alleen" data-id="${esc(l.id)}"
                      ${l.email ? "" : "disabled"}
                      title="${l.email ? "Zet een e-mail klaar met deze artikelen" : "Vul eerst een e-mailadres in bij deze leverancier"}"
-                   >✉ Bestelmail opmaken</button>` : ""}
+                   >${ico("mail","ic-s")} Bestelmail opmaken</button>` : ""}
           </div></td></tr>`;
         return kop + rijen.map(rijHtml).join("");
       }).join("")
-    : `<tr><td colspan="9"><div class="empty"><div class="big">✓</div>${
+    : `<tr><td colspan="9"><div class="empty">${ico("vink","ic-groot")}${
         actieveArtikelen().length ? "Niets te bestellen — alles is voldoende op voorraad." : "Nog geen artikelen"}</div></td></tr>`;
 
   $$("#tbodyBestel .bestelmail").forEach(b =>
@@ -4264,7 +4513,7 @@ function bestelTag(a){
   if(!a.besteld) return "";
   const b = a.besteld;
   return `<div class="besteld-tag" title="Besteld door ${esc(b.door||"—")}">
-    <span class="pill besteld">✓ Besteld</span>
+    <span class="pill besteld">${ico("vink","ic-s")} Besteld</span>
     <span class="bt-meta">${datum(b.tijd)}${b.door ? " · " + esc(b.door) : ""}${
       b.notitie ? " · " + esc(b.notitie) : ""}</span>
   </div>`;
@@ -4352,7 +4601,7 @@ function maakBestelmail(leverancierId){
   }
   window.location.href = adres;
   toast(`Bestelmail voor ${l.naam} klaargezet in je e-mailprogramma. ` +
-        `Een bijlage nodig? Gebruik de knop ↓ CSV bij deze leverancier.`, "ok", 7000);
+        `Een bijlage nodig? Gebruik de CSV-knop bij deze leverancier.`, "ok", 7000);
 }
 
 function kopieerNaarKlembord(tekst){
@@ -4498,7 +4747,7 @@ function tekenHist(){
           </div></td></tr>`;
         return rij.replace(/<\/tr>$/, "") + staart;
       }).join("")
-    : `<tr><td colspan="${KOL}"><div class="empty"><div class="big">↻</div>${
+    : `<tr><td colspan="${KOL}"><div class="empty">${ico("historie","ic-groot")}${
         bezig ? "Bezig met ophalen…"
         : (histServer && histServer.fout) ? esc(histServer.fout)
         : db.mutatiesTotaal ? "Geen mutaties gevonden" : "Nog geen mutaties geboekt"}</div></td></tr>`;
@@ -5262,8 +5511,8 @@ function tekenPin(){
     hint.textContent = pinInvoer.length < PIN_MIN
       ? `Nog ${PIN_MIN - pinInvoer.length} cijfer${PIN_MIN - pinInvoer.length === 1 ? "" : "s"} te gaan (4 tot 6)`
       : pinInvoer.length < PIN_MAX
-        ? `${pinInvoer.length} cijfers — druk op ✓ als je klaar bent`
-        : "6 cijfers — druk op ✓";
+        ? `${pinInvoer.length} cijfers — druk op de vinkknop als je klaar bent`
+        : "6 cijfers — druk op de vinkknop";
   }
   const ok = $("#pinOk");
   if(ok) ok.disabled = pinInvoer.length < PIN_MIN;
@@ -5275,9 +5524,9 @@ function bouwPinPad(){
   pad.dataset.klaar = "1";
   pad.innerHTML =
     [1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-cijfer="${n}" aria-label="${n}">${n}</button>`).join("") +
-    `<button type="button" class="klein" id="pinWis" aria-label="Laatste cijfer wissen">←</button>` +
+    `<button type="button" class="klein" id="pinWis" aria-label="Laatste cijfer wissen"><svg class="ic" aria-hidden="true"><use href="#i-terug"/></svg></button>` +
     `<button type="button" data-cijfer="0" aria-label="0">0</button>` +
-    `<button type="button" class="ok" id="pinOk" aria-label="Inloggen">✓</button>`;
+    `<button type="button" class="ok" id="pinOk" aria-label="Inloggen"><svg class="ic" aria-hidden="true"><use href="#i-vink"/></svg></button>`;
   pad.querySelectorAll("[data-cijfer]").forEach(b =>
     b.addEventListener("click", () => pinCijfer(b.dataset.cijfer)));
   $("#pinWis").addEventListener("click", () => { pinInvoer = pinInvoer.slice(0,-1); tekenPin(); });
@@ -5482,7 +5731,7 @@ function tekenGebruikers(){
   if(!lijst) return;
   if(!db.gebruikers.length){
     lijst.innerHTML = `<div class="empty" style="padding:26px 12px">
-      <div class="big">☺</div>Nog geen gebruikers. Voeg hierboven je eerste medewerker toe.</div>`;
+      ${ico("gebruikers","ic-groot")}Nog geen gebruikers. Voeg hierboven je eerste medewerker toe.</div>`;
     return;
   }
   lijst.innerHTML = `<div class="table-wrap"><table>
@@ -5508,7 +5757,7 @@ function tekenGebruikers(){
           </select>
           <button class="btn sm gb-pin" data-naam="${esc(g.naam)}">Pincode wijzigen</button>
           <button class="btn sm gb-hernoem" data-naam="${esc(g.naam)}">Hernoem</button>
-          <button class="btn sm danger gb-weg" data-naam="${esc(g.naam)}" aria-label="${esc(g.naam)} verwijderen">✕</button>
+          <button class="btn sm danger gb-weg" data-naam="${esc(g.naam)}" aria-label="${esc(g.naam)} verwijderen">${ico("kruis","ic-s")}</button>
         </div></td></tr>`;
     }).join("")}</tbody></table></div>`;
 
@@ -5757,7 +6006,7 @@ function tekenLeveranciers(){
   }
 
   if(!db.leveranciers.length){
-    vak.innerHTML = `<div class="empty" style="padding:26px 12px"><div class="big">⌂</div>
+    vak.innerHTML = `<div class="empty" style="padding:26px 12px">${ico("leveranciers","ic-groot")}
       Nog geen leveranciers. Voeg er een toe, of vul bij een artikel een leverancier in —
       dan komt hij hier vanzelf bij te staan.</div>`;
     return;

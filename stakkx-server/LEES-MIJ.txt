@@ -45,11 +45,20 @@ meer zomaar een andere naam kiezen.
   - Na vijf keer een verkeerde pincode moet je een minuutje wachten.
   - Na 8 uur zonder werken word je automatisch uitgelogd. Die tijd is
     instelbaar bij Instellingen > Personalisatie.
-  - Er zijn twee rollen. Een MEDEWERKER boekt voorraad, verplaatst, archiveert
-    en print etiketten. Een BEHEERDER mag daarnaast bij Instellingen,
-    Importeren, Back-up, Gegevens wissen en het echt verwijderen van
-    artikelen. De server weigert die adressen ook echt; het is niet alleen een
-    verborgen knop.
+  - Er zijn drie rollen:
+
+      ALLEEN BOEKEN  kijken en in-, uit- en overboeken. Geen prijzen, geen
+                     voorraadwaarde, geen back-up, verder niets wijzigen.
+                     Handig voor een inleenkracht of een vaste scanpost.
+      MEDEWERKER     het gewone magazijnwerk: boeken, artikelen aanmaken en
+                     wijzigen, verplaatsen, archiveren, etiketten printen.
+      BEHEERDER      alles van een medewerker, plus Instellingen, Gebruikers,
+                     Importeren, Back-up, Gegevens wissen en het echt
+                     verwijderen van artikelen.
+
+    De server bewaakt dit zelf: hij weigert die adressen ook als iemand de
+    knoppen omzeilt. Het is dus niet alleen een verborgen knop. De laatste
+    beheerder kan zichzelf niet degraderen — anders sluit je iedereen buiten.
 
 Werk je bij van een oudere versie? Dan krijgt iedereen die al in de lijst
 stond een tijdelijke pincode. Die staat op het inlogscherm én in het zwarte
@@ -67,7 +76,10 @@ Op de andere apparaten hoeft niets geïnstalleerd te worden. Open de browser
      http://192.168.1.25:3000
 
 Tip: maak daar een snelkoppeling of bladwijzer van. Ook telefoons en tablets
-op hetzelfde wifi-netwerk werken; het scherm past zich aan.
+op hetzelfde wifi-netwerk werken. Op een smal scherm schuift het menu naar een
+balk bovenin die blijft staan, en schuiven de tabellen zijwaarts in plaats van
+hun kolommen plat te drukken — bedoeld voor een tablet in de hand tussen de
+stellingen.
 
 Scannen met de camera werkt alleen als de browser toegang tot de camera mag
 geven. Browsers doen dat op de computer zelf (localhost) altijd, en op andere
@@ -118,6 +130,13 @@ Die pagina kun je printen of als bladwijzer bewaren (je moet wel ingelogd
 zijn). En in de app zelf kan een browsermelding je waarschuwen op het moment
 dat een boeking iets onder het minimum brengt.
 
+Wil je een bericht in Teams, Slack, Discord of op je telefoon (ntfy.sh)? Vul
+bij Instellingen > Meldingen een webhook-adres in en druk op "Testbericht
+sturen". Je krijgt dan een melding op het moment dat een artikel onder het
+minimum zakt (hoogstens eens per 12 uur per artikel) en desgewenst een
+dagelijkse samenvatting. E-mail zit er bewust niet in: dat vraagt om
+mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
+
 
 -------------------------------------------------------------------------------
 6. WAT ER WAAR STAAT
@@ -128,6 +147,7 @@ dat een boeking iets onder het minimum brengt.
   db.js                de database: schema, migraties en alle bewerkingen
   backup.js            de automatische kopieën
   bestellijst.js       het dagelijkse bestellijst-bestand
+  webhook.js           de meldingen naar Teams / Slack / Discord / ntfy.sh
   public\Stakkx.html   het scherm dat de browser laadt
   public\zxing.min.js  leest barcodes als de browser dat zelf niet kan
                        (Apache 2.0, zie zxing-LICENSE.txt)
@@ -200,11 +220,17 @@ Hoeveel kan het aan?
 
   npm test
 
-Dat draait de migratie-, database- en servertests (101 stuks). De browsertests
+Dat draait de migratie-, database- en servertests (81 stuks). De browsertests
 hebben Playwright nodig:
 
   npm install playwright && npx playwright install chromium
-  node test/test-ui.mjs            de gewone bediening (54 tests)
+  npm run test:browser             alle drie hieronder achter elkaar
+
+  node test/test-ui.mjs            de gewone bediening (63 tests)
   node test/test-ui-migratie.mjs   overstappen, importeren, back-ups (12)
-  node test/test-doorloop.mjs      elk scherm op pc en telefoon (49)
+  node test/test-doorloop.mjs      elk scherm op pc en telefoon (51)
   node test/test-schaal.mjs        2.000 artikelen en 20.000 mutaties
+
+Samen 207 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in
+test\schermen — donker, licht en telefoon — zodat je na een verbouwing zelf
+kunt kijken of er niets scheef staat.

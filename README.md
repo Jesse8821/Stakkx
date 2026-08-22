@@ -1,0 +1,149 @@
+# Stakkx
+
+**Magazijnbeheer dat op één computer in het magazijn draait, en waar de rest van
+het team via de browser op meewerkt.**
+
+Geen abonnement, geen cloud, geen database om apart te installeren. Node.js
+erop, map neerzetten, `start.bat` dubbelklikken — klaar. Alles staat in één
+databasebestand op je eigen computer.
+
+---
+
+## Wat het doet
+
+| | |
+|---|---|
+| **Voorraad** | Artikelen met SKU, barcode, locatie (magazijn / stelling / vak), minimum, eenheid, aantal per verpakking, foto, notitie en in-/verkoopprijs met btw. |
+| **Boeken** | Inboeken, uitboeken, telcorrectie en verplaatsen. De acht artikelen die je het laatst boekte staan als snelknop klaar. |
+| **Historie** | Elke mutatie blijft staan, met nummer en naam van wie hem deed. Vergissing? Terugdraaien maakt een tegenboeking — regels verdwijnen nooit. |
+| **Bestellijst** | Alles onder het minimum, gegroepeerd per leverancier, met een besteladvies dat de levertijd meerekent. Bestelmail, CSV, printbare pagina, vaste link. |
+| **Grafieken** | Voorraadwaarde over 3, 6 of 12 maanden en verbruik per artikel, met een voorstel voor het minimum. |
+| **Scannen** | Met een USB-scanner of met de camera van je telefoon of tablet. |
+| **Etiketten** | Code 128 en EAN-13 als scherpe vectortekening, per vel instelbaar. |
+| **Meldingen** | Browsermelding bij onderschrijding, een dagelijks CSV-bestand, en een webhook naar Teams, Slack, Discord of ntfy.sh. |
+| **Back-ups** | Automatisch bij het starten, elke dag, bij het afsluiten en vlak voor elke riskante handeling. De laatste 40 blijven bewaard. |
+
+## Voor wie het gemaakt is
+
+Voor een magazijn waar meerdere mensen tegelijk boeken, op de computer én met
+een tablet in de hand tussen de stellingen. Iedereen logt in met een eigen
+pincode, zodat in de historie klopt wie wat gedaan heeft.
+
+Er zijn drie rollen:
+
+- **Alleen boeken** — kijken en in-, uit- en overboeken. Geen prijzen, geen
+  voorraadwaarde, verder niets wijzigen.
+- **Medewerker** — het gewone magazijnwerk: boeken, artikelen beheren,
+  verplaatsen, archiveren, etiketten printen.
+- **Beheerder** — daarbovenop instellingen, gebruikers, importeren, back-ups
+  en gegevens wissen.
+
+De server bewaakt die rechten zelf. Het is niet alleen een verborgen knop: wie
+een adres rechtstreeks aanroept, krijgt hetzelfde nee te horen.
+
+---
+
+## Installeren
+
+Op de computer die de server draait:
+
+1. Installeer **Node.js 22 of nieuwer** — <https://nodejs.org>, kies "LTS".
+2. Zet de map `stakkx-server` ergens neer, bijvoorbeeld `C:\Stakkx`.
+3. Dubbelklik op **`start.bat`**.
+
+Er verschijnt een venster met twee adressen:
+
+```
+Op deze computer :  http://localhost:3000
+Voor collega's   :  http://192.168.1.25:3000
+```
+
+Laat dat venster open staan zolang er gewerkt wordt. Op de andere computers,
+telefoons en tablets hoeft niets geïnstalleerd te worden: browser openen, naar
+het tweede adres, bladwijzer erop.
+
+De allereerste keer vraagt het scherm om een beheerder aan te maken. Die
+persoon voegt daarna de collega's toe.
+
+> **Draaien kost geen enkel pakket.** SQLite en de webserver zitten allebei in
+> Node zelf (`node:sqlite`, `node:http`), pincodes worden gehasht met
+> `node:crypto`, en de webhook gebruikt de ingebouwde `fetch`. Playwright staat
+> alleen bij `devDependencies` en is uitsluitend voor de tests.
+
+## Uitgebreide handleiding
+
+`stakkx-server/LEES-MIJ.txt` is de volledige handleiding voor wie de server
+beheert: inloggen en pincodes, back-ups terugzetten, de dagelijkse bestellijst,
+wat er waar staat, hoe de database zichzelf bijwerkt, en de veelgestelde
+vragen.
+
+---
+
+## Hoe het in elkaar zit
+
+```
+stakkx-server/
+  start.bat            starten met een dubbelklik
+  server.js            adressen, sessies, rechten
+  db.js                schema, migraties en alle bewerkingen
+  backup.js            de automatische kopieën
+  bestellijst.js       het dagelijkse bestellijst-bestand
+  webhook.js           meldingen naar Teams / Slack / Discord / ntfy.sh
+  public/Stakkx.html   het hele scherm: opmaak, iconen en logica in één bestand
+  public/zxing.min.js  leest barcodes als de browser dat zelf niet kan
+  data/stakkx.db       ALLE gegevens staan hier in
+  test/                de testsuite
+```
+
+Een paar keuzes die het gedrag verklaren:
+
+- **De server rekent het nieuwe aantal uit**, niet de browser. Twee mensen die
+  tegelijk hetzelfde artikel boeken, gaat daardoor goed.
+- **Schermen werken zichzelf bij** via server-sent events, met peilen als
+  vangnet. Verversen hoeft nooit.
+- **De database werkt zichzelf bij** met genummerde migratiestappen, elk in een
+  eigen transactie. Een oudere uitvoering weigert te starten op een nieuwere
+  database, met uitleg.
+- **Verwijderen bestaat bijna niet.** Mutaties worden teruggedraaid, artikelen
+  gearchiveerd. Zo blijft de historie iets waar je op kunt bouwen.
+
+## Thema en kleuren
+
+Donker en licht, allebei getest op de WCAG-norm van 4,5:1 voor tekst. De
+accentkleur is per installatie in te stellen en wordt automatisch bijgesteld
+tot hij op de kaartkleur leesbaar blijft. Alles loopt via CSS-variabelen
+bovenaan `public/Stakkx.html`:
+
+```css
+:root{
+  --accent:#3b9eff;    /* de accentkleur */
+  --surface:#171e26;   /* achtergrond van kaarten en de zijbalk */
+  --veldrand:#6e767e;  /* rand van invoervelden en knoppen (3:1) */
+}
+```
+
+## Tests
+
+```bash
+npm test            # migraties, database en server — 81 tests
+npm run test:browser # de echte browser: bediening, overstap, doorloop — 126 tests
+npm run test:schaal  # 2.000 artikelen en 20.000 mutaties
+```
+
+`test/test-doorloop.mjs` maakt onderweg van elk scherm een plaatje in
+`test/schermen` — donker, licht en telefoon — zodat je na een verbouwing zelf
+kunt kijken of er niets scheef staat.
+
+## Nog te doen
+
+- **https**, nodig zodra het buiten het eigen netwerk gebruikt wordt (en het
+  maakt de camerascanner overal bruikbaar)
+- Node meeleveren als één `.exe`, zodat er niets geïnstalleerd hoeft te worden
+- Prijshistorie bewaren, zodat de waardegrafiek met de prijzen van toen rekent
+- Periodieke telrondes (inventarisatie)
+
+## Licentie
+
+MIT — zie `LICENSE.txt`.
+
+Gebouwd samen met Claude (Anthropic).

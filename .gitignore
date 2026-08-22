@@ -3,6 +3,7 @@ stakkx-server/data/*.db
 stakkx-server/data/*.db-wal
 stakkx-server/data/*.db-shm
 stakkx-server/data/backups/
+stakkx-server/data/bestellijst/
 stakkx-server/node_modules/
 stakkx-server/package-lock.json
 
@@ -12,3 +13,7 @@ stakkx-server/test/schermen/
 # hulpmappen op de magazijncomputer
 _to_delete/
 _vorige-versie/
+_git-locks/
+
+# de kennisgraaf wordt lokaal opgebouwd en is elke keer anders
+graphify-out/

@@ -230,7 +230,15 @@ await test("een verse installatie vraagt om de eerste beheerder", async () => {
   const uitvoer = regels.join("");
   eis(/draait/.test(uitvoer), "de server meldt dat hij draait");
   eis(!/fout|error/i.test(uitvoer), "geen foutmeldingen bij het starten: " + uitvoer);
+  /* Eerst echt wachten tot de server weg is. Bij het afsluiten schrijft hij
+     nog een back-up; als we de map meteen weggooien, zet hij er ondertussen
+     nieuwe bestanden in en klapt het opruimen om ("ENOTEMPTY"). */
   eigenServer.kill();
+  await new Promise(klaar => {
+    if(eigenServer.exitCode !== null || eigenServer.signalCode !== null) return klaar();
+    const noodrem = setTimeout(() => { eigenServer.kill("SIGKILL"); klaar(); }, 8000);
+    eigenServer.on("exit", () => { clearTimeout(noodrem); klaar(); });
+  });
   fs.rmSync(leeg, { recursive:true, force:true });
 });
 
