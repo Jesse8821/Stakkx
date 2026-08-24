@@ -22,6 +22,7 @@ databasebestand op je eigen computer.
 | **Etiketten** | Code 128 en EAN-13 als scherpe vectortekening, per vel instelbaar. |
 | **Meldingen** | Browsermelding bij onderschrijding, een dagelijks CSV-bestand, en een webhook naar Teams, Slack, Discord of ntfy.sh. |
 | **Back-ups** | Automatisch bij het starten, elke dag, bij het afsluiten en vlak voor elke riskante handeling. De laatste 40 blijven bewaard. |
+| **Twee talen** | Nederlands en Engels, per gebruiker in te stellen. Op één magazijnscherm werkt de een in het Nederlands en de ander in het Engels. |
 
 ## Voor wie het gemaakt is
 
@@ -40,6 +41,22 @@ Er zijn drie rollen:
 
 De server bewaakt die rechten zelf. Het is niet alleen een verborgen knop: wie
 een adres rechtstreeks aanroept, krijgt hetzelfde nee te horen.
+
+## Nederlands of Engels
+
+De taal hoort bij de persoon en niet bij de computer: in een magazijn staat
+vaak één scherm waar meerdere mensen achter elkaar op inloggen. Je kiest hem bij
+**Instellingen › Personalisatie**, hij blijft bij je naam op de server staan en
+gaat dus met je mee naar een andere computer. Iedereen mag dat zelf doen — ook
+wie alleen mag boeken. Op het inlogscherm staat een kleine NL | EN-knop, want
+daar is nog niemand ingelogd.
+
+Alles gaat mee: de pagina's, de vensters, de meldingen, de tekstballonnen, de
+bestelmail en de schrijfwijze van datums en bedragen. Je eigen gegevens blijven
+staan zoals je ze hebt ingetypt — artikelnamen, notities, leveranciers,
+eenheden en je bedrijfsnaam worden niet vertaald. De teksten staan in
+`public/translations.json`; een sleutel die daar ontbreekt valt terug op het
+Nederlands.
 
 ---
 
@@ -90,6 +107,7 @@ stakkx-server/
   bestellijst.js       het dagelijkse bestellijst-bestand
   webhook.js           meldingen naar Teams / Slack / Discord / ntfy.sh
   public/Stakkx.html   het hele scherm: opmaak, iconen en logica in één bestand
+  public/translations.json  alle schermteksten in het Nederlands en Engels
   public/zxing.min.js  leest barcodes als de browser dat zelf niet kan
   data/stakkx.db       ALLE gegevens staan hier in
   test/                de testsuite
@@ -125,8 +143,8 @@ bovenaan `public/Stakkx.html`:
 ## Tests
 
 ```bash
-npm test            # migraties, database en server — 81 tests
-npm run test:browser # de echte browser: bediening, overstap, doorloop — 126 tests
+npm test            # migraties, database en server — 88 tests
+npm run test:browser # de echte browser: bediening, overstap, doorloop — 133 tests
 npm run test:schaal  # 2.000 artikelen en 20.000 mutaties
 ```
 

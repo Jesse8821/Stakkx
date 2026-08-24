@@ -309,6 +309,17 @@ const MIGRATIES = [
          "besteld"-notitie, want die hoort bij één bestelling. */
       kolomErbij("artikelen", "notitie", "notitie TEXT NOT NULL DEFAULT ''");
     }
+  },
+  {
+    v: 9,
+    naam: "iedere gebruiker zijn eigen taal",
+    doe(){
+      /* De taal hoort bij de persoon, niet bij de computer: in een magazijn
+         staat één scherm waar meerdere mensen achter elkaar op inloggen.
+         Leeg betekent "nog niet gekozen" en valt terug op het Nederlands —
+         zo verandert er niets voor wie er al mee werkte. */
+      kolomErbij("gebruikers", "taal", "taal TEXT NOT NULL DEFAULT ''");
+    }
   }
 ];
 
@@ -1400,17 +1411,30 @@ function rolVan(r){
 /* Ziet deze rol de inkoop- en verkoopprijzen? */
 function magPrijzen(rol){ return rolVan(rol) !== "boeker"; }
 
+/* De talen die het scherm kent. Staat ook in public/translations.json en in
+   Stakkx.html; hier is het de bewaker van wat er de database in mag. */
+const TALEN = ["nl", "en"];
+const TAAL_STANDAARD = "nl";
+
+/* Leeg (of onbekend) betekent: nog geen keuze gemaakt. Dan telt de
+   standaardtaal, zodat er niets verandert voor wie er al mee werkt. */
+function taalVan(t){
+  const w = String(t || "").trim().toLowerCase();
+  return TALEN.includes(w) ? w : TAAL_STANDAARD;
+}
+
 function rijNaarGebruiker(r){
   return {
     naam: r.naam,
     rol: rolVan(r.rol),
-    tijdelijk: !!r.tijdelijk
+    tijdelijk: !!r.tijdelijk,
+    taal: taalVan(r.taal)
   };
 }
 
 /* De lijst met namen zoals de app hem gebruikt. */
 function gebruikers(){
-  return db.prepare("SELECT naam, rol, tijdelijk FROM gebruikers").all()
+  return db.prepare("SELECT naam, rol, tijdelijk, taal FROM gebruikers").all()
            .map(rijNaarGebruiker)
            .sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
 }
@@ -1473,6 +1497,17 @@ function zetRol(naam, rol){
     bumpVersie();
     return gebruikers();
   });
+}
+
+/* De taal van één persoon. Bewust géén bumpVersie(): de keuze raakt alleen
+   het scherm van deze gebruiker, en alle andere schermen hoeven daar niet
+   voor opnieuw te laden. */
+function zetEigenTaal(naam, taal){
+  const t = taalVan(taal);
+  const g = gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  db.prepare("UPDATE gebruikers SET taal = ? WHERE naam = ?").run(t, g.naam);
+  return t;
 }
 
 /* Pincode zetten. tijdelijk = true betekent: bij de eerste keer inloggen
@@ -1696,8 +1731,9 @@ function backupJson({ metFotos = true } = {}){
     mutaties: mutaties(1000000, 0),
     /* Rol en (versleutelde) pincode gaan mee, anders staat iedereen na het
        terugzetten van een back-up buiten. */
-    gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode FROM gebruikers").all()
-                  .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk, pincode: r.pincode })),
+    gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode, taal FROM gebruikers").all()
+                  .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk,
+                               pincode: r.pincode, taal: taalVan(r.taal) })),
     leveranciers: leveranciers(),
     volgnr: Number(meta("volgnr")) || 1,
     inst: inst()
@@ -1797,7 +1833,7 @@ function importeerBackup(p){
        tijdelijke pincode die op het inlogscherm te zien is — zo sluit het
        terugzetten van een back-up nooit iedereen buiten. */
     const inG = db.prepare(
-      "INSERT OR IGNORE INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt) VALUES(?,?,?,?,?)");
+      "INSERT OR IGNORE INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt,taal) VALUES(?,?,?,?,?,?)");
     const namen = new Map();
     const onthoud = (naam, extra) => {
       const n = tekst(naam).trim();
@@ -1811,7 +1847,8 @@ function importeerBackup(p){
         onthoud(g.naam, {
           rol: rolVan(g.rol),
           pincode: /^scrypt\$/.test(String(g.pincode||"")) ? g.pincode : "",
-          tijdelijk: g.tijdelijk ? 1 : 0
+          tijdelijk: g.tijdelijk ? 1 : 0,
+          taal: TALEN.includes(String(g.taal || "")) ? String(g.taal) : ""
         });
     });
     if(typeof p.gebruiker === "string") onthoud(p.gebruiker);
@@ -1820,7 +1857,7 @@ function importeerBackup(p){
       if(r.d && r.d !== "—") onthoud(r.d);
     });
     namen.forEach(g => inG.run(g.naam, g.pincode || "", g.rol || "medewerker",
-                               g.pincode ? (g.tijdelijk || 0) : 1, nu()));
+                               g.pincode ? (g.tijdelijk || 0) : 1, nu(), g.taal || ""));
     gevenTijdelijkePincodes();
     if(!aantalBeheerders()){
       const eerste = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").get();
@@ -1903,6 +1940,7 @@ module.exports = {
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,
   ROLLEN, ROL_LABEL, rolVan, magPrijzen,
+  TALEN, TAAL_STANDAARD, taalVan, zetEigenTaal,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

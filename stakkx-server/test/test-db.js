@@ -379,6 +379,41 @@ test("mutaties van één artikel opvragen", () => {
   eis(r.mutaties[0].naar === 6, "nieuwste bovenaan");
 });
 
+/* ---------------- Taal per gebruiker ---------------- */
+
+test("een nieuwe gebruiker heeft nog geen taal gekozen", () => {
+  db.voegGebruikerToe("Taaltester", "1122", "medewerker");
+  const g = db.gebruikers().find(x => x.naam === "Taaltester");
+  eis(g.taal === "nl", "zonder keuze geldt het Nederlands, kreeg " + g.taal);
+  eis(db.gebruiker("Taaltester").taal === "", "in de database staat het veld nog leeg");
+});
+
+test("de taal van een gebruiker wordt bewaard", () => {
+  eis(db.zetEigenTaal("Taaltester", "en") === "en", "en komt terug");
+  eis(db.gebruiker("Taaltester").taal === "en", "en staat in de database");
+  const g = db.gebruikers().find(x => x.naam === "Taaltester");
+  eis(g.taal === "en", "en komt in de lijst mee");
+});
+
+test("een taal die we niet kennen valt terug op het Nederlands", () => {
+  eis(db.zetEigenTaal("Taaltester", "klingon") === "nl", "onbekende taal wordt nl");
+  eis(db.taalVan("") === "nl" && db.taalVan(null) === "nl" && db.taalVan("EN") === "en",
+      "taalVan() vangt leeg, niets en hoofdletters op");
+  db.zetEigenTaal("Taaltester", "en");
+});
+
+test("de taal gaat mee in de back-up en komt er weer uit", () => {
+  const b = db.backupJson({ metFotos:false });
+  const g = b.gebruikers.find(x => x.naam === "Taaltester");
+  eis(g && g.taal === "en", "de back-up kent de taal");
+});
+
+test("de taal van een ander zetten kan alleen voor wie bestaat", () => {
+  let fout = null;
+  try{ db.zetEigenTaal("Bestaat Niet", "en"); }catch(e){ fout = e; }
+  eis(fout && fout.code === 404, "onbekende naam geeft 404, kreeg " + (fout && fout.code));
+});
+
 rapport("Database").then(() => {
   db.sluit();
   fs.rmSync(map, { recursive:true, force:true });

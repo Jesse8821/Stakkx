@@ -102,6 +102,18 @@ async function draai(){
     db.sluit();
   });
 
+  await test("bijwerken geeft iedereen een taalveld, zonder iets te veranderen", () => {
+    db.open(pad("oud.db"));
+    eis(db.SCHEMA_VERSIE >= 9, "de taalkolom hoort bij versie 9 of hoger");
+    for(const g of db.gebruikers()){
+      /* leeg in de database = nog niet gekozen, en dat leest als Nederlands.
+         Zo verandert er niets voor wie er al mee werkte. */
+      eisGelijk(db.gebruiker(g.naam).taal, "", "nog geen keuze voor " + g.naam);
+      eisGelijk(g.taal, "nl", "en dus het Nederlands voor " + g.naam);
+    }
+    db.sluit();
+  });
+
   await test("losse leverancierteksten worden één leverancier", () => {
     db.open(pad("oud.db"));
     const lijst = db.leveranciers();

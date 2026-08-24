@@ -134,7 +134,10 @@ await meet("sorteren op waarde", async () => {
 
 const vrdSub = await pagina.locator("#voorraadSub").textContent();
 console.log("  voorraad-ondertitel:", vrdSub);
-if(!vrdSub.includes(`van ${N_ART} artikelen`)) fouten.push("teller voorraad klopt niet: " + vrdSub);
+/* De teller schrijft grote getallen met puntjes (2.000), net als de rest van
+   de ondertitel; vandaar dat we de getallen hier net zo opmaken. */
+const alsGetal = n => n.toLocaleString("nl-NL");
+if(!vrdSub.includes(`van ${alsGetal(N_ART)} artikelen`)) fouten.push("teller voorraad klopt niet: " + vrdSub);
 
 await meet("naar de historie", async () => {
   await pagina.click('.nav-btn[data-page="historie"]');

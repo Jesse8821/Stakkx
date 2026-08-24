@@ -446,6 +446,12 @@ async function vraag(pad, opties){
     const pc = await rauw("api/pincode", { method:"POST", body:{ oud:"4321", nieuw:"4322" } });
     eisGelijk(pc.status, 200, "zijn eigen pincode wijzigen mag");
 
+    /* en zijn eigen taal ook: dat raakt alleen zijn eigen scherm */
+    const tl = await rauw("api/taal", { method:"POST", body:{ taal:"en" } });
+    eisGelijk(tl.status, 200, "zijn eigen taal kiezen mag");
+    eisGelijk(tl.data.taal, "en", "de server bevestigt de keuze");
+    eisGelijk(tl.data.gebruiker.taal, "en", "en geeft de bijgewerkte gebruiker terug");
+
     /* en de beheerder ziet de prijzen nog gewoon */
     await vraag("api/uitloggen", { method:"POST" });
     koekje = beheerKoekje;
@@ -457,6 +463,26 @@ async function vraag(pad, opties){
   await test("onbekend adres geeft 404, geen crash", async () => {
     const r = await fetch(basisUrl + "api/bestaat-niet", { headers:{ Cookie: koekje } });
     eis(r.status === 404, "404");
+  });
+
+  await test("de taal hoort bij de ingelogde gebruiker", async () => {
+    /* geen naam in het verzoek: de server pakt hem uit de sessie, dus je kunt
+       de taal van een ander niet omzetten — ook niet als beheerder. */
+    const ik = (await vraag("api/sessie")).gebruiker.naam;
+    await vraag("api/taal", { method:"POST", body:{ taal:"en" } });
+    eisGelijk(db.gebruiker(ik).taal, "en", "de keuze staat bij mijn eigen naam");
+    eisGelijk(db.gebruiker("Bram").taal, "en", "die van Bram staat er los van");
+
+    const terug = await vraag("api/taal", { method:"POST", body:{ taal:"klingon" } });
+    eisGelijk(terug.taal, "nl", "een taal die we niet kennen valt terug op het Nederlands");
+
+    /* zonder inloggen kan het helemaal niet */
+    const oud = koekje;
+    koekje = "";
+    const dicht = await rauw("api/taal", { method:"POST", body:{ taal:"en" } });
+    eisGelijk(dicht.status, 401, "zonder sessie geen taal zetten");
+    koekje = oud;
+    await vraag("api/taal", { method:"POST", body:{ taal:"nl" } });
   });
 
   await test("onleesbare invoer geeft een nette fout", async () => {

@@ -49,6 +49,7 @@ meer zomaar een andere naam kiezen.
 
       ALLEEN BOEKEN  kijken en in-, uit- en overboeken. Geen prijzen, geen
                      voorraadwaarde, geen back-up, verder niets wijzigen.
+                     Wel zijn eigen pincode en zijn eigen taal.
                      Handig voor een inleenkracht of een vaste scanpost.
       MEDEWERKER     het gewone magazijnwerk: boeken, artikelen aanmaken en
                      wijzigen, verplaatsen, archiveren, etiketten printen.
@@ -88,7 +89,46 @@ code intypen of je USB-scanner gebruiken — die werkt altijd.
 
 
 -------------------------------------------------------------------------------
-4. BACK-UPS
+4. NEDERLANDS OF ENGELS
+-------------------------------------------------------------------------------
+
+Stakkx praat Nederlands en Engels. De taal hoort bij de persoon, niet bij de
+computer: in een magazijn staat vaak één scherm waar meerdere mensen achter
+elkaar op inloggen, en dan hoort ieder zijn eigen taal te krijgen.
+
+  - Je kiest hem bij Instellingen > Personalisatie, bovenaan.
+  - Iedereen mag dat zelf doen — ook een medewerker of iemand met de rol
+    "alleen boeken". Van die pagina zien zij alleen het taalblokje; de rest
+    (bedrijfsnaam, kleuren, artikelnummers) blijft voor de beheerder.
+  - De keuze staat bij je naam op de server. Log je op een andere computer in,
+    dan gaat je taal met je mee.
+  - Op het inlogscherm staat rechtsboven een klein NL | EN. Daar is nog niemand
+    ingelogd, dus die keuze onthoudt de browser van díe computer. Zodra je
+    inlogt wint de taal uit je eigen account.
+  - Alles gaat mee: de pagina's, de vensters, de meldingen, de knoppen, de
+    tekstballonnen, de bestelmail en de datums en bedragen.
+
+Wat NIET vertaald wordt, en met opzet:
+
+  - Je eigen gegevens. Artikelnamen, notities, leveranciers en eenheden
+    ("stuks", "rollen") zijn wat jij hebt ingetypt; die laat het programma met
+    rust.
+  - Je bedrijfsnaam en de ondertitel onder de merknaam.
+  - Eigen namen voor de locatievelden. Heb je van Magazijn / Stelling / Vak
+    bijvoorbeeld Hal / Rek / Plank gemaakt, dan blijft dat staan. Alleen als
+    het nog op de standaard staat, komt er in het Engels
+    Warehouse / Rack / Bin te staan.
+  - De kolomnamen in het export-CSV van de voorraad (sku, naam, locatie, ...).
+    Dat bestand is óók het formaat waarmee je weer importeert; een Engelse kop
+    zou een export onbruikbaar maken als import.
+
+De teksten zelf staan in public\translations.json, naast Stakkx.html. Een
+sleutel die daar ontbreekt valt terug op het Nederlands; kan het bestand
+helemaal niet geladen worden, dan blijft het scherm gewoon Nederlands werken.
+
+
+-------------------------------------------------------------------------------
+5. BACK-UPS
 -------------------------------------------------------------------------------
 
 De server maakt zelf kopieën van de database in de map  data\backups :
@@ -116,7 +156,7 @@ stakkx.db) en start opnieuw.
 
 
 -------------------------------------------------------------------------------
-5. DE DAGELIJKSE BESTELLIJST
+6. DE DAGELIJKSE BESTELLIJST
 -------------------------------------------------------------------------------
 
 Bij Instellingen > Meldingen kun je aanzetten dat de server elke dag een
@@ -139,7 +179,7 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 
 
 -------------------------------------------------------------------------------
-6. WAT ER WAAR STAAT
+7. WAT ER WAAR STAAT
 -------------------------------------------------------------------------------
 
   start.bat            starten met een dubbelklik
@@ -149,6 +189,7 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
   bestellijst.js       het dagelijkse bestellijst-bestand
   webhook.js           de meldingen naar Teams / Slack / Discord / ntfy.sh
   public\Stakkx.html   het scherm dat de browser laadt
+  public\translations.json   alle schermteksten in het Nederlands en Engels
   public\zxing.min.js  leest barcodes als de browser dat zelf niet kan
                        (Apache 2.0, zie zxing-LICENSE.txt)
   data\stakkx.db       ALLE gegevens staan hier in
@@ -159,7 +200,7 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 
 
 -------------------------------------------------------------------------------
-7. DE DATABASE BIJWERKEN
+8. DE DATABASE BIJWERKEN
 -------------------------------------------------------------------------------
 
 Komt er een nieuwe versie van Stakkx, dan werkt de database zichzelf bij bij
@@ -174,7 +215,7 @@ en zegt hij waarom.
 
 
 -------------------------------------------------------------------------------
-8. VEELGESTELDE VRAGEN
+9. VEELGESTELDE VRAGEN
 -------------------------------------------------------------------------------
 
 Twee mensen boeken tegelijk hetzelfde artikel — wat gebeurt er?
@@ -215,22 +256,22 @@ Hoeveel kan het aan?
 
 
 -------------------------------------------------------------------------------
-9. TESTS DRAAIEN
+10. TESTS DRAAIEN
 -------------------------------------------------------------------------------
 
   npm test
 
-Dat draait de migratie-, database- en servertests (81 stuks). De browsertests
+Dat draait de migratie-, database- en servertests (88 stuks). De browsertests
 hebben Playwright nodig:
 
   npm install playwright && npx playwright install chromium
   npm run test:browser             alle drie hieronder achter elkaar
 
-  node test/test-ui.mjs            de gewone bediening (63 tests)
+  node test/test-ui.mjs            de gewone bediening (70 tests)
   node test/test-ui-migratie.mjs   overstappen, importeren, back-ups (12)
   node test/test-doorloop.mjs      elk scherm op pc en telefoon (51)
   node test/test-schaal.mjs        2.000 artikelen en 20.000 mutaties
 
-Samen 207 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in
+Samen 221 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in
 test\schermen — donker, licht en telefoon — zodat je na een verbouwing zelf
 kunt kijken of er niets scheef staat.

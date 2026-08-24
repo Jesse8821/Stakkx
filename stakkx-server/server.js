@@ -131,7 +131,9 @@ function alleenBeheerder(p, m){
    Dit staat hier op de server. De knoppen in het scherm volgen dezelfde
    regels, maar dat is gemak — dit is het slot. */
 
-const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen"]);
+/* Ook wie alleen mag boeken kiest zijn eigen taal: dat verandert niets aan
+   de gegevens, alleen aan zijn eigen scherm. */
+const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal"]);
 const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/tellingen"]);
 
 function nietVoorBoeker(p, m){
@@ -358,6 +360,15 @@ async function route(req, res, url){
 
   if(p === "/api/sessie" && m === "GET")
     return stuur(res, 200, { gebruiker: wie, uren: db.sessieUren() });
+
+  /* De taal hoort bij de persoon die is ingelogd, dus er hoeft geen naam mee:
+     de server pakt die uit de sessie. Iedereen mag alleen zijn eigen taal
+     zetten — ook een beheerder kan die van een ander niet omzetten. */
+  if(p === "/api/taal" && m === "POST"){
+    const { taal } = await lees(req);
+    const gekozen = db.zetEigenTaal(wie.naam, taal);
+    return stuur(res, 200, { taal: gekozen, gebruiker: db.sessie(token) });
+  }
 
   if(p === "/api/pincode" && m === "POST"){
     const { oud, nieuw } = await lees(req);

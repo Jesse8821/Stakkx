@@ -1191,13 +1191,21 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
   await p.click("#btnBoek");
   await p.waitForFunction(() => /nieuwe voorraad/.test(document.querySelector("#toasts").textContent || ""));
 
-  /* instellingen: alleen Mijn account */
+  /* instellingen: Mijn account, en Personalisatie om de taal te kiezen —
+     maar daar mag dan ook alléén de taal staan. */
   await p.click("#btnProfiel");
   await p.waitForSelector("#page-instellingen.active");
   const zichtbaar = await p.evaluate(() =>
     [...document.querySelectorAll(".inst-btn")].filter(b => b.offsetParent !== null).map(b => b.dataset.inst));
-  eis(zichtbaar.length === 1 && zichtbaar[0] === "account",
-      "alleen Mijn account is bereikbaar, kreeg: " + zichtbaar.join(", "));
+  eis(zichtbaar.length === 2 && zichtbaar.includes("account") && zichtbaar.includes("personalisatie"),
+      "Mijn account en Personalisatie zijn bereikbaar, kreeg: " + zichtbaar.join(", "));
+  await p.click('.inst-btn[data-inst="personalisatie"]');
+  eis(await p.locator('.inst-sectie[data-inst="personalisatie"] .taalkeuze').isVisible(),
+      "de taalkeuze staat er voor iedereen");
+  eis(!(await p.locator('.inst-sectie[data-inst="personalisatie"] #setBedrijf').isVisible()),
+      "de instellingen van de hele installatie blijven verborgen");
+  eis(!(await p.locator("#btnInstOpslaan").isVisible()), "geen opslaanknop voor de systeeminstellingen");
+  await p.click('.inst-btn[data-inst="account"]');
   eis(/Prijzen en voorraadwaarde zie je niet/.test(await p.locator("#accUitleg").textContent()),
       "bij Mijn account staat uitgelegd wat de rol inhoudt");
 
@@ -1211,6 +1219,132 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
 
   eis(!fouten.length, "geen javascriptfouten bij deze rol: " + fouten.join(" | "));
   await p.context().close();
+});
+
+/* ---------------- Taal: per gebruiker, niet per computer ---------------- */
+
+/* De schakelaar staat bij Instellingen › Personalisatie. */
+async function kiesTaal(p, taal){
+  if(!(await p.locator("#page-instellingen.active").count())) await p.click("#btnProfiel");
+  await p.click('.inst-btn[data-inst="personalisatie"]');
+  await p.click(`.inst-sectie[data-inst="personalisatie"] .taalknop[data-taal="${taal}"]`);
+  await p.waitForFunction(t => document.documentElement.lang === t, taal);
+}
+
+await test("de taalkeuze staat in de instellingen en niet meer in de zijbalk", async () => {
+  eis(!(await pagina.locator(".sidebar .taalkeuze").count()),
+      "de zijbalk heeft geen taalknoppen meer");
+  await pagina.click("#btnProfiel");
+  await pagina.click('.inst-btn[data-inst="personalisatie"]');
+  eis(await pagina.locator('.inst-sectie[data-inst="personalisatie"] .taalkeuze').isVisible(),
+      "de taalkeuze staat bij Personalisatie");
+  /* En op het inlogscherm, want daar is nog niemand ingelogd. */
+  eis(await pagina.locator("#inlogScherm .taalkeuze").count(),
+      "het inlogscherm heeft een eigen schakelaar");
+});
+
+await test("Engels vertaalt de pagina's echt, en niet alleen het menu", async () => {
+  await kiesTaal(pagina, "en");
+  await naar(pagina, "voorraad");
+  await pagina.waitForSelector("#tbodyVoorraad tr");
+  const menu = await pagina.locator('.nav-btn[data-page="voorraad"]').textContent();
+  eis(/Stock/.test(menu), "het menu is Engels: " + menu);
+  const koppen = await pagina.locator("#tblVoorraad thead").textContent();
+  eis(/Location/.test(koppen) && !/Locatie/.test(koppen), "de tabelkoppen zijn Engels: " + koppen);
+  const sub = await pagina.locator("#voorraadSub").textContent();
+  eis(/item/.test(sub) && !/artikel/.test(sub), "ook tekst die de app zelf schrijft: " + sub);
+
+  await naar(pagina, "dashboard");
+  const stats = await pagina.locator("#dashStats").textContent();
+  eis(/Items/.test(stats) && !/Artikelen/.test(stats), "het dashboard is Engels: " + stats);
+
+  await naar(pagina, "bestellijst");
+  const uitleg = await pagina.locator("#page-bestellijst p").first().textContent();
+  eis(/Ordered/.test(uitleg), "de uitleg met opmaak is Engels: " + uitleg.slice(0, 60));
+  eis(await pagina.locator("#page-bestellijst p strong").count() > 0,
+      "de vetgedrukte woorden staan er nog in");
+});
+
+await test("terug naar Nederlands geeft exact de oude tekst terug", async () => {
+  await kiesTaal(pagina, "nl");
+  await naar(pagina, "voorraad");
+  await pagina.waitForSelector("#tbodyVoorraad tr");
+  const koppen = await pagina.locator("#tblVoorraad thead").textContent();
+  eis(/Locatie/.test(koppen) && /Voorraad/.test(koppen), "de koppen zijn weer Nederlands: " + koppen);
+  const plh = await pagina.locator("#navZoek").getAttribute("placeholder");
+  eis(plh === "Zoek artikel…  (Ctrl+K)",
+      "ook de plaatshouder komt exact terug (inclusief de dubbele spatie): " + JSON.stringify(plh));
+});
+
+await test("de taal blijft bij de gebruiker, niet bij de computer", async () => {
+  await kiesTaal(pagina, "en");
+  /* herladen: de server moet de keuze onthouden hebben */
+  await pagina.reload();
+  await pagina.waitForSelector("#dashStats .stat");
+  eis(await pagina.evaluate(() => document.documentElement.lang) === "en",
+      "na herladen staat het scherm nog in het Engels");
+
+  /* een collega op dezelfde computer houdt zijn eigen taal */
+  db.voegGebruikerToe("Anke", "5678", "medewerker");
+  const p2 = await (await browser.newContext()).newPage();
+  p2.setDefaultTimeout(8000);
+  await p2.goto(URL);
+  await inloggen(p2, "Anke", "5678");
+  eis(await p2.evaluate(() => document.documentElement.lang) === "nl",
+      "Anke werkt gewoon in het Nederlands");
+  const menu2 = await p2.locator('.nav-btn[data-page="voorraad"]').textContent();
+  eis(/Voorraad/.test(menu2), "en ziet dus Voorraad staan: " + menu2);
+  await p2.context().close();
+
+  /* en de server bewaart het echt bij de naam */
+  eis(db.gebruiker("Jesse").taal === "en", "de taal van Jesse staat in de database");
+  eis(db.gebruiker("Anke").taal === "", "die van Anke is nog niet gekozen");
+  await kiesTaal(pagina, "nl");
+});
+
+await test("een openstaand venster verandert mee van taal", async () => {
+  await naar(pagina, "voorraad");
+  await pagina.waitForSelector("#tbodyVoorraad tr");
+  const id = await pagina.evaluate(() => db.artikelen[0].id);
+  await pagina.evaluate(i => openDetail(i), id);
+  await pagina.waitForSelector("#ovDetail.open");
+  eis(/Gegevens/.test(await pagina.locator("#ovDetail").textContent()), "eerst Nederlands");
+  await pagina.evaluate(() => zetTaal("en"));
+  await pagina.waitForFunction(() => /Details/.test(document.querySelector("#ovDetail").textContent));
+  const t = await pagina.locator("#ovDetail").textContent();
+  eis(/Details/.test(t) && !/Gegevens/.test(t), "het venster is meegegaan: " + t.slice(0, 60));
+  await pagina.evaluate(() => zetTaal("nl"));
+  await pagina.click('#ovDetail [data-close]');
+});
+
+await test("zonder vertaalbestand blijft het scherm gewoon Nederlands", async () => {
+  const p3 = await (await browser.newContext()).newPage();
+  p3.setDefaultTimeout(8000);
+  const stil = [];
+  p3.on("pageerror", e => stil.push(String(e)));
+  /* Het mislukte ophalen van het bestand meldt de browser zelf; dat is geen
+     fout van de app. Waar het om gaat: de app zelf gooit er niets overheen. */
+  p3.on("console", m => {
+    if(m.type() === "error" && !/Failed to load resource/.test(m.text())) stil.push(m.text());
+  });
+  /* het bestand wegnemen vóór het laden */
+  await p3.route("**/translations.json", r => r.fulfill({ status:404, body:"" }));
+  await p3.goto(URL);
+  await inloggen(p3, "Jesse", "1234");
+  const menu = await p3.locator('.nav-btn[data-page="voorraad"]').textContent();
+  eis(/Voorraad/.test(menu), "de Nederlandse tekst uit de html blijft staan: " + menu);
+  eis(!stil.length, "en het is een waarschuwing, geen fout: " + stil.join(" | "));
+  await p3.context().close();
+});
+
+await test("de server weigert een taal die hij niet kent", async () => {
+  const uit = await pagina.evaluate(async () => {
+    const r = await fetch("api/taal", { method:"POST",
+      headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ taal:"klingon" }) });
+    return { status: r.status, body: await r.json() };
+  });
+  eis(uit.status === 200, "het verzoek zelf mag");
+  eis(uit.body.taal === "nl", "onbekende taal valt terug op het Nederlands, kreeg: " + uit.body.taal);
 });
 
 await test("de server uit de lucht? Dan zegt de app dat eerlijk", async () => {
