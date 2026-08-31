@@ -1,7 +1,7 @@
 # Stakkx
 
-**Magazijnbeheer dat op één computer in het magazijn draait, en waar de rest van
-het team via de browser op meewerkt.**
+**Magazijnbeheer met een kassa erin, dat op één computer in het magazijn draait,
+en waar de rest van het team via de browser op meewerkt.**
 
 Geen abonnement, geen cloud, geen database om apart te installeren. Node.js
 erop, map neerzetten, `start.bat` dubbelklikken — klaar. Alles staat in één
@@ -16,6 +16,7 @@ databasebestand op je eigen computer.
 | **Voorraad** | Artikelen met SKU, barcode, locatie (magazijn / stelling / vak), minimum, eenheid, aantal per verpakking, foto, notitie en in-/verkoopprijs met btw. |
 | **Boeken** | Inboeken, uitboeken, telcorrectie en verplaatsen. De acht artikelen die je het laatst boekte staan als snelknop klaar. |
 | **Historie** | Elke mutatie blijft staan, met nummer en naam van wie hem deed. Vergissing? Terugdraaien maakt een tegenboeking — regels verdwijnen nooit. |
+| **Kassa** | Afrekenen met scanner of tegels, contant of pin, korting en wisselgeld, een printbare bon en retourneren. Elke bonregel boekt de voorraad af, dus de historie klopt met de kassalade. |
 | **Bestellijst** | Alles onder het minimum, gegroepeerd per leverancier, met een besteladvies dat de levertijd meerekent. Bestelmail, CSV, printbare pagina, vaste link. |
 | **Grafieken** | Voorraadwaarde over 3, 6 of 12 maanden en verbruik per artikel, met een voorstel voor het minimum. |
 | **Scannen** | Met een USB-scanner of met de camera van je telefoon of tablet. |
@@ -33,9 +34,9 @@ pincode, zodat in de historie klopt wie wat gedaan heeft.
 Er zijn drie rollen:
 
 - **Alleen boeken** — kijken en in-, uit- en overboeken. Geen prijzen, geen
-  voorraadwaarde, verder niets wijzigen.
+  voorraadwaarde, geen kassa, verder niets wijzigen.
 - **Medewerker** — het gewone magazijnwerk: boeken, artikelen beheren,
-  verplaatsen, archiveren, etiketten printen.
+  verplaatsen, archiveren, etiketten printen — en achter de kassa staan.
 - **Beheerder** — daarbovenop instellingen, gebruikers, importeren, back-ups
   en gegevens wissen.
 
@@ -57,6 +58,32 @@ staan zoals je ze hebt ingetypt — artikelnamen, notities, leveranciers,
 eenheden en je bedrijfsnaam worden niet vertaald. De teksten staan in
 `public/translations.json`; een sleutel die daar ontbreekt valt terug op het
 Nederlands.
+
+## Magazijn en kassa
+
+Linksboven in het menu staat een schakelaar met twee helften. **Magazijn** is
+alles hierboven; **Kassa** wisselt het hele menu om naar twee schermen:
+
+- **Afrekenen** — links zoeken of scannen (USB-scanner of camera), rechts
+  groeit de bon. Wat het vaakst verkocht wordt staat als tegel klaar. Contant
+  of pin, korting over de hele bon, wisselgeld met knopjes voor de gewone
+  biljetten, en een bon die je kunt afdrukken.
+- **Verkopen** — de bonnen van een dag met omzet, contant, pin en btw. Een
+  dagstaat om af te drukken bij het tellen van de lade, een CSV van alle
+  bonregels, en per bon: nog eens afdrukken of retourneren.
+
+Een paar keuzes:
+
+- **De prijzen komen uit het artikel en worden door de server berekend.** Een
+  kassa waarop de verkoper zelf het bedrag intypt is geen kassa. Staat er geen
+  verkoopprijs bij een artikel, dan gaat de bon niet door en zegt de melding
+  welk artikel het is.
+- **De bon bewaart de prijzen van dat moment.** Een prijswijziging van morgen
+  verandert de omzet van vandaag niet.
+- **Elke bonregel is ook een gewone uitboeking**, met "Kassa — bon 12" in de
+  historie. Voorraad en kassa vertellen daardoor hetzelfde verhaal.
+- **Retourneren gooit niets weg**: er komt een retourbon bij die de artikelen
+  weer inboekt, en beide bonnen blijven staan.
 
 ---
 
@@ -107,6 +134,7 @@ stakkx-server/
   bestellijst.js       het dagelijkse bestellijst-bestand
   webhook.js           meldingen naar Teams / Slack / Discord / ntfy.sh
   public/Stakkx.html   het hele scherm: opmaak, iconen en logica in één bestand
+                       (magazijn én kassa)
   public/translations.json  alle schermteksten in het Nederlands en Engels
   public/zxing.min.js  leest barcodes als de browser dat zelf niet kan
   data/stakkx.db       ALLE gegevens staan hier in
@@ -143,7 +171,7 @@ bovenaan `public/Stakkx.html`:
 ## Tests
 
 ```bash
-npm test            # migraties, database en server — 88 tests
+npm test            # migraties, database en server — 104 tests
 npm run test:browser # de echte browser: bediening, overstap, doorloop — 133 tests
 npm run test:schaal  # 2.000 artikelen en 20.000 mutaties
 ```

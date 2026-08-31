@@ -48,11 +48,12 @@ meer zomaar een andere naam kiezen.
   - Er zijn drie rollen:
 
       ALLEEN BOEKEN  kijken en in-, uit- en overboeken. Geen prijzen, geen
-                     voorraadwaarde, geen back-up, verder niets wijzigen.
-                     Wel zijn eigen pincode en zijn eigen taal.
+                     voorraadwaarde, geen kassa, geen back-up, verder niets
+                     wijzigen. Wel zijn eigen pincode en zijn eigen taal.
                      Handig voor een inleenkracht of een vaste scanpost.
       MEDEWERKER     het gewone magazijnwerk: boeken, artikelen aanmaken en
-                     wijzigen, verplaatsen, archiveren, etiketten printen.
+                     wijzigen, verplaatsen, archiveren, etiketten printen —
+                     en de kassa: afrekenen, bonnen terugkijken, retourneren.
       BEHEERDER      alles van een medewerker, plus Instellingen, Gebruikers,
                      Importeren, Back-up, Gegevens wissen en het echt
                      verwijderen van artikelen.
@@ -142,10 +143,11 @@ De laatste 40 kopieën blijven bewaard, oudere worden opgeruimd.
 
 Zet daarnaast af en toe een kopie buiten de deur (externe schijf, OneDrive).
 Dat kan via Instellingen > Back-up > "Back-up downloaden": dat bestand bevat
-alles, inclusief de historie, de foto's, de leveranciers en de gebruikers met
-hun versleutelde pincode.
+alles, inclusief de historie, de kassabonnen, de foto's, de leveranciers en de
+gebruikers met hun versleutelde pincode.
 
-Terugzetten van een back-up vervangt de artikelen, de historie en de foto's.
+Terugzetten van een back-up vervangt de artikelen, de historie, de kassabonnen
+en de foto's.
 De gebruikerslijst en de leveranciers blijven staan — anders zou je jezelf
 buitensluiten. Namen uit de back-up die hier nog niet bestaan komen erbij, met
 een tijdelijke pincode die op het inlogscherm te zien is.
@@ -179,7 +181,59 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 
 
 -------------------------------------------------------------------------------
-7. WAT ER WAAR STAAT
+7. DE KASSA
+-------------------------------------------------------------------------------
+
+Linksboven in het menu staat een schakelaar met twee helften: Magazijn en
+Kassa. Klik je op Kassa, dan wisselt het hele menu mee en krijg je twee
+schermen: Afrekenen en Verkopen. Klik je terug op Magazijn, dan sta je weer
+waar je gebleven was.
+
+AFREKENEN
+  Links zoek of scan je het artikel, rechts groeit de bon. Zonder zoekterm
+  staan de artikelen als tegel klaar; wat het vaakst verkocht wordt staat
+  vooraan. Een USB-scanner werkt zonder instellen: klik één keer in het
+  zoekveld en scan — de code komt binnen en het artikel staat op de bon.
+  Met de knop "Scannen" gebruik je de camera van een telefoon of tablet.
+
+  Op de bon zet je het aantal bij met + en −. Meer verkopen dan er ligt kan
+  niet; de kassa stelt het aantal bij en zegt waarom.
+
+  "Afrekenen" opent het venster met het bedrag. Daar kies je contant of pin,
+  vul je eventueel een korting in, en bij contant het ontvangen bedrag — het
+  wisselgeld rekent hij zelf uit, met knopjes voor de gewone biljetten. Na
+  het afronden verschijnt de bon, die je kunt afdrukken.
+
+  De prijzen komen uit het artikel en worden door de server berekend. Staat
+  er bij een artikel geen verkoopprijs, dan kan het niet over de toonbank:
+  vul die eerst in bij Voorraad. De prijzen van dat moment blijven op de bon
+  staan, dus een prijswijziging van morgen verandert de omzet van vandaag
+  niet.
+
+VERKOPEN
+  Alle bonnen van een dag, met bovenaan de omzet, het deel contant en het
+  deel pin, en de btw. Kies een andere dag met het datumvak, of vink "Alle
+  dagen" aan. "Dagstaat" drukt de cijfers van die dag af — handig bij het
+  tellen van de kassalade. "Export CSV" geeft alle bonregels van die dag.
+
+  Klik op een bon om hem te bekijken, opnieuw af te drukken, of te
+  retourneren. Retourneren gooit niets weg: er komt een retourbon bij, de
+  artikelen worden weer ingeboekt en beide bonnen blijven staan.
+
+WAT DE KASSA MET DE VOORRAAD DOET
+  Elke bonregel is ook een gewone uitboeking. In de historie staat dus
+  "Kassa — bon 12" bij het artikel, met de naam van wie hem aansloeg. De
+  voorraad in het magazijn en wat er op de kassa langsgaat zijn daardoor
+  altijd hetzelfde verhaal.
+
+WIE ERBIJ MAG
+  Beheerders en medewerkers. Wie de rol "alleen boeken" heeft ziet geen
+  prijzen en dus ook geen kassa: de schakelaar staat er niet, en de server
+  weigert de adressen ook als iemand ze rechtstreeks probeert.
+
+
+-------------------------------------------------------------------------------
+8. WAT ER WAAR STAAT
 -------------------------------------------------------------------------------
 
   start.bat            starten met een dubbelklik
@@ -200,7 +254,7 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 
 
 -------------------------------------------------------------------------------
-8. DE DATABASE BIJWERKEN
+9. DE DATABASE BIJWERKEN
 -------------------------------------------------------------------------------
 
 Komt er een nieuwe versie van Stakkx, dan werkt de database zichzelf bij bij
@@ -215,7 +269,7 @@ en zegt hij waarom.
 
 
 -------------------------------------------------------------------------------
-9. VEELGESTELDE VRAGEN
+10. VEELGESTELDE VRAGEN
 -------------------------------------------------------------------------------
 
 Twee mensen boeken tegelijk hetzelfde artikel — wat gebeurt er?
@@ -234,6 +288,19 @@ Een artikel gebruiken we niet meer.
   Archiveer het (in het artikelscherm). Het verdwijnt uit de lijsten en de
   tellers, maar de historie blijft. Terugzetten kan altijd met het vinkje
   "Toon gearchiveerd" op de voorraadpagina.
+
+Een artikel staat niet op de kassa.
+  De kassa laat alleen artikelen zien met een verkoopprijs. Vul die in bij
+  Voorraad > het artikel > Verkoopprijs, dan staat het er meteen bij.
+
+Iemand heeft zich vergist op de kassa.
+  Ga naar Kassa > Verkopen, klik op de bon en kies Retourneren. De artikelen
+  worden weer ingeboekt en er komt een retourbon bij. Net als in de historie
+  verdwijnt er nooit iets; je ziet dus altijd wat er gebeurd is.
+
+Twee kassa's tegelijk op hetzelfde artikel?
+  Dat gaat goed: de server rekent de voorraad uit en weigert een bon waarvan
+  de spullen er niet meer liggen, met de melding hoeveel er nog is.
 
 De verbinding valt weg. Ben ik mijn werk kwijt?
   Nee. Er verschijnt een rode melding linksonder ("Geen verbinding") en
@@ -256,12 +323,12 @@ Hoeveel kan het aan?
 
 
 -------------------------------------------------------------------------------
-10. TESTS DRAAIEN
+11. TESTS DRAAIEN
 -------------------------------------------------------------------------------
 
   npm test
 
-Dat draait de migratie-, database- en servertests (88 stuks). De browsertests
+Dat draait de migratie-, database- en servertests (104 stuks). De browsertests
 hebben Playwright nodig:
 
   npm install playwright && npx playwright install chromium
@@ -272,6 +339,6 @@ hebben Playwright nodig:
   node test/test-doorloop.mjs      elk scherm op pc en telefoon (51)
   node test/test-schaal.mjs        2.000 artikelen en 20.000 mutaties
 
-Samen 221 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in
+Samen 237 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in
 test\schermen — donker, licht en telefoon — zodat je na een verbouwing zelf
 kunt kijken of er niets scheef staat.

@@ -242,6 +242,33 @@ test("een pincode moet 4 tot 6 cijfers hebben", async () => {
   await eisFout(() => db.voegGebruikerToe("Letters", "abcd"), "4 tot 6 cijfers");
 });
 
+test("iemand zonder pincode kan inloggen met alleen zijn naam", () => {
+  db.voegGebruikerToe("Nabij", "", "medewerker", true);
+  const rij = db.gebruiker("Nabij");
+  eis(rij.zonder_pincode === 1, "staat aangevinkt in de database");
+  const s = db.inloggen("Nabij", "");
+  eisGelijk(s.gebruiker.naam, "Nabij", "inloggen lukt zonder pincode");
+  eis(s.gebruiker.zonderPincode, "de sessie laat dat ook zien");
+  const s2 = db.inloggen("Nabij", "wat-dan-ook");
+  eisGelijk(s2.gebruiker.naam, "Nabij", "een meegestuurde pincode wordt genegeerd");
+});
+
+test("een beheerder kan dit per collega aan- en uitzetten", () => {
+  db.voegGebruikerToe("Wisselaar", "135790");
+  eisFout(() => db.inloggen("Wisselaar", ""), "klopt niet");
+
+  db.zetZonderPincode("Wisselaar", true);
+  eis(db.gebruiker("Wisselaar").zonder_pincode === 1, "nu uit");
+  eis(db.inloggen("Wisselaar", "").gebruiker.naam === "Wisselaar", "inloggen kan nu zonder pincode");
+
+  const uit = db.zetZonderPincode("Wisselaar", false);
+  eis(db.gebruiker("Wisselaar").zonder_pincode === 0, "weer verplicht");
+  eis(/^[0-9]{6}$/.test(uit.pincode), "er komt een verse tijdelijke pincode terug, kreeg: " + uit.pincode);
+  eisGelijk(db.inloggen("Wisselaar", uit.pincode).gebruiker.naam, "Wisselaar",
+    "de nieuwe pincode werkt meteen");
+  return eisFout(() => db.inloggen("Wisselaar", ""), "klopt niet");
+});
+
 test("de laatste beheerder blijft beheerder", async () => {
   await eisFout(() => db.zetRol("Jesse Walter", "medewerker"), "minstens één beheerder");
 });
@@ -412,6 +439,215 @@ test("de taal van een ander zetten kan alleen voor wie bestaat", () => {
   let fout = null;
   try{ db.zetEigenTaal("Bestaat Niet", "en"); }catch(e){ fout = e; }
   eis(fout && fout.code === 404, "onbekende naam geeft 404, kreeg " + (fout && fout.code));
+});
+
+/* ---------------- Kassa ---------------- */
+
+let kasA, kasB;
+test("een verkoop boekt de voorraad af en schrijft een bon", () => {
+  kasA = db.nieuwArtikel(basis({ sku:"KAS-1", naam:"Koffie", aantal:10, verkoop:"12,95", btw:9, eenheid:"zak" })).artikel;
+  kasB = db.nieuwArtikel(basis({ sku:"KAS-2", naam:"Schroevendraaier", aantal:5, verkoop:"7,50", btw:21 })).artikel;
+  const r = db.nieuweVerkoop({
+    regels: [{ artikelId: kasA.id, aantal: 2 }, { artikelId: kasB.id, aantal: 1 }],
+    betaalwijze: "contant", gegeven: 50, door: "Jesse"
+  });
+  const v = r.verkoop;
+  eis(v.nr === 1, "de eerste bon krijgt nummer 1, kreeg " + v.nr);
+  /* 2 x 12,95 = 25,90 excl + 9% = 28,23   |   7,50 excl + 21% = 9,08 */
+  eis(v.totaal === 37.31, "totaal inclusief btw, kreeg " + v.totaal);
+  eis(v.btw === 3.91, "btw-bedrag, kreeg " + v.btw);
+  eis(v.subtotaal === 33.4, "subtotaal exclusief btw, kreeg " + v.subtotaal);
+  eis(v.wisselgeld === 12.69, "wisselgeld, kreeg " + v.wisselgeld);
+  eis(db.artikel(kasA.id).aantal === 8 && db.artikel(kasB.id).aantal === 4, "voorraad is afgeboekt");
+  eis(r.mutaties.length === 2 && r.mutaties.every(m => m.type === "uit" && /bon 1/.test(m.notitie)),
+      "elke regel is ook een uitboeking met het bonnummer erbij");
+});
+
+test("het halve-centje valt de goede kant op", () => {
+  /* 7,50 met 21% is 9,075. Met kommagetallen zou dat 9,07 worden; in centen
+     gerekend is het 9,08 — en dat is wat de klant betaalt. */
+  const r = db.nieuweVerkoop({ regels:[{ artikelId: kasB.id, aantal: 1 }], betaalwijze:"pin", door:"Jesse" });
+  eis(r.verkoop.totaal === 9.08, "9,075 wordt 9,08, kreeg " + r.verkoop.totaal);
+});
+
+test("een korting schuift de btw evenredig mee", () => {
+  const r = db.nieuweVerkoop({
+    regels: [{ artikelId: kasB.id, aantal: 2 }],   // 15,00 excl + 3,15 btw = 18,15
+    betaalwijze: "pin", korting: "1,15", door: "Jesse"
+  });
+  const v = r.verkoop;
+  eis(v.korting === 1.15 && v.totaal === 17, "totaal na korting, kreeg " + v.totaal);
+  eis(v.subtotaal + v.btw === v.totaal, "subtotaal plus btw is het totaal");
+  eis(v.btw < 3.15, "over een korting draag je geen btw af, kreeg " + v.btw);
+});
+
+test("meer verkopen dan er ligt kan niet", () =>
+  eisFout(() => db.nieuweVerkoop({ regels:[{ artikelId: kasA.id, aantal: 999 }], door:"Jesse" }),
+          "liggen maar"));
+
+test("twee regels van hetzelfde artikel tellen samen mee voor de voorraad", () => {
+  const voor = db.artikel(kasA.id).aantal;
+  const m = foutMelding(() => db.nieuweVerkoop({
+    regels:[{ artikelId: kasA.id, aantal: voor }, { artikelId: kasA.id, aantal: 1 }], door:"Jesse" }));
+  eis(/liggen maar/.test(m), "de tweede regel telt mee bij de eerste: " + m);
+  eis(db.artikel(kasA.id).aantal === voor, "en er is niets afgeboekt");
+});
+
+test("zonder verkoopprijs gaat de bon niet door", () => {
+  const zonder = db.nieuwArtikel(basis({ sku:"KAS-9", naam:"Geen prijs", aantal:3 })).artikel;
+  const m = foutMelding(() => db.nieuweVerkoop({ regels:[{ artikelId: zonder.id, aantal:1 }], door:"Jesse" }));
+  eis(/verkoopprijs/.test(m), "de melding wijst naar de verkoopprijs: " + m);
+  eis(db.artikel(zonder.id).aantal === 3, "en de voorraad blijft onaangeroerd");
+});
+
+test("een lege bon en een gearchiveerd artikel worden geweigerd", () => {
+  eis(/niets op de bon/i.test(foutMelding(() => db.nieuweVerkoop({ regels:[], door:"Jesse" }))), "lege bon");
+  db.zetArchief([kasB.id], true);
+  eis(/gearchiveerd/i.test(foutMelding(() =>
+    db.nieuweVerkoop({ regels:[{ artikelId: kasB.id, aantal:1 }], door:"Jesse" }))), "gearchiveerd artikel");
+  db.zetArchief([kasB.id], false);
+});
+
+test("een retour boekt de spullen terug en laat beide bonnen staan", () => {
+  const voor = db.artikel(kasA.id).aantal;
+  const bon = db.verkopen({}).find(v => v.nr === 1);
+  const r = db.retourneerVerkoop(bon.id, { door: "Jesse" });
+  eis(r.verkoop.soort === "retour" && r.verkoop.retourVan === bon.id, "de retourbon wijst naar het origineel");
+  eis(r.verkoop.totaal === -bon.totaal, "het bedrag is precies gespiegeld, kreeg " + r.verkoop.totaal);
+  eis(r.origineel.geretourneerd === true, "het origineel staat als geretourneerd te boek");
+  eis(db.artikel(kasA.id).aantal === voor + 2, "de voorraad is weer ingeboekt");
+  eis(db.verkoop(bon.id) !== null, "de oorspronkelijke bon blijft bestaan");
+});
+
+test("dezelfde bon twee keer retourneren kan niet", () => {
+  const bon = db.verkopen({}).find(v => v.nr === 1);
+  return eisFout(() => db.retourneerVerkoop(bon.id, { door:"Jesse" }), "al geretourneerd");
+});
+
+test("de dagtotalen tellen contant en pin apart", () => {
+  const t = db.verkoopTotalen({});
+  const lijst = db.verkopen({});
+  const som = lijst.reduce((s, v) => s + v.totaal, 0);
+  eis(Math.abs(t.omzet - som) < 0.005, "de omzet is de som van de bonnen, kreeg " + t.omzet);
+  eis(Math.abs(t.contant + t.pin - t.omzet) < 0.005, "contant plus pin is de omzet");
+  eis(t.bonnen === lijst.length, "het aantal bonnen klopt");
+  eis(t.retouren === 1, "de retourbon wordt apart geteld, kreeg " + t.retouren);
+});
+
+test("een bon bewaart de prijs van dat moment", () => {
+  const bon = db.verkopen({}).find(v => v.nr === 1);
+  const regel = bon.regels.find(r => r.sku === "KAS-1");
+  db.wijzigArtikel(kasA.id, basis({ sku:"KAS-1", naam:"Koffie", verkoop:"19,95", btw:9, eenheid:"zak" }));
+  const opnieuw = db.verkoop(bon.id).regels.find(r => r.sku === "KAS-1");
+  eis(opnieuw.prijs === regel.prijs && regel.prijs === 12.95,
+      "de bon houdt 12,95 aan, ook nu het artikel 19,95 kost: " + opnieuw.prijs);
+});
+
+test("bonnen gaan mee in de back-up en komen er weer uit", () => {
+  const voor = db.verkopen({});
+  const b = db.backupJson({ metFotos:false });
+  eis(b.verkopen.length === voor.length, "de back-up bevat alle bonnen");
+  const uit = db.importeerBackup(b);
+  eis(uit.verkopen === voor.length, "de import meldt hoeveel bonnen er terugkwamen");
+  const na = db.verkopen({});
+  eisGelijk(na.map(v => [v.nr, v.totaal, v.soort]), voor.map(v => [v.nr, v.totaal, v.soort]),
+            "dezelfde bonnen, dezelfde bedragen");
+  eis(na[0].regels.length === voor[0].regels.length, "inclusief de bonregels");
+});
+
+test("kassabonnen wissen laat de voorraad en de historie staan", () => {
+  const artikelen = db.artikelen().length;
+  const mutaties = db.mutatiesTotaal();
+  db.wis("kassa");
+  eis(db.verkopen({}).length === 0, "de bonnen zijn weg");
+  eis(db.artikelen().length === artikelen, "de artikelen staan er nog");
+  eis(db.mutatiesTotaal() === mutaties, "de historie staat er nog");
+  eis(db.nieuweVerkoop({ regels:[{ artikelId: db.artikelen().find(a => a.sku === "KAS-1").id, aantal:1 }],
+                         door:"Jesse" }).verkoop.nr === 1, "de nummering begint weer bij 1");
+});
+
+/* ---------------- Bedrijven en zakelijke aankopen ---------------- */
+
+let bedrA;
+test("een bedrijf aanmaken en bewerken", () => {
+  bedrA = db.nieuwBedrijf({ naam:"Voorbeeld BV", email:"inkoop@voorbeeld.nl", kvkNummer:"12345678" });
+  eis(bedrA.id, "krijgt een id");
+  eis(bedrA.naam === "Voorbeeld BV" && bedrA.kvkNummer === "12345678", "velden komen terug");
+  const gewijzigd = db.wijzigBedrijf(bedrA.id, { naam:"Voorbeeld BV", btwNummer:"NL123456789B01" });
+  eis(gewijzigd.btwNummer === "NL123456789B01", "btw-nummer is bijgewerkt");
+});
+
+test("dubbele bedrijfsnaam wordt geweigerd", () =>
+  eisFout(() => db.nieuwBedrijf({ naam:"voorbeeld bv" }), "staat al"));
+
+test("een bedrijf zonder naam kan niet", () =>
+  eisFout(() => db.nieuwBedrijf({ naam:"" }), "naam"));
+
+test("op rekening kopen kan alleen met een bedrijf", () =>
+  eisFout(() => db.nieuweVerkoop({
+    regels:[{ artikelId: db.artikelen().find(a => a.sku === "KAS-1").id, aantal:1 }],
+    betaalwijze:"op_rekening", door:"Jesse"
+  }), "op rekening"));
+
+let zakelijkeBon;
+test("een zakelijke aankoop op rekening is nog niet betaald", () => {
+  const kasA2 = db.artikelen().find(a => a.sku === "KAS-1");
+  const r = db.nieuweVerkoop({
+    regels:[{ artikelId: kasA2.id, aantal: 1 }],
+    betaalwijze:"op_rekening", bedrijfId: bedrA.id, door:"Jesse"
+  });
+  zakelijkeBon = r.verkoop;
+  eis(zakelijkeBon.betaald === false, "nog niet betaald");
+  eis(zakelijkeBon.gegeven === null && zakelijkeBon.wisselgeld === null, "geen contant bedrag bij op rekening");
+  eis(zakelijkeBon.bedrijfNaam === "Voorbeeld BV", "de bedrijfsnaam staat op de bon");
+  eis(zakelijkeBon.bedrijfBtw === "NL123456789B01", "en het btw-nummer van dat moment ook");
+});
+
+test("die bon blijft kloppen ook als het bedrijf later verandert", () => {
+  db.wijzigBedrijf(bedrA.id, { naam:"Voorbeeld BV", btwNummer:"NL999999999B01" });
+  const opnieuw = db.verkoop(zakelijkeBon.id);
+  eis(opnieuw.bedrijfBtw === "NL123456789B01", "de bon houdt het oude btw-nummer aan: " + opnieuw.bedrijfBtw);
+});
+
+test("een bedrijf met verkopen eraan kan niet verwijderd worden", () =>
+  eisFout(() => db.verwijderBedrijf(bedrA.id), "kan niet meer weg"));
+
+test("een op-rekening-bon kan als betaald worden afgevinkt en weer terug", () => {
+  const betaald = db.zetVerkoopBetaald(zakelijkeBon.id, true, "Jesse");
+  eis(betaald.betaald === true && betaald.betaaldDoor === "Jesse", "staat nu als betaald");
+  const terug = db.zetVerkoopBetaald(zakelijkeBon.id, false);
+  eis(terug.betaald === false && terug.betaaldTijd === null, "en weer terug naar openstaand");
+});
+
+test("een gewone contante bon kan niet als 'op rekening' worden afgevinkt", () => {
+  const contant = db.nieuweVerkoop({
+    regels:[{ artikelId: db.artikelen().find(a => a.sku === "KAS-1").id, aantal:1 }],
+    betaalwijze:"contant", door:"Jesse"
+  }).verkoop;
+  eis(contant.betaald === true, "een contante bon is meteen betaald");
+  return eisFout(() => db.zetVerkoopBetaald(contant.id, false), "alleen een bon die op rekening ging");
+});
+
+test("openstaand filtert los van de datum, en negeert wat al betaald is", () => {
+  db.zetVerkoopBetaald(zakelijkeBon.id, false);
+  const open = db.verkopen({ openstaand: true });
+  eis(open.length === 1 && open[0].id === zakelijkeBon.id, "precies de ene onbetaalde op-rekening-bon");
+  db.zetVerkoopBetaald(zakelijkeBon.id, true, "Jesse");
+  eis(db.verkopen({ openstaand: true }).length === 0, "en niets meer zodra hij betaald is");
+});
+
+test("bedrijven en de zakelijke velden gaan mee in de back-up", () => {
+  db.zetVerkoopBetaald(zakelijkeBon.id, false);
+  const b = db.backupJson({ metFotos:false });
+  eis(b.bedrijven.some(x => x.id === bedrA.id), "het bedrijf staat in de back-up");
+  const bon = b.verkopen.find(v => v.id === zakelijkeBon.id);
+  eis(bon.bedrijfId === bedrA.id && bon.betaald === false, "de bon kent zijn bedrijf en betaalstatus");
+  const uit = db.importeerBackup(b);
+  eis(uit.verkopen === b.verkopen.length, "en komt er bij het terugzetten weer helemaal in");
+  const teruggezet = db.verkoop(zakelijkeBon.id);
+  eis(teruggezet.bedrijfNaam === "Voorbeeld BV" && teruggezet.betaald === false,
+      "inclusief bedrijfsnaam en de openstaande status");
+  db.zetVerkoopBetaald(zakelijkeBon.id, true, "Jesse");
 });
 
 rapport("Database").then(() => {

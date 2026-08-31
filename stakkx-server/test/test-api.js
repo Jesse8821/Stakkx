@@ -196,6 +196,28 @@ async function vraag(pad, opties){
     koekje = baas;
   });
 
+  await test("een beheerder kan inloggen zonder pincode aan- en uitzetten", async () => {
+    const aan = await vraag("api/gebruikers/Anke/zonder-pincode",
+      { method:"PUT", body:{ zonderPincode:true } });
+    eis(aan.gebruikers.find(g => g.naam === "Anke").zonderPincode, "staat aan in de lijst");
+    eisGelijk(aan.pincode, null, "geen pincode terug bij het aanzetten");
+
+    const start = await vraag("api/start");
+    eis(start.gebruikers.find(g => g.naam === "Anke").zonderPincode, "en op het inlogscherm");
+
+    const baas = koekje;
+    koekje = "";
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Anke", pincode:"" } });
+    const ik = await vraag("api/sessie");
+    eisGelijk(ik.gebruiker.naam, "Anke", "inloggen lukt zonder pincode");
+    koekje = baas;
+
+    const uit = await vraag("api/gebruikers/Anke/zonder-pincode",
+      { method:"PUT", body:{ zonderPincode:false } });
+    eis(/^[0-9]{6}$/.test(String(uit.pincode)), "uitzetten geeft een verse tijdelijke pincode: " + uit.pincode);
+    eis(!uit.gebruikers.find(g => g.naam === "Anke").zonderPincode, "staat weer uit");
+  });
+
   await test("naam met apostrof overleeft de reis heen en terug", async () => {
     const r = await vraag("api/gebruikers", { method:"POST", body:{ naam:"O'Brien", pincode:"4444" } });
     eis(r.gebruikers.some(g => g.naam === "O'Brien"), "O'Brien staat erin");
@@ -432,15 +454,23 @@ async function vraag(pad, opties){
     for(const [pad, opties] of [
       ["api/artikelen",        { method:"POST", body:{ sku:"NEE-1", naam:"Mag niet" } }],
       ["api/leveranciers",     { method:"POST", body:{ naam:"Mag ook niet" } }],
+      ["api/bedrijven",        { method:"POST", body:{ naam:"Mag ook niet" } }],
       ["api/inst",             { method:"PUT",  body:{ bedrijf:"Gekaapt" } }],
       ["api/gebruikers",       { method:"POST", body:{ naam:"X", pincode:"1111" } }],
       ["api/backup.json",      {}],
       ["api/waardeverloop",    {}],
-      ["api/mutaties/x/terugdraaien", { method:"POST", body:{} }]
+      ["api/mutaties/x/terugdraaien", { method:"POST", body:{} }],
+      /* de kassa gaat over geld en is dus helemaal dicht — ook het lezen */
+      ["api/verkopen",         {}],
+      ["api/verkopen",         { method:"POST", body:{ regels:[] } }],
+      ["api/verkopen/x/retour", { method:"POST", body:{} }],
+      ["api/verkopen/x/betaald", { method:"POST", body:{} }]
     ]){
       const r = await rauw(pad, opties);
       eisGelijk(r.status, 403, `${pad} is dicht voor een boeker (kreeg ${r.status})`);
     }
+    eisGelijk(st.kassaTop, [], "en de kassacijfers komen niet mee");
+    eisGelijk(st.bedrijven, [], "en de bedrijvenlijst ook niet — die hoort bij de kassa");
 
     /* zijn eigen pincode wijzigen moet wel, anders kan hij niets */
     const pc = await rauw("api/pincode", { method:"POST", body:{ oud:"4321", nieuw:"4322" } });
@@ -458,6 +488,79 @@ async function vraag(pad, opties){
     const stB = await vraag("api/state");
     eis(stB.artikelen.some(a => a.inkoop !== "" && a.inkoop != null),
         "de beheerder ziet de prijzen wel");
+  });
+
+  await test("de kassa rekent af, boekt de voorraad af en geeft de bon terug", async () => {
+    const a = (await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"KAS-API-1", naam:"Koffie", aantal:6, verkoop:"12,95", btw:9, eenheid:"zak" } })).artikel;
+    const r = await vraag("api/verkopen", { method:"POST",
+      body:{ regels:[{ artikelId:a.id, aantal:2 }], betaalwijze:"contant", gegeven:"50" } });
+    eisGelijk(r.verkoop.totaal, 28.23, "totaal inclusief 9% btw");
+    eisGelijk(r.verkoop.door, "Jesse", "de bon staat op naam van wie is ingelogd");
+    eisGelijk(r.verkoop.wisselgeld, 21.77, "wisselgeld");
+    eis(r.versie > 0, "de server geeft het nieuwe versienummer mee");
+    const st = await vraag("api/state");
+    eisGelijk(st.artikelen.find(x => x.id === a.id).aantal, 4, "de voorraad is afgeboekt");
+    eis(st.mutaties.some(m => m.artikelId === a.id && m.type === "uit" && /bon/.test(m.notitie)),
+        "de uitboeking staat in de historie, met het bonnummer erbij");
+
+    /* dezelfde dag terugkijken */
+    const dag = new Date();
+    dag.setHours(0, 0, 0, 0);
+    const q = new URLSearchParams({ van: dag.toISOString(),
+      tot: new Date(dag.getTime() + 86400000).toISOString() });
+    const lijst = await vraag("api/verkopen?" + q);
+    eis(lijst.verkopen.some(v => v.id === r.verkoop.id), "de bon staat in de daglijst");
+    eis(lijst.totalen.omzet >= 28.23, "de dagomzet telt hem mee");
+
+    /* en terugdraaien */
+    const retour = await vraag("api/verkopen/" + r.verkoop.id + "/retour", { method:"POST", body:{} });
+    eisGelijk(retour.verkoop.totaal, -28.23, "de retourbon spiegelt het bedrag");
+    const st2 = await vraag("api/state");
+    eisGelijk(st2.artikelen.find(x => x.id === a.id).aantal, 6, "de voorraad staat weer op 6");
+  });
+
+  await test("een bedrijf kan zakelijk kopen, ook op rekening", async () => {
+    const bedrijf = (await vraag("api/bedrijven", { method:"POST",
+      body:{ naam:"Zakelijke Klant BV", btwNummer:"NL111111111B01" } })).bedrijf;
+
+    const a = (await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"KAS-API-3", naam:"Printerpapier", aantal:10, verkoop:"5,00", btw:21 } })).artikel;
+
+    /* zonder bedrijf kan op rekening niet */
+    const geweigerd = await rauw("api/verkopen", { method:"POST",
+      body:{ regels:[{ artikelId:a.id, aantal:1 }], betaalwijze:"op_rekening" } });
+    eisGelijk(geweigerd.status, 400, "op rekening zonder bedrijf wordt geweigerd");
+
+    const r = await vraag("api/verkopen", { method:"POST",
+      body:{ regels:[{ artikelId:a.id, aantal:2 }], betaalwijze:"op_rekening", bedrijfId: bedrijf.id } });
+    eisGelijk(r.verkoop.betaald, false, "nog niet betaald");
+    eisGelijk(r.verkoop.bedrijfNaam, "Zakelijke Klant BV", "de bedrijfsnaam staat op de bon");
+
+    /* staat als openstaand in het overzicht */
+    const open = await vraag("api/verkopen?openstaand=1");
+    eis(open.verkopen.some(v => v.id === r.verkoop.id), "de bon staat in de openstaand-lijst");
+
+    /* markeren als betaald */
+    const betaald = await vraag("api/verkopen/" + r.verkoop.id + "/betaald", { method:"POST" });
+    eisGelijk(betaald.verkoop.betaald, true, "staat nu als betaald");
+    const nietMeerOpen = await vraag("api/verkopen?openstaand=1");
+    eis(!nietMeerOpen.verkopen.some(v => v.id === r.verkoop.id), "en verdwijnt uit de openstaand-lijst");
+
+    /* een bedrijf met een verkoop eraan kan niet verwijderd worden, alleen door een beheerder geprobeerd */
+    const wegNiet = await rauw("api/bedrijven/" + bedrijf.id, { method:"DELETE" });
+    eisGelijk(wegNiet.status, 409, "kan niet verwijderd worden zolang er een verkoop aan hangt");
+  });
+
+  await test("een bon die de voorraad overschrijdt wordt geweigerd", async () => {
+    const a = (await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"KAS-API-2", naam:"Tape", aantal:2, verkoop:"3,00", btw:21 } })).artikel;
+    const r = await rauw("api/verkopen", { method:"POST",
+      body:{ regels:[{ artikelId:a.id, aantal:3 }] } });
+    eisGelijk(r.status, 409, "409, kreeg " + r.status);
+    eis(/liggen maar/.test(r.data.fout), "met uitleg: " + r.data.fout);
+    const st = await vraag("api/state");
+    eisGelijk(st.artikelen.find(x => x.id === a.id).aantal, 2, "en er is niets afgeboekt");
   });
 
   await test("onbekend adres geeft 404, geen crash", async () => {
@@ -496,6 +599,91 @@ async function vraag(pad, opties){
   await test("pad-truc naar bestanden buiten de map werkt niet", async () => {
     const r = await fetch(basisUrl + "../db.js");
     eis(r.status === 404 || r.status === 403, "geen toegang, kreeg " + r.status);
+  });
+
+  await test("een medewerker mag geen API-sleutels beheren, een beheerder wel", async () => {
+    const baas = koekje;
+    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Piet", pincode:"3456", rol:"medewerker" } });
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Piet", pincode:"3456" } });
+    eisGelijk((await rauw("api/api-sleutels")).status, 403, "medewerker mag niet kijken");
+    koekje = baas;
+    eisGelijk((await vraag("api/api-sleutels")).sleutels.length, 0, "beheerder mag kijken, nog geen sleutels");
+  });
+
+  let ruweSleutel = "";
+  let sleutelId = "";
+  await test("een beheerder maakt een API-sleutel aan; de ruwe sleutel komt maar één keer terug", async () => {
+    const r = await vraag("api/api-sleutels", { method:"POST", body:{ naam:"Testkoppeling", schrijven:true } });
+    eis(r.sleutel && r.sleutel.startsWith("sk_"), "een sleutel met herkenbaar voorvoegsel");
+    eisGelijk(r.record.naam, "Testkoppeling");
+    eis(r.record.schrijven, "mag boeken");
+    eisGelijk(r.sleutels.length, 1, "staat in de lijst");
+    ruweSleutel = r.sleutel;
+    sleutelId = r.record.id;
+    const lijst = await vraag("api/api-sleutels");
+    eis(!("sleutel_hash" in lijst.sleutels[0]) && !("sleutelHash" in lijst.sleutels[0]),
+        "de hash zelf komt nooit mee naar het scherm");
+  });
+
+  async function v1(pad, opties, sleutel){
+    const o = Object.assign({}, opties || {});
+    o.headers = Object.assign({}, o.headers, { Authorization: "Bearer " + (sleutel === undefined ? ruweSleutel : sleutel) });
+    if(o.body !== undefined && typeof o.body !== "string"){
+      o.body = JSON.stringify(o.body);
+      o.headers["Content-Type"] = "application/json";
+    }
+    const r = await fetch(basisUrl + pad, o);
+    let data = null;
+    try{ data = await r.json(); }catch(e){}
+    return { status: r.status, data };
+  }
+
+  await test("de v1-API weigert zonder of met een verkeerde sleutel", async () => {
+    eisGelijk((await v1("api/v1/artikelen", {}, "")).status, 401, "geen sleutel");
+    eisGelijk((await v1("api/v1/artikelen", {}, "sk_onzin")).status, 401, "verkeerde sleutel");
+  });
+
+  let v1ArtikelId = "";
+  await test("de v1-API laat voorraad lezen zonder sessiekoekje, zonder prijzen", async () => {
+    const a = await vraag("api/artikelen", { method:"POST",
+      body:{ sku:"API-1", naam:"API-testartikel", min:2, inkoop:"3,50", verkoop:"7,00" } });
+    v1ArtikelId = a.artikel.id;
+
+    const oud = koekje; koekje = "";      // geen sessie — alleen de API-sleutel telt hier
+
+    const lijst = await v1("api/v1/artikelen");
+    eisGelijk(lijst.status, 200, "lezen mag");
+    const gevonden = lijst.data.artikelen.find(x => x.sku === "API-1");
+    eis(gevonden, "het artikel staat in de lijst");
+    eis(!("inkoop" in gevonden) && !("verkoop" in gevonden), "geen prijzen via de API");
+
+    const een = await v1("api/v1/artikelen/API-1");
+    eisGelijk(een.status, 200, "opzoeken op sku werkt");
+    eisGelijk(een.data.id, v1ArtikelId);
+
+    const mis = await v1("api/v1/artikelen/bestaat-niet");
+    eisGelijk(mis.status, 404, "onbekende sku geeft 404");
+    koekje = oud;
+  });
+
+  await test("de v1-API kan boeken als de sleutel dat mag, en de historie noemt de sleutel", async () => {
+    const r = await v1("api/v1/boekingen", { method:"POST", body:{ sku:"API-1", type:"in", aantal:5 } });
+    eisGelijk(r.status, 200, "boeken lukt");
+    eisGelijk(r.data.artikel.aantal, 5);
+    eisGelijk(r.data.mutatie.door, "API: Testkoppeling", "de historie toont welke sleutel het deed");
+  });
+
+  await test("een alleen-lezen sleutel mag niet boeken", async () => {
+    const lees = await vraag("api/api-sleutels", { method:"POST", body:{ naam:"Alleen lezen", schrijven:false } });
+    const r = await v1("api/v1/boekingen", { method:"POST", body:{ sku:"API-1", type:"in", aantal:1 } }, lees.sleutel);
+    eisGelijk(r.status, 403, "schrijven staat dicht");
+    await vraag("api/api-sleutels/" + encodeURIComponent(lees.record.id), { method:"DELETE" });
+  });
+
+  await test("een ingetrokken sleutel werkt meteen niet meer", async () => {
+    await vraag("api/api-sleutels/" + encodeURIComponent(sleutelId), { method:"DELETE" });
+    const r = await v1("api/v1/artikelen");
+    eisGelijk(r.status, 401, "de sleutel is ingetrokken");
   });
 
   await rapport("Server");

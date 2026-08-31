@@ -130,6 +130,26 @@
      gewone tekstkleur erop. Wit op het accent (zoals de actieve menuknop)
      haalde 4,5:1 niet; deze combinatie in beide thema's ruim wel. */
   .taalknop.actief{background:var(--accent-dim);color:var(--text)}
+  /* ---------- Magazijn of kassa ----------
+     Twee helften van één knop, bovenaan het menu. Hij staat er in dezelfde
+     stijl als de taalschakelaar: de gekozen kant krijgt het accentvlak, zodat
+     je in één oogopslag ziet in welk deel van de app je werkt. Daaronder
+     wisselt de hele menulijst mee. */
+  .moduswrap{padding:10px 8px 0}
+  .modus{
+    display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);
+  }
+  .modusknop{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+    padding:7px 4px;border:0;border-radius:var(--radius-xs);background:none;cursor:pointer;
+    color:var(--text-dim);font-family:inherit;font-size:12.5px;font-weight:640;line-height:1.4;
+    transition:background .13s,color .13s;
+  }
+  .modusknop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modusknop .ic-s{width:15px;height:15px}
+  .modusknop:hover{color:var(--text)}
+  .modusknop.actief{background:var(--accent-dim);color:var(--text)}
   /* ---------- Zoekbalk in de zijbalk ---------- */
   .zoekwrap{padding:10px 8px 4px;position:relative}
   .zoekwrap .field{width:100%;padding:8px 10px;font-size:13.5px}
@@ -227,6 +247,25 @@
     background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
     padding:18px;box-shadow:var(--sch-1);
   }
+  .card.aandacht {
+    border-left: 4px solid var(--warn);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--warn) 6%, transparent), var(--surface));
+  }
+  .card.aandacht.urgent {
+    border-left-color: var(--danger);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 6%, transparent), var(--surface));
+  }
+  .card.aandacht.ok {
+    border-left-color: var(--ok);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 6%, transparent), var(--surface));
+  }
+  .card.aandacht .toolbar strong {
+    font-size: 16.5px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:12px;margin-bottom:20px}
   .stat{
     background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
@@ -267,6 +306,16 @@
   .vinkje{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--text-dim);
     cursor:pointer;white-space:nowrap;padding:0 2px}
   .vinkje:hover{color:var(--text)}
+
+  /* Toggle schakelaar */
+  .schakelaar{display:flex;align-items:center;gap:12px;cursor:pointer;user-select:none}
+  .schakelaar input[type="checkbox"]{display:none}
+  .schakelaar-slider{position:relative;width:44px;height:24px;background:var(--border);border-radius:24px;transition:background .3s}
+  .schakelaar-slider::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .3s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .schakelaar input:checked + .schakelaar-slider{background:var(--accent)}
+  .schakelaar input:checked + .schakelaar-slider::before{transform:translateX(20px)}
+  .schakelaar-label{font-size:14px;font-weight:550;color:var(--text)}
+
   .pill.archief{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);font-size:10.5px}
   .pill.dringend{background:var(--danger-bg);color:var(--danger);font-size:10.5px}
   tr.gearchiveerd td:not(:last-child){opacity:.6}
@@ -560,8 +609,12 @@
   .delta{font-weight:650;font-variant-numeric:tabular-nums}
   .delta.p{color:var(--ok)} .delta.n{color:var(--danger)}
 
-  details.help{margin-top:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:12px 14px}
-  details.help summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--text-dim)}
+  details.help{margin-top:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:12px 14px;transition:background .2s}
+  details.help:hover{background:var(--rij-hover)}
+  details.help summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--text-dim);list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▶";display:inline-block;width:12px;font-size:10px;transition:transform .2s;color:var(--accent)}
+  details.help[open] summary::before{transform:rotate(90deg)}
   details.help summary:hover{color:var(--text)}
   details.help p{font-size:13px;color:var(--text-dim);margin-top:9px}
 
@@ -571,6 +624,14 @@
     body.print-etiket #etiketVel{display:grid!important}
     body.print-etiket .etiket{border:1px solid #ccc;background:#fff;color:#000;break-inside:avoid}
     body.print-etiket .etiket svg{shape-rendering:crispEdges}
+    /* de kassabon: smal, zwart op wit, zonder kader — ook bruikbaar op een
+       gewone A4-printer als er geen bonprinter staat */
+    body.print-bon > *{display:none!important}
+    body.print-bon #bonVel{display:block!important}
+    body.print-bon .bonblad{border:0;background:#fff;color:#000;max-width:72mm;padding:0}
+    body.print-bon .bonblad .lijn{border-top:1px dashed #666}
+    body.print-bon .bonblad .kop .mt,body.print-bon .bonblad .rg .om,
+    body.print-bon .bonblad .voet{color:#333}
     @page{margin:8mm}
     :root{--text:#000;--text-dim:#555;--border:#bbb}
     body{background:#fff;color:#000}
@@ -641,6 +702,128 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 }
 .gr-tip strong{display:block;font-size:13.5px}
 .gr-tip .wanneer{color:var(--text-dim);font-size:11.5px}
+
+/* ======================================================================
+   Kassa
+
+   Twee kolommen: links waar je het artikel vandaan haalt (zoeken, scannen,
+   of een tegel van wat er het vaakst overheen gaat), rechts de bon. De bon
+   blijft in beeld staan terwijl je links doorzoekt — dat is de plek waar de
+   klant en de verkoper allebei naar kijken.
+   ====================================================================== */
+.kas-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:16px;align-items:start}
+.kas-zoekrij{display:flex;gap:8px;margin-bottom:12px}
+.kas-zoekrij .field{flex:1;min-width:0;font-size:15px}
+
+/* de tegels: wat er het vaakst verkocht wordt, één tik van de bon af */
+.kas-tegels{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:9px}
+.kas-tegel{
+  display:flex;flex-direction:column;gap:3px;text-align:left;padding:11px 12px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);
+  cursor:pointer;color:var(--text);font:inherit;min-height:74px;
+  transition:border-color .12s,background .12s,transform .07s;
+}
+.kas-tegel:hover{border-color:var(--accent);background:var(--rij-hover)}
+.kas-tegel:active{transform:translateY(1px)}
+.kas-tegel:disabled{opacity:.45;cursor:not-allowed}
+.kas-tegel:disabled:hover{border-color:var(--border);background:var(--surface-2)}
+.kas-tegel .nm{font-size:13.5px;font-weight:600;line-height:1.3;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kas-tegel .pr{font-size:14.5px;font-weight:680;color:var(--accent-tekst);
+  font-variant-numeric:tabular-nums;margin-top:auto}
+.kas-tegel .aa{font-size:11.5px;color:var(--text-dim)}
+.kas-tegel .aa.op{color:var(--danger);font-weight:600}
+
+/* de trefferlijst bij het zoeken */
+.kas-treffer{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;
+  background:none;border:0;border-bottom:1px solid var(--rij-lijn);cursor:pointer;
+  color:var(--text);font:inherit;
+}
+.kas-treffer:last-child{border-bottom:0}
+.kas-treffer:hover{background:var(--rij-hover)}
+.kas-treffer:disabled{opacity:.5;cursor:not-allowed}
+.kas-treffer .nm{font-size:14px;font-weight:600;line-height:1.3}
+.kas-treffer .mt{font-size:11.5px;color:var(--text-dim);margin-top:2px;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kas-treffer .pr{margin-left:auto;font-size:14.5px;font-weight:680;white-space:nowrap;
+  font-variant-numeric:tabular-nums;color:var(--accent-tekst)}
+
+/* de bon zelf */
+.bon{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;padding:14px}
+.bon-kop{display:flex;align-items:baseline;gap:8px}
+.bon-kop strong{font-size:15px}
+.bon-kop .hint{margin:0;margin-left:auto}
+.bonregels{max-height:min(46vh,420px);overflow-y:auto;margin:0 -4px}
+.bonregel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;
+  padding:9px 4px;border-bottom:1px solid var(--rij-lijn)}
+.bonregel:last-child{border-bottom:0}
+.bonregel .nm{font-size:13.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.bonregel .st{font-size:11.5px;color:var(--text-dim);margin-top:2px}
+.bonregel .bd{font-size:14px;font-weight:660;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bonregel .knoppen{grid-column:1/-1;display:flex;align-items:center;gap:6px}
+.bonregel .knoppen .rest{margin-left:auto;font-size:11.5px;color:var(--text-dim)}
+.bon-aantal{min-width:34px;text-align:center;font-size:14px;font-weight:660;font-variant-numeric:tabular-nums}
+.bon-knop{
+  width:30px;height:30px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--surface-2);border:1px solid var(--veldrand);border-radius:var(--radius-xs);
+  cursor:pointer;color:var(--text);padding:0;
+}
+.bon-knop:hover{background:var(--rij-hover);border-color:var(--text-dim)}
+.bon-knop:disabled{opacity:.4;cursor:not-allowed}
+.bon-knop.weg{border-color:var(--border);color:var(--text-dim)}
+.bon-knop.weg:hover{color:var(--danger);border-color:var(--danger)}
+.bon-leeg{text-align:center;color:var(--text-dim);font-size:13px;padding:30px 12px;line-height:1.6}
+.bon-leeg .ic-groot{opacity:.35;margin:0 auto 8px;display:block}
+.bon-tel{border-top:1px solid var(--border);padding-top:11px;font-size:13.5px}
+.bon-tel .rij{display:flex;justify-content:space-between;gap:12px;padding:2px 0;color:var(--text-dim)}
+.bon-tel .rij span:last-child{font-variant-numeric:tabular-nums;color:var(--text)}
+.bon-tel .rij.korting span:last-child{color:var(--ok)}
+.bon-tel .totaal{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  margin-top:8px;padding-top:9px;border-top:1px solid var(--border);font-size:15px;font-weight:650}
+.bon-tel .totaal .bd{font-size:24px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.btn.groot{width:100%;justify-content:center;min-height:48px;font-size:15.5px;font-weight:660}
+
+/* afrekenvenster */
+.af-bedrag{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;
+}
+.af-bedrag .lbl{font-size:12.5px;color:var(--text-dim);font-weight:600}
+.af-bedrag .bd{font-size:30px;font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.af-snel{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.af-wissel{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px;
+  border:1px solid var(--ok);background:var(--ok-bg);border-radius:var(--radius-s);padding:11px 14px;
+}
+.af-wissel.tekort{border-color:var(--warn);background:var(--warn-bg)}
+.af-wissel .lbl{font-size:12.5px;font-weight:640}
+.af-wissel .bd{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* de bon zoals hij op papier komt — ook op het scherm in dezelfde vorm,
+   zodat wat je ziet is wat er uit de printer komt */
+.bonblad{
+  max-width:340px;margin:0 auto;background:var(--surface-2);border:1px solid var(--border);
+  border-radius:var(--radius-s);padding:18px 20px;font-size:13px;line-height:1.55;
+}
+.bonblad .kop{text-align:center;margin-bottom:12px}
+.bonblad .kop h4{font-size:16px;font-weight:680}
+.bonblad .kop .mt{font-size:11.5px;color:var(--text-dim);margin-top:3px}
+.bonblad .lijn{border-top:1px dashed var(--veldrand);margin:10px 0}
+.bonblad .rg{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.bonblad .rg .bd{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bonblad .rg .om{color:var(--text-dim);font-size:11.5px}
+.bonblad .tot{display:flex;justify-content:space-between;gap:10px;font-size:16px;font-weight:700;
+  padding:4px 0;font-variant-numeric:tabular-nums}
+.bonblad .voet{text-align:center;color:var(--text-dim);font-size:11px;margin-top:12px}
+.bonblad.retour{border-color:var(--warn)}
+.bonblad .stempel{text-align:center;font-weight:700;color:var(--warn);letter-spacing:1px;
+  text-transform:uppercase;font-size:12px;margin-bottom:8px}
+
+@media(max-width:960px){
+  .kas-grid{grid-template-columns:minmax(0,1fr)}
+  .bon{position:static}
+}
 
 /* --- scannen --- */
 .scanvak{position:relative;border-radius:11px;overflow:hidden;background:#000;border:1px solid var(--border)}
@@ -798,8 +981,12 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
     .profiel-tekst,.profiel-pijl{display:none}
     /* Menu als strip die je opzij schuift: alle vijf de schermen blijven op
        één regel staan in plaats van te gaan omslaan. */
+    /* De schakelaar magazijn/kassa krijgt een eigen regel over de volle
+       breedte: naast het merk erbij proppen maakt hem te klein om te raken. */
+    .moduswrap{grid-row:2;grid-column:1/-1;padding:0 12px 8px}
+    .modusknop{padding:9px 4px;font-size:13px}
     nav{
-      display:flex;gap:6px;padding:0 12px 9px;grid-row:2;grid-column:1/-1;
+      display:flex;gap:6px;padding:0 12px 9px;grid-row:3;grid-column:1/-1;
       overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;
       scrollbar-width:none;-webkit-overflow-scrolling:touch;
     }
@@ -913,6 +1100,13 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 <symbol id="i-zon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.5 6.5 4.9 4.9M19.1 19.1l-1.6-1.6M17.5 6.5l1.6-1.6M4.9 19.1l1.6-1.6"/></symbol>
 <symbol id="i-vink" viewBox="0 0 24 24"><path d="m4.8 12.6 4.8 4.8 9.6-10.8"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.6v14.8M4.6 12h14.8"/></symbol>
+<symbol id="i-min" viewBox="0 0 24 24"><path d="M4.6 12h14.8"/></symbol>
+<!-- Kassa: de kassalade met het schermpje erboven -->
+<symbol id="i-kassa" viewBox="0 0 24 24"><rect x="3.2" y="10.2" width="17.6" height="10.2" rx="1.9"/><path d="M6.8 10.2V6.4a1.8 1.8 0 0 1 1.8-1.8h4.6a1.8 1.8 0 0 1 1.8 1.8v3.8"/><path d="M6.9 14h3.4M6.9 17.4h10.2"/></symbol>
+<symbol id="i-bon" viewBox="0 0 24 24"><path d="M6 3.4h12v17.2l-2.4-1.3-2.4 1.3-2.4-1.3-2.4 1.3L6 20.6Z"/><path d="M9.2 8.2h5.6M9.2 11.8h5.6M9.2 15.4h3.4"/></symbol>
+<symbol id="i-pinpas" viewBox="0 0 24 24"><rect x="2.8" y="5.4" width="18.4" height="13.2" rx="2.2"/><path d="M2.8 9.9h18.4M6.4 14.6h3.6"/></symbol>
+<symbol id="i-contant" viewBox="0 0 24 24"><rect x="2.6" y="6.3" width="18.8" height="11.4" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.1 9.6h.01M17.9 14.4h.01"/></symbol>
+<symbol id="i-retour" viewBox="0 0 24 24"><path d="M4.6 9.8h11.2a4.6 4.6 0 0 1 0 9.2H8.4"/><path d="m8.6 5.4-4 4.4 4 4.4"/></symbol>
 </defs></svg>
 <div class="app">
   <aside class="sidebar">
@@ -924,6 +1118,19 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
            gebruiker die op de server bewaard blijft — niet iets wat je per
            ongeluk voor je collega omzet. Op het inlogscherm staat een tweede
            schakelaar, omdat daar nog niemand is ingelogd. -->
+    </div>
+    <!-- Magazijn of kassa. Twee helften van één knop, bovenaan het menu:
+         daaronder wisselt de hele menulijst mee. Wie alleen mag boeken ziet
+         geen prijzen en dus ook geen kassa — vandaar prijs-alleen. -->
+    <div class="moduswrap prijs-alleen">
+      <div class="modus" role="group" aria-label="Kies magazijn of kassa" data-i18n-label="modus.label">
+        <button class="modusknop actief" data-modus="magazijn" aria-pressed="true">
+          <svg class="ic-s" aria-hidden="true"><use href="#i-doos"/></svg><span data-i18n="modus.magazijn">Magazijn</span>
+        </button>
+        <button class="modusknop" data-modus="kassa" aria-pressed="false">
+          <svg class="ic-s" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="modus.kassa">Kassa</span>
+        </button>
+      </div>
     </div>
     <div class="zoekwrap">
       <input class="lokvak" type="text" name="stakkx-lokvak-gebruiker" tabindex="-1" aria-hidden="true"
@@ -937,12 +1144,18 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
              data-i18n-plh="nav.zoekenPlaceholder" data-i18n-label="nav.zoekenLabel">
       <div id="navZoekLijst"></div>
     </div>
-    <nav>
+    <nav id="navHoofd">
       <button class="nav-btn active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-dashboard"/></svg><span data-i18n="nav.dashboard">Dashboard</span></button>
       <button class="nav-btn" data-page="voorraad"><svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg><span data-i18n="nav.voorraad">Voorraad</span></button>
       <button class="nav-btn" data-page="boeken"><svg class="ic" aria-hidden="true"><use href="#i-boeken"/></svg><span data-i18n="nav.boeken">Boeken</span></button>
       <button class="nav-btn" data-page="bestellijst"><svg class="ic" aria-hidden="true"><use href="#i-bestellijst"/></svg><span data-i18n="nav.bestellijst">Bestellijst</span><span class="badge" id="navBadge" data-i18n-label="nav.nogTeBestellen" aria-label="artikelen die nog besteld moeten worden"></span></button>
       <button class="nav-btn" data-page="historie"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg><span data-i18n="nav.historie">Historie</span></button>
+    </nav>
+
+    <!-- Kassamenu: vervangt het hoofdmenu zodra je bovenaan op Kassa klikt -->
+    <nav id="navKassa" class="verborgen">
+      <button class="nav-btn" data-page="kassa"><svg class="ic" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="nav.afrekenen">Afrekenen</span></button>
+      <button class="nav-btn" data-page="verkopen"><svg class="ic" aria-hidden="true"><use href="#i-bon"/></svg><span data-i18n="nav.verkopen">Verkopen</span></button>
     </nav>
 
     <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
@@ -953,10 +1166,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.personalisatie">Personalisatie</span></button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
       <button class="nav-btn inst-btn" data-inst="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.leveranciers">Leveranciers</span></button>
+      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Bedrijven</span></button>
       <button class="nav-btn inst-btn" data-inst="meldingen"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
-      <button class="nav-btn inst-btn" data-inst="backup"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.backup">Back-up</span></button>
-      <button class="nav-btn inst-btn" data-inst="importeren"><svg class="ic" aria-hidden="true"><use href="#i-importeren"/></svg><span data-i18n="instellingen.importeren">Importeren</span></button>
-      <button class="nav-btn inst-btn" data-inst="wissen"><svg class="ic" aria-hidden="true"><use href="#i-wissen"/></svg><span data-i18n="instellingen.wissen">Gegevens wissen</span></button>
+      <button class="nav-btn inst-btn" data-inst="api"><svg class="ic" aria-hidden="true"><use href="#i-etiket"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
+      <button class="nav-btn inst-btn" data-inst="database"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
     </nav>
     <div class="sidebar-foot">
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst" data-i18n="algemeen.verbonden">Verbonden</span></div>
@@ -1002,9 +1215,12 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           Opgebouwd uit de mutatiehistorie, gerekend met de inkoopprijzen van nu.
         </div>
       </div>
-      <div class="card">
+      <div class="card aandacht" id="cardAandacht">
         <div class="toolbar" style="margin-bottom:12px">
-          <strong style="font-size:15px" data-i18n="dashboard.aandachtNodig">Aandacht nodig</strong>
+          <strong>
+            <svg class="ic-s" aria-hidden="true" id="iconAandacht"><use href="#i-bestellijst"/></svg>
+            <span data-i18n="dashboard.aandachtNodig">Aandacht nodig</span>
+          </strong>
           <button class="btn sm" style="margin-left:auto" data-goto="bestellijst" data-i18n="dashboard.naarBestellijst">Naar bestellijst →</button>
         </div>
         <div class="table-wrap"><table>
@@ -1254,6 +1470,78 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       </div>
     </section>
 
+    <!-- ============ KASSA: AFREKENEN ============ -->
+    <section class="page" id="page-kassa">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="kassa.titel">Afrekenen</h2>
+          <div class="sub" id="kasSub" data-i18n="kassa.ondertitel">Scan of zoek een artikel en zet het op de bon</div>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="btnKasScan" title="Scan een barcode met de camera" data-i18n-titel="kassa.scanTitel"><svg class="ic-s" aria-hidden="true"><use href="#i-scannen"/></svg> <span data-i18n="boeken.scannen">Scannen</span></button>
+          <button class="btn" id="btnKasLeeg"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg> <span data-i18n="kassa.bonLeegmaken">Bon leegmaken</span></button>
+        </div>
+      </div>
+      <div class="kas-grid">
+        <div class="card">
+          <div class="kas-zoekrij">
+            <input class="field" id="kasZoek" type="search" name="stakkx-kassa-zoeken"
+                   placeholder="Scan, of typ naam, SKU of barcode…" data-i18n-plh="kassa.zoekPlaceholder"
+                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                   enterkeyhint="search" data-form-type="other" data-lpignore="true" data-1p-ignore
+                   aria-label="Zoek een artikel om op de bon te zetten" data-i18n-label="kassa.zoekLabel">
+          </div>
+          <div class="hint" id="kasZoekInfo" style="margin:0 0 10px"></div>
+          <div id="kasTreffers"></div>
+        </div>
+        <div class="card bon">
+          <div class="bon-kop">
+            <strong data-i18n="kassa.bon">Bon</strong>
+            <span class="hint" id="kasRegelInfo"></span>
+          </div>
+          <div class="bonregels" id="kasRegels"></div>
+          <div class="bon-tel" id="kasTotalen"></div>
+          <button class="btn primary groot" id="btnKasAfrekenen" disabled data-i18n="kassa.afrekenen">Afrekenen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ KASSA: VERKOPEN ============ -->
+    <section class="page" id="page-verkopen">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="verkopen.titel">Verkopen</h2>
+          <div class="sub" id="verkSub"></div>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="btnVerkCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> <span data-i18n="algemeen.exportCsv">Export CSV</span></button>
+          <button class="btn" id="btnVerkPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> <span data-i18n="verkopen.dagstaat">Dagstaat</span></button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="field" type="date" id="verkDatum" aria-label="Kies een dag" data-i18n-label="verkopen.kiesDag">
+        <button class="btn sm" id="btnVerkVandaag" data-i18n="verkopen.vandaag">Vandaag</button>
+        <label class="vinkje"><input type="checkbox" id="verkAlles"> <span data-i18n="verkopen.alleDagen">Alle dagen</span></label>
+        <label class="vinkje"><input type="checkbox" id="verkOpenstaand"> <span data-i18n="verkopen.alleenOpenstaand">Alleen openstaand</span></label>
+      </div>
+      <div class="stats" id="verkStats"></div>
+      <div class="card" style="padding:6px 6px 2px">
+        <div class="table-wrap"><table>
+          <thead><tr>
+            <th class="nosort" scope="col" data-i18n="verkopen.bon">Bon</th>
+            <th class="nosort" scope="col" data-i18n="tabel.wanneer">Wanneer</th>
+            <th class="nosort" scope="col" data-i18n="verkopen.regels">Regels</th>
+            <th class="nosort" scope="col" data-i18n="verkopen.betaalwijze">Betaald met</th>
+            <th class="nosort" scope="col" data-i18n="verkopen.bedrijf">Bedrijf</th>
+            <th class="nosort" scope="col" data-i18n="tabel.door">Door</th>
+            <th class="nosort num" scope="col" data-i18n="verkopen.totaal">Totaal</th>
+            <th class="nosort" scope="col"></th>
+          </tr></thead>
+          <tbody id="tbodyVerkopen"></tbody>
+        </table></div>
+      </div>
+    </section>
+
     <!-- ============ INSTELLINGEN ============ -->
     <section class="page" id="page-instellingen">
       <div class="page-head">
@@ -1336,19 +1624,61 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           </div>
         </div>
 
-        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.artikelnummers">Artikelnummers</span></div>
+        <div class="inp" style="max-width:640px">
+          <label data-i18n="instellingen.bonKop">Bon koptekst</label>
+          <input class="field" id="setBonKop" placeholder="" maxlength="200">
+          <div class="hint" data-i18n="instellingen.bonKopHint">Tekst die bovenaan elke bon wordt afgedrukt (bijv. winkelnaam of slogan)</div>
+        </div>
+        <div class="inp" style="max-width:640px">
+          <label data-i18n="instellingen.bonVoet">Bon voettekst</label>
+          <input class="field" id="setBonVoet" placeholder="" maxlength="120">
+          <div class="hint" data-i18n="instellingen.bonVoetHint">Tekst die onderaan elke bon wordt afgedrukt (bijv. dankwoord of retourbeleid)</div>
+        </div>
+
+        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.factuurgegevens">Factuurgegevens</span></div>
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.factuurgegevensUitleg">
+          Komt op de factuur te staan bij een zakelijke aankoop (een bon met een bedrijf eraan gekoppeld).
+        </p>
+        <div class="inp" style="max-width:640px">
+          <label data-i18n="instellingen.eigenAdres">Adres</label>
+          <input class="field" id="setBedrijfAdres" placeholder="" maxlength="200">
+        </div>
         <div class="grid2" style="max-width:640px">
           <div class="inp">
-            <label data-i18n="instellingen.voorvoegsel">Voorvoegsel</label>
-            <input class="field mono" id="setPrefix" placeholder="SF-" maxlength="10">
+            <label data-i18n="instellingen.kvkNummer">KVK-nummer</label>
+            <input class="field mono" id="setBedrijfKvk" placeholder="" maxlength="40">
           </div>
           <div class="inp">
-            <label data-i18n="instellingen.beginnenBij">Beginnen bij nummer</label>
-            <input class="field" type="number" id="setStart" min="1" step="1" placeholder="1001">
+            <label data-i18n="instellingen.btwNummer">Btw-nummer</label>
+            <input class="field mono" id="setBedrijfBtw" placeholder="" maxlength="40">
           </div>
         </div>
-        <div class="hint" style="margin:-6px 0 6px">
-          <span data-i18n="instellingen.volgendKrijgt">Volgend nieuw artikel krijgt:</span> <span class="mono" id="skuVoorbeeld"></span>
+
+        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.artikelnummers">Artikelnummers</span></div>
+        <div style="max-width:640px;margin-bottom:16px">
+          <label class="schakelaar">
+            <input type="checkbox" id="autoNummeringAan">
+            <span class="schakelaar-slider"></span>
+            <span class="schakelaar-label" data-i18n="instellingen.autoNummering">Automatische artikelnummering</span>
+          </label>
+          <div class="hint" style="margin-top:6px" data-i18n="instellingen.autoNummeringHint">
+            Wanneer uitgeschakeld, kun je zelf het artikelnummer kiezen bij elk nieuw artikel.
+          </div>
+        </div>
+        <div id="nummeringInstellingen">
+          <div class="grid2" style="max-width:640px">
+            <div class="inp">
+              <label data-i18n="instellingen.voorvoegsel">Voorvoegsel</label>
+              <input class="field mono" id="setPrefix" placeholder="SF-" maxlength="10">
+            </div>
+            <div class="inp">
+              <label data-i18n="instellingen.beginnenBij">Beginnen bij nummer</label>
+              <input class="field" type="number" id="setStart" min="1" step="1" placeholder="1001">
+            </div>
+          </div>
+          <div class="hint" style="margin:-6px 0 6px">
+            <span data-i18n="instellingen.volgendKrijgt">Volgend nieuw artikel krijgt:</span> <span class="mono" id="skuVoorbeeld"></span>
+          </div>
         </div>
         <details class="help" style="max-width:640px;margin-bottom:14px">
           <summary data-i18n="instellingen.nummeringVraag">Waarom slaat de nummering soms een stukje over?</summary>
@@ -1425,7 +1755,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
             <label data-i18n="tabel.naam">Naam</label>
             <input class="field" id="nieuwGebruiker" placeholder="Naam van de medewerker" data-i18n-plh="instellingen.naamMedewerker">
           </div>
-          <div class="inp" style="margin-bottom:0">
+          <div class="inp" style="margin-bottom:0" id="nieuwPincodeVak">
             <label data-i18n="login.pincodeCijfers">Pincode (4–6 cijfers)</label>
             <input class="field mono" id="nieuwPincode" inputmode="numeric" autocomplete="off"
                    maxlength="6" placeholder="bv. 4821" data-i18n-plh="instellingen.pincodePlaceholder">
@@ -1444,6 +1774,17 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <strong>Alleen boeken</strong>: voorraad bekijken en in-/uitboeken, geen prijzen.
           <strong>Beheerder</strong>: mag ook bij instellingen, gebruikers en back-ups.
         </div>
+        <div style="max-width:640px;margin-top:10px">
+          <label class="schakelaar">
+            <input type="checkbox" id="nieuwZonderPincode">
+            <span class="schakelaar-slider"></span>
+            <span class="schakelaar-label" data-i18n="instellingen.zonderPincodeLabel">Inloggen zonder pincode</span>
+          </label>
+          <div class="hint" style="margin-top:4px" data-i18n="instellingen.zonderPincodeHint">
+            Handig op een gedeeld toestel: deze collega logt in door alleen zijn naam aan te klikken.
+            Let op — iedereen die bij dit scherm kan, kan dan als hem of haar inloggen.
+          </div>
+        </div>
         <div style="margin:14px 0">
           <button class="btn primary" id="btnAddUser" data-i18n="instellingen.toevoegen">+ Toevoegen</button>
         </div>
@@ -1459,6 +1800,14 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
         <div id="levSamengevoegd"></div>
         <button class="btn primary" id="btnNieuweLev2" style="margin-bottom:14px" data-i18n="instellingen.leverancierToevoegen">+ Leverancier toevoegen</button>
         <div id="levLijst"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="bedrijven" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n="instellingen.bedrijvenUitleg">
+          Bedrijven die zakelijk bij je kopen. Bij het afrekenen kies je een bedrijf uit deze lijst —
+          handig voor een factuur of om op rekening te verkopen.
+        </p>
+        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Bedrijf toevoegen</button>
+        <div id="bedrLijst"></div>
       </div>
       <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.meldingenUitleg">
@@ -1528,7 +1877,43 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <button class="btn" id="btnWebhookTest" data-i18n="instellingen.testberichtSturen">Testbericht sturen</button>
         </div>
       </div>
-      <div class="card inst-sectie" data-inst="backup" style="margin-bottom:16px">
+      <div class="card inst-sectie" data-inst="api" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:640px;margin-bottom:12px" data-i18n-html="instellingen.apiUitleg">
+          Een sleutel geeft een ander programma — een webshop, boekhoudpakket of eigen script —
+          rechtstreeks toegang tot Stakkx, zonder dat het ergens inlogt als collega. Zo'n programma stuurt
+          de sleutel mee in elk verzoek, als <span class="mono">Authorization: Bearer &lt;sleutel&gt;</span>.
+          Een sleutel verloopt niet vanzelf: intrekken hieronder is de enige manier om hem stop te zetten.
+        </p>
+        <div class="card" style="background:var(--surface-2);margin-bottom:16px;padding:14px 16px">
+          <div style="font-weight:600;font-size:13.5px;margin-bottom:6px" data-i18n="instellingen.apiAdressenTitel">Beschikbare adressen</div>
+          <table class="mono" style="font-size:12.5px;width:100%;border-collapse:collapse">
+            <tbody>
+              <tr><td style="padding:2px 10px 2px 0;color:var(--text-dim)">GET</td><td style="padding:2px 0">/api/v1/artikelen</td></tr>
+              <tr><td style="padding:2px 10px 2px 0;color:var(--text-dim)">GET</td><td style="padding:2px 0">/api/v1/artikelen/&lt;sku of barcode&gt;</td></tr>
+              <tr><td style="padding:2px 10px 2px 0;color:var(--text-dim)">GET</td><td style="padding:2px 0">/api/v1/bestellijst</td></tr>
+              <tr><td style="padding:2px 10px 2px 0;color:var(--text-dim)">POST</td><td style="padding:2px 0">/api/v1/boekingen <span style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:11.5px;color:var(--text-dim)" data-i18n="instellingen.apiAlleenMetSchrijven">(alleen met "mag boeken")</span></td></tr>
+            </tbody>
+          </table>
+          <div class="hint" style="margin-top:8px" data-i18n="instellingen.apiPrijzenHint">Prijzen zitten er nooit bij — een sleutel is voor voorraad, niet voor de boekhouding.</div>
+        </div>
+        <div class="grid2" style="max-width:640px;align-items:end">
+          <div class="inp">
+            <label for="nieuweApiNaam" data-i18n="instellingen.apiNaam">Naam van de sleutel</label>
+            <input class="field" id="nieuweApiNaam" type="text" maxlength="80" placeholder="Bijv. Webshop, Boekhouding">
+          </div>
+          <label class="vinkje" style="margin-bottom:9px">
+            <input type="checkbox" id="nieuweApiSchrijven">
+            <span data-i18n="instellingen.apiMagBoeken">Mag ook boeken (voorraad wijzigen)</span>
+          </label>
+        </div>
+        <div style="margin:12px 0">
+          <button class="btn primary" id="btnAddApiSleutel" data-i18n="instellingen.apiAanmaken">+ Sleutel aanmaken</button>
+        </div>
+        <div class="err" id="apiErr" style="margin:-6px 0 12px"></div>
+        <div id="apiLijst"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="database">
+        <div class="scheiding"><span data-i18n="instSecties.database.backupKop">Back-up en herstel</span></div>
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n-html="instellingen.backupUitleg">
           Je gegevens staan in de database op de magazijncomputer. De server maakt daar
           <strong>elke dag automatisch een kopie</strong> (en ook bij het starten, bij het afsluiten en
@@ -1541,22 +1926,25 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <button class="btn" id="btnImportJson"><svg class="ic-s" aria-hidden="true"><use href="#i-importeren"/></svg> <span data-i18n="instellingen.backupTerugzetten">Back-up terugzetten</span></button>
           <input type="file" id="fileJson" accept=".json,application/json" style="display:none">
         </div>
-      </div>
-      <div class="card inst-sectie" data-inst="importeren" style="margin-bottom:16px">
+
+        <div class="scheiding" style="margin-top:20px"><span data-i18n="instSecties.database.importKop">Artikelen importeren</span></div>
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n-html="instellingen.importUitleg">
-          Importeer een CSV met kolommen: <span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, notitie, inkoop, verkoop, btw</span>.
-          Bestaande SKU's worden bijgewerkt.
+          Importeer een CSV-bestand met je voorraad — ook vanuit een ander systeem, zoals een export uit
+          <span class="mono">Exact</span>. Komen de kolomnamen niet exact overeen met het Stakkx-formaat
+          (<span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, notitie, inkoop, verkoop, btw</span>),
+          dan kun je ze zelf koppelen. Bestaande SKU's worden bijgewerkt.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
           <button class="btn" id="btnImportCsv"><svg class="ic-s" aria-hidden="true"><use href="#i-importeren"/></svg> <span data-i18n="instellingen.csvImporteren">CSV importeren</span></button>
           <button class="btn" id="btnTemplate" data-i18n="instellingen.voorbeeldbestand">Voorbeeldbestand</button>
           <input type="file" id="fileCsv" accept=".csv,text/csv" style="display:none">
         </div>
-      </div>
-      <div class="card inst-sectie" data-inst="wissen">
+
+        <div class="scheiding" style="margin-top:20px"><span data-i18n="instSecties.database.wissenKop">Gegevens wissen</span></div>
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" id="wisSub"></p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
           <button class="btn danger" id="btnWisHist" data-i18n="instellingen.historieWissen">Historie wissen</button>
+          <button class="btn danger" id="btnWisKassa" data-i18n="instellingen.kassaWissen">Kassabonnen wissen</button>
           <button class="btn danger" id="btnWisAlles" data-i18n="instellingen.allesWissen">Alles wissen</button>
         </div>
       </div>
@@ -1596,29 +1984,29 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       <div class="grid3">
         <div class="inp">
           <label id="lblMag">Magazijn</label>
-          <input class="field" id="artMag" placeholder="A" value="A">
+          <input class="field" id="artMag" placeholder="bijv. A">
         </div>
         <div class="inp">
           <label id="lblStel">Stelling</label>
-          <input class="field" id="artStel" placeholder="12">
+          <input class="field" id="artStel" placeholder="bijv. 12">
         </div>
         <div class="inp">
           <label id="lblVak">Vak</label>
-          <input class="field" id="artVak" placeholder="3">
+          <input class="field" id="artVak" placeholder="bijv. 3">
         </div>
       </div>
       <div class="grid3">
         <div class="inp">
           <label data-i18n="tabel.aantal">Aantal</label>
-          <input class="field" type="number" id="artAantal" value="0" min="0" step="1">
+          <input class="field" type="number" id="artAantal" placeholder="bijv. 10" min="0" step="1">
         </div>
         <div class="inp">
           <label data-i18n="artikel.minVoorraad">Min. voorraad</label>
-          <input class="field" type="number" id="artMin" value="0" min="0" step="1">
+          <input class="field" type="number" id="artMin" placeholder="bijv. 5" min="0" step="1">
         </div>
         <div class="inp">
           <label data-i18n="artikel.eenheid">Eenheid</label>
-          <input class="field" id="artEenheid" placeholder="stuks" value="stuks" data-i18n-plh="artikel.eenheidStuks">
+          <input class="field" id="artEenheid" placeholder="bijv. stuks" data-i18n-plh="artikel.eenheidStuks">
         </div>
       </div>
       <div class="grid2">
@@ -1631,14 +2019,14 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
         </div>
         <div class="inp">
           <label data-i18n="artikel.bestelaantal">Bestelaantal</label>
-          <input class="field" type="number" id="artBestel" value="0" min="0" step="1">
+          <input class="field" type="number" id="artBestel" placeholder="bijv. 10" min="0" step="1">
           <div class="hint" data-i18n="artikel.bestelaantalHint">Standaard aantal voor de bestellijst</div>
         </div>
       </div>
       <div class="grid2">
         <div class="inp">
           <label data-i18n="artikel.aantalPerVerpakking">Aantal per verpakking</label>
-          <input class="field" type="number" id="artVerpakking" value="0" min="0" step="1" placeholder="0">
+          <input class="field" type="number" id="artVerpakking" placeholder="bijv. 6" min="0" step="1">
           <div class="hint" data-i18n="artikel.verpakkingHint">Bijvoorbeeld 6 rollen tape per doos, of 25 dozen per pallet.
             Bij het boeken kun je dan kiezen: losse stuks of verpakkingen. Laat 0 staan als dat niet speelt.</div>
         </div>
@@ -1656,6 +2044,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
         <div class="inp">
           <label data-i18n="artikel.inkoopprijs">Inkoopprijs excl. btw</label>
           <div class="euro"><span>€</span><input class="field" type="number" id="artInkoop" value="" min="0" step="0.01" placeholder="0,00"></div>
+          <div class="hint" id="prijsSuggestie" style="display:none;margin-top:6px">
+            <span id="prijsSuggestieTekst"></span>
+            <button class="btn sm" type="button" id="btnPrijsOvernemen" style="margin-left:8px" data-i18n="artikel.prijsOvernemen">Overnemen</button>
+          </div>
         </div>
         <div class="inp">
           <label data-i18n="artikel.verkoopprijs">Verkoopprijs excl. btw</label>
@@ -1858,6 +2250,9 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 
 <!-- het vel dat daadwerkelijk geprint wordt -->
 <div id="etiketVel" class="etiket-vel print-alleen"></div>
+<!-- De bon zoals hij naar de printer gaat. Staat buiten de vensters, want bij
+     het afdrukken blijft alleen dit blokje over (zie body.print-bon). -->
+<div id="bonVel" class="print-alleen"></div>
 
 <!-- ============ LEVERANCIER ============ -->
 <div class="overlay" id="ovLeverancier">
@@ -1914,6 +2309,61 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   </div>
 </div>
 
+<!-- ============ BEDRIJF ============ -->
+<div class="overlay" id="ovBedrijf">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="bedrTitel" data-i18n="bedrijf.nieuw">Nieuw bedrijf</h3>
+      <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="bedrId">
+      <div class="inp">
+        <label data-i18n="bedrijf.naam">Naam *</label>
+        <input class="field" id="bedrNaam" placeholder="bv. Voorbeeld BV" data-i18n-plh="bedrijf.naamPlaceholder">
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label data-i18n="bedrijf.contactpersoon">Contactpersoon</label>
+          <input class="field" id="bedrContact" placeholder="bv. Marja de Wit" data-i18n-plh="leverancier.contactPlaceholder">
+        </div>
+        <div class="inp">
+          <label data-i18n="bedrijf.telefoon">Telefoon</label>
+          <input class="field" id="bedrTel" placeholder="010 123 45 67">
+        </div>
+      </div>
+      <div class="inp">
+        <label data-i18n="bedrijf.email">E-mailadres</label>
+        <input class="field" id="bedrEmail" type="email" placeholder="inkoop@bedrijf.nl">
+      </div>
+      <div class="inp">
+        <label data-i18n="bedrijf.adres">Adres</label>
+        <input class="field" id="bedrAdres" placeholder="bv. Hoofdstraat 1, 1234 AB Plaatsnaam" data-i18n-plh="bedrijf.adresPlaceholder">
+      </div>
+      <div class="grid2">
+        <div class="inp">
+          <label data-i18n="bedrijf.kvk">KVK-nummer</label>
+          <input class="field mono" id="bedrKvk" placeholder="12345678">
+        </div>
+        <div class="inp">
+          <label data-i18n="bedrijf.btw">Btw-nummer</label>
+          <input class="field mono" id="bedrBtw" placeholder="NL123456789B01">
+        </div>
+      </div>
+      <div class="inp">
+        <label data-i18n="tabel.notitie">Notitie</label>
+        <input class="field" id="bedrNotitie" placeholder="" data-i18n-plh="leverancier.notitiePlaceholder">
+      </div>
+      <div class="err" id="bedrErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn danger" id="bedrWeg" style="margin-right:auto;display:none" data-i18n="algemeen.verwijderen">Verwijderen</button>
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="bedrOk" data-i18n="algemeen.opslaan">Opslaan</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MEERDERE ARTIKELEN TEGELIJK ============ -->
 <div class="overlay" id="ovBulk">
   <div class="modal" style="max-width:480px">
@@ -1951,6 +2401,92 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
     <div class="modal-foot">
       <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn primary" id="tdOk" data-i18n="terugdraaien.knop">Terugdraaien</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ IMPORT: KOLOMMEN KOPPELEN ============ -->
+<div class="overlay" id="ovImportMap">
+  <div class="modal" style="max-width:760px">
+    <div class="modal-head">
+      <h3 data-i18n="importMap.titel">Kolommen koppelen</h3>
+      <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" id="importMapUitleg"></p>
+      <div id="importMapVelden" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin-bottom:6px"></div>
+      <div class="err" id="importMapErr"></div>
+      <p style="font-size:13px;color:var(--text-dim);margin:16px 0 6px" id="importMapVoorbeeldTitel"></p>
+      <div class="table-wrap"><table id="importMapPreview"></table></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="importMapOk" data-i18n="importMap.knop">Importeren</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ AFREKENEN ============ -->
+<div class="overlay" id="ovAfrekenen">
+  <div class="modal" style="max-width:820px; min-height:640px;">
+    <div class="modal-head"><h3 data-i18n="kassa.afrekenen">Afrekenen</h3><button class="x" data-close aria-label="Sluiten" data-i18n-label="algemeen.sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body" style="display:flex;gap:30px;align-items:stretch;">
+      <div style="flex:1;min-width:320px;display:flex;flex-direction:column;gap:12px;">
+        <div class="af-bedrag" style="margin-bottom:8px">
+          <span class="lbl" data-i18n="kassa.teBetalen">Te betalen</span>
+          <span class="bd" id="afTotaal">—</span>
+        </div>
+        <div class="inp">
+          <label><span data-i18n="kassa.korting">Korting</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+          <div class="euro"><span>€</span><input class="field" type="number" id="afKorting" min="0" step="0.01" placeholder="0,00"></div>
+          <div class="hint" data-i18n="kassa.kortingHint">Gaat van het totaal af; de btw schuift evenredig mee.</div>
+        </div>
+        <div class="inp">
+          <label><span data-i18n="kassa.bedrijf">Bedrijf</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+          <select class="field" id="afBedrijf"></select>
+          <div class="hint" data-i18n="kassa.bedrijfHint">Voor een factuur op naam van een bedrijf. Verplicht bij "Op rekening".</div>
+        </div>
+        <div class="mut">
+          <label><input type="radio" name="betaalwijze" value="contant" checked><span><svg class="ic-s" aria-hidden="true"><use href="#i-contant"/></svg> <span data-i18n="kassa.contant">Contant</span></span></label>
+          <label><input type="radio" name="betaalwijze" value="pin"><span><svg class="ic-s" aria-hidden="true"><use href="#i-pinpas"/></svg> <span data-i18n="kassa.pin">Pin</span></span></label>
+          <label><input type="radio" name="betaalwijze" value="op_rekening"><span><svg class="ic-s" aria-hidden="true"><use href="#i-leveranciers"/></svg> <span data-i18n="kassa.opRekening">Op rekening</span></span></label>
+        </div>
+        <div id="afContantVak">
+          <div class="inp">
+            <label data-i18n="kassa.ontvangen">Ontvangen</label>
+            <div class="euro"><span>€</span><input class="field" type="number" id="afGegeven" min="0" step="0.01" placeholder="0,00"></div>
+            <div class="af-snel" id="afSnel"></div>
+          </div>
+          <div class="af-wissel" id="afWissel" style="display:none">
+            <span class="lbl" data-i18n="kassa.wisselgeld">Wisselgeld</span>
+            <span class="bd" id="afWisselBedrag">—</span>
+          </div>
+        </div>
+        <div class="inp">
+          <label><span data-i18n="tabel.notitie">Notitie</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+          <input class="field" id="afNotitie" placeholder="bv. klantnaam of ordernummer" data-i18n-plh="kassa.notitiePlaceholder">
+        </div>
+        <div class="err" id="afErr"></div>
+      </div>
+      <div id="afBonPreview" style="flex:0 0 360px;background:var(--surface-2);border-radius:var(--radius-s);padding:20px;overflow-y:auto;max-height:540px;display:flex;justify-content:center;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="btnAfBevestig" data-i18n="kassa.verkoopAfronden">Verkoop afronden</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ DE BON ============ -->
+<div class="overlay" id="ovBon">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h3 id="bonTitel" data-i18n="kassa.bon">Bon</h3><button class="x" data-close aria-label="Sluiten" data-i18n-label="algemeen.sluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body"><div id="bonInhoud"></div></div>
+    <div class="modal-foot">
+      <button class="btn danger" id="btnBonRetour" data-i18n="kassa.retourneren">Retourneren</button>
+      <button class="btn" id="btnBonBetaald" style="display:none"></button>
+      <button class="btn" id="btnBonPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> <span data-i18n="algemeen.afdrukken">Afdrukken</span></button>
+      <button class="btn primary" data-close data-i18n="algemeen.klaar">Klaar</button>
     </div>
   </div>
 </div>
@@ -2049,7 +2585,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "2.2";
+const STAKKX_VERSIE = "2.3";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -2084,7 +2620,7 @@ function geenAutofill(el){
     if(/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/.test(el.value)) el.value = "";
   });
 }
-["#navZoek", "#zoek", "#boekZoek", "#histZoek"].forEach(s => geenAutofill($(s)));
+["#navZoek", "#zoek", "#boekZoek", "#histZoek", "#kasZoek"].forEach(s => geenAutofill($(s)));
 
 /* ---------------- Data ---------------- */
 /* Standaardinstellingen voor personalisatie */
@@ -2101,7 +2637,9 @@ const STD_INST = {
   sessieUren: 8,
   bestelExport: false,
   bestelExportTijd: "07:30",
-  webhook: ""
+  webhook: "",
+  bonKop: "",
+  bonVoet: ""
 };
 
 /* ---------------- Praten met de server ---------------- */
@@ -2159,8 +2697,8 @@ function meldFout(e){
    Wijzigen gebeurt altijd via de server. */
 
 let db = { artikelen: [], mutaties: [], mutatiesTotaal: 0, mutatieVenster: 2000,
-           gebruikers: [], leveranciers: [], levSamengevoegd: [], verbruikPerDag: {},
-           gebruiker: "", volgnr: 1, inst: Object.assign({}, STD_INST) };
+           gebruikers: [], leveranciers: [], bedrijven: [], levSamengevoegd: [], verbruikPerDag: {},
+           kassaTop: [], gebruiker: "", volgnr: 1, inst: Object.assign({}, STD_INST) };
 
 let bekendeVersie = 0;
 
@@ -2171,8 +2709,12 @@ function verwerkState(s){
   db.mutatieVenster = Number(s.mutatieVenster) || 2000;
   db.gebruikers     = Array.isArray(s.gebruikers) ? s.gebruikers : [];
   db.leveranciers   = Array.isArray(s.leveranciers) ? s.leveranciers : [];
+  db.bedrijven      = Array.isArray(s.bedrijven) ? s.bedrijven : [];
   db.verbruikPerDag = (s.verbruikPerDag && typeof s.verbruikPerDag === "object") ? s.verbruikPerDag : {};
   db.levSamengevoegd = Array.isArray(s.leveranciersSamengevoegd) ? s.leveranciersSamengevoegd : [];
+  /* Wat er op de kassa het vaakst overheen gaat; die artikelen staan als
+     tegel klaar. Voor wie alleen mag boeken stuurt de server een lege lijst. */
+  db.kassaTop       = Array.isArray(s.kassaTop) ? s.kassaTop : [];
   db.volgnr         = Number(s.volgnr) || 1;
   db.schemaversie   = Number(s.schemaversie) || 0;
   db.inst           = Object.assign({}, STD_INST, (s.inst && typeof s.inst === "object") ? s.inst : {});
@@ -2745,15 +3287,35 @@ const INST_SECTIES = {
   account:        "account",
   gebruikers:     "gebruikers",
   leveranciers:   "leveranciers",
+  bedrijven:      "bedrijven",
   meldingen:      "meldingen",
-  backup:         "backup",
-  importeren:     "importeren",
-  wissen:         "wissen"
+  api:            "api",
+  database:       "database"
 };
 let instSectie = "account";
 let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellingen opende
 
+/* De app heeft twee delen met een eigen menu: het magazijn en de kassa. De
+   schakelaar bovenaan de zijbalk wisselt ertussen, en onthoudt waar je in
+   elk deel gebleven was — zodat terugkomen niet betekent: opnieuw zoeken. */
+const KASSA_PAGINAS = ["kassa", "verkopen"];
+let laatsteMagazijnPagina = "dashboard";
+let laatsteKassaPagina = "kassa";
+
+/* De kassa gaat over geld; wie alleen mag boeken ziet geen prijzen en dus
+   ook geen kassa. De server weigert die adressen sowieso. */
+function magKassa(){ return !alleenBoeken(); }
+
+function zetModusKnoppen(modus){
+  $$(".modusknop").forEach(b => {
+    const aan = b.dataset.modus === modus;
+    b.classList.toggle("actief", aan);
+    b.setAttribute("aria-pressed", aan ? "true" : "false");
+  });
+}
+
 function ga(pagina){
+  if(KASSA_PAGINAS.includes(pagina) && !magKassa()) pagina = "dashboard";
   if(pagina === "instellingen"){
     const nu = ($(".page.active") || {}).id || "";
     if(nu && nu !== "page-instellingen") vorigePagina = nu.replace("page-", "");
@@ -2762,19 +3324,28 @@ function ga(pagina){
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + pagina));
   window.scrollTo(0,0);
 
-  // zijbalk wisselt tussen hoofdmenu en instellingenmenu
+  // zijbalk wisselt tussen magazijnmenu, kassamenu en instellingenmenu
   const bijInst = pagina === "instellingen";
-  $("nav:not(#navInst)").classList.toggle("verborgen", bijInst);
+  const bijKassa = KASSA_PAGINAS.includes(pagina);
+  if(bijKassa) laatsteKassaPagina = pagina;
+  else if(!bijInst) laatsteMagazijnPagina = pagina;
+  $("#navHoofd").classList.toggle("verborgen", bijInst || bijKassa);
+  $("#navKassa").classList.toggle("verborgen", bijInst || !bijKassa);
   $("#navInst").classList.toggle("verborgen", !bijInst);
+  /* Bij de instellingen laten we de schakelaar staan zoals hij stond: je komt
+     daar straks terug in het deel waar je vandaan kwam. */
+  if(!bijInst) zetModusKnoppen(bijKassa ? "kassa" : "magazijn");
 
   if(pagina === "voorraad")    tekenVoorraad();
   if(pagina === "boeken")      vulBoekSelect();
   if(pagina === "bestellijst") tekenBestel();
   if(pagina === "historie")    tekenHist();
   if(pagina === "dashboard")   tekenDash();
+  if(pagina === "kassa"){       tekenKassa(); focusStraks("#kasZoek"); }
+  if(pagina === "verkopen")     haalVerkopen();
   document.body.classList.toggle("page-instellingen-open", bijInst);
-  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenWisSub();
-               vulInstFormulier(); tekenAccount(); toonInstSectie(instSectie); }
+  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenBedrijven(); tekenWisSub();
+               vulInstFormulier(); tekenAccount(); toonInstSectie(instSectie); if(beheerder()) haalApiSleutels(); }
 }
 
 function toonInstSectie(naam){
@@ -2788,6 +3359,8 @@ function toonInstSectie(naam){
 }
 
 $$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
+$$(".modusknop").forEach(b => b.addEventListener("click", () =>
+  ga(b.dataset.modus === "kassa" ? laatsteKassaPagina : laatsteMagazijnPagina)));
 $("#btnProfiel").addEventListener("click", () => ga("instellingen"));
 $$(".inst-btn").forEach(b => b.addEventListener("click", () => toonInstSectie(b.dataset.inst)));
 $("#btnInstTerug").addEventListener("click", () => ga(vorigePagina || "dashboard"));
@@ -2926,6 +3499,17 @@ function hertekenOpenVenster(){
   const dt = $("#ovDetail");
   if(dt && dt.classList.contains("open") && detailId && typeof openDetail === "function"){
     try{ openDetail(detailId); }catch(e){ console.warn("venster niet hertekend", e); }
+  }
+  /* De bon bouwt zijn inhoud ook zelf op, dus die hoort net zo goed mee te
+     gaan naar de nieuwe taal. */
+  const bv = $("#ovBon");
+  if(bv && bv.classList.contains("open") && bonInBeeld && typeof toonBon === "function"){
+    try{ $("#bonInhoud").innerHTML = bonHtml(bonInBeeld); }
+    catch(e){ console.warn("bon niet hertekend", e); }
+  }
+  const af = $("#ovAfrekenen");
+  if(af && af.classList.contains("open") && typeof tekenAfrekenen === "function"){
+    try{ tekenAfrekenen(); }catch(e){ console.warn("afrekenvenster niet hertekend", e); }
   }
 }
 
@@ -3268,27 +3852,38 @@ function openArtikel(id){
   const a = id ? db.artikelen.find(x => x.id === id) : null;
   $("#artTitel").textContent = vertaal(a ? "artikel.bewerken" : "artikel.nieuwArtikel");
   $("#artId").value      = a ? a.id : "";
-  $("#artSku").value     = a ? a.sku : vrijeSku();
-  /* Bij een nieuw artikel weet de server het eerstvolgende vrije nummer beter
-     dan wij: een collega kan net iets hebben aangemaakt. */
-  if(!a){
+
+  // Check of automatische nummering aan staat
+  const autoNummering = localStorage.getItem("autoNummeringAan") === "true";
+
+  if (a) {
+    // Bestaand artikel: vul SKU in
+    $("#artSku").value = a.sku;
+  } else if (autoNummering) {
+    // Nieuw artikel met automatische nummering
+    $("#artSku").value = vrijeSku();
+    /* Bij een nieuw artikel weet de server het eerstvolgende vrije nummer beter
+       dan wij: een collega kan net iets hebben aangemaakt. */
     const voorstel = $("#artSku").value;
     api("api/volgende-sku").then(r => {
       if(r.sku && $("#artId").value === "" && $("#artSku").value === voorstel)
         $("#artSku").value = r.sku;
     }).catch(() => {});
+  } else {
+    // Nieuw artikel zonder automatische nummering: SKU leeg laten
+    $("#artSku").value = "";
   }
   $("#artBarcode").value = a ? (a.barcode||"") : "";
   $("#artNaam").value    = a ? a.naam : "";
-  $("#artMag").value     = a ? (a.magazijn||"") : "A";
+  $("#artMag").value     = a ? (a.magazijn||"") : "";
   $("#artStel").value    = a ? (a.stelling||"") : "";
   $("#artVak").value     = a ? (a.vak||"") : "";
-  $("#artAantal").value  = a ? a.aantal : 0;
-  $("#artMin").value     = a ? a.min : 0;
-  $("#artEenheid").value = a ? (a.eenheid||vertaal("artikel.eenheidStuks")) : vertaal("artikel.eenheidStuks");
+  $("#artAantal").value  = a ? a.aantal : "";
+  $("#artMin").value     = a ? a.min : "";
+  $("#artEenheid").value = a ? (a.eenheid||vertaal("artikel.eenheidStuks")) : "";
   vulLevSelect("#artLev", a ? (a.leverancierId||"") : "");
-  $("#artBestel").value  = a ? (a.bestelaantal||0) : 0;
-  $("#artVerpakking").value = a ? (a.verpakking||0) : 0;
+  $("#artBestel").value  = a ? (a.bestelaantal||0) : "";
+  $("#artVerpakking").value = a ? (a.verpakking||0) : "";
   $("#artNotitie").value = a ? (a.notitie||"") : "";
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
@@ -3303,8 +3898,149 @@ function openArtikel(id){
   wisFoutBijTypen(ART_VAKKEN);
   $("#artAantal").disabled = !!a;
   $("#artAantal").title = a ? vertaal("artikel.aantalVastTitel") : "";
+  // Verberg prijssuggestie bij openen van artikel
+  if($("#prijsSuggestie")) $("#prijsSuggestie").style.display = "none";
   open_("#ovArtikel");
   focusStraks("#artNaam");
+}
+
+/* --- Event listener voor prijs overnemen knop --- */
+$("#btnPrijsOvernemen").addEventListener("click", () => {
+  const geschattePrijs = $("#btnPrijsOvernemen").getAttribute("data-prijs");
+  if (geschattePrijs) {
+    $("#artInkoop").value = geschattePrijs;
+    $("#prijsSuggestie").style.display = "none";
+    toast(vertaal("artikel.prijsOvergenomen") || "Geschatte prijs overgenomen", "ok");
+  }
+});
+
+/* --- Barcode lookup via externe APIs --- */
+async function ophalenBarcodeInfo(barcode) {
+  if (!barcode || barcode.trim().length < 8) return null;
+
+  const code = barcode.trim();
+  let info = null;
+
+  // Probeer UpcItemDb eerst
+  try {
+    const resp = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.items && data.items.length > 0) {
+        const item = data.items[0];
+        info = {
+          naam: item.title || item.brand || "",
+          merk: item.brand || "",
+          beschrijving: item.description || "",
+          categorie: item.category || "",
+          foto: item.images && item.images.length > 0 ? item.images[0] : "",
+          ean: item.ean || "",
+          bron: "UpcItemDb"
+        };
+      }
+    }
+  } catch(e) {
+    console.log("UpcItemDb lookup mislukt:", e);
+  }
+
+  // Probeer Open Food Facts als UpcItemDb geen resultaat gaf
+  if (!info) {
+    try {
+      const resp = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.status === 1 && data.product) {
+          const p = data.product;
+          info = {
+            naam: p.product_name || p.product_name_nl || "",
+            merk: p.brands || "",
+            beschrijving: p.generic_name || "",
+            categorie: p.categories || "",
+            foto: p.image_url || p.image_front_url || "",
+            bron: "Open Food Facts"
+          };
+        }
+      }
+    } catch(e) {
+      console.log("Open Food Facts lookup mislukt:", e);
+    }
+  }
+
+  // Probeer Open Library voor boeken (ISBN)
+  if (!info && (code.length === 10 || code.length === 13)) {
+    try {
+      const resp = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(code)}&format=json&jscmd=data`);
+      if (resp.ok) {
+        const data = await resp.json();
+        const bookKey = `ISBN:${code}`;
+        if (data[bookKey]) {
+          const book = data[bookKey];
+          const auteurs = book.authors ? book.authors.map(a => a.name).join(", ") : "";
+          info = {
+            naam: book.title || "",
+            merk: book.publishers ? book.publishers[0].name : "",
+            beschrijving: auteurs ? `Auteur(s): ${auteurs}` : "",
+            categorie: "Boek",
+            foto: book.cover && book.cover.large ? book.cover.large : (book.cover && book.cover.medium ? book.cover.medium : ""),
+            bron: "Open Library"
+          };
+        }
+      }
+    } catch(e) {
+      console.log("Open Library lookup mislukt:", e);
+    }
+  }
+
+  return info;
+}
+
+/* --- Bepaal BTW-tarief op basis van categorie --- */
+function bepaalBtwTarief(categorie, bron) {
+  if (!categorie) return null;
+
+  const cat = categorie.toLowerCase();
+
+  // 9% BTW voor voedsel
+  if (bron === "Open Food Facts") return 9;
+  if (cat.includes("food") || cat.includes("drink") || cat.includes("beverage") ||
+      cat.includes("snack") || cat.includes("grocery")) return 9;
+
+  // 9% BTW voor boeken
+  if (bron === "Open Library" || cat.includes("book") || cat.includes("boek")) return 9;
+
+  // 9% BTW voor medicijnen
+  if (cat.includes("health") || cat.includes("medicine") || cat.includes("pharmacy")) return 9;
+
+  // Standaard 21%
+  return 21;
+}
+
+/* --- Bepaal eenheid op basis van categorie en beschrijving --- */
+function bepaalEenheid(naam, beschrijving, categorie) {
+  const tekst = `${naam} ${beschrijving} ${categorie}`.toLowerCase();
+
+  // Vloeistoffen
+  if (tekst.includes("liter") || tekst.includes("ml") || tekst.includes("cl")) {
+    if (tekst.includes("ml")) return "ml";
+    if (tekst.includes("cl")) return "cl";
+    return "liter";
+  }
+
+  // Gewicht
+  if (tekst.includes("kg") || tekst.includes("gram") || tekst.includes("kilo")) {
+    if (tekst.includes("gram") && !tekst.includes("kilogram")) return "gram";
+    return "kg";
+  }
+
+  // Meter/lengte
+  if (tekst.includes("meter") || tekst.includes("cm") || tekst.includes("mm")) {
+    if (tekst.includes("cm")) return "cm";
+    if (tekst.includes("mm")) return "mm";
+    return "meter";
+  }
+
+  // Standaard: stuks
+  return "stuks";
 }
 
 $("#btnArtOpslaan").addEventListener("click", async () => {
@@ -4551,6 +5287,21 @@ function tekenDash(){
         vertaal("dashboard.inTotaal", { aantal: getalLos(db.mutatiesTotaal) }))}</div></div>`;
 
   const alerts = [...out, ...low];
+  const elCard = $("#cardAandacht");
+  const elIcon = $("#iconAandacht");
+  if (elCard && elIcon) {
+    if (out.length > 0) {
+      elCard.className = "card aandacht urgent";
+      elIcon.innerHTML = `<use href="#i-meldingen"/>`;
+    } else if (low.length > 0) {
+      elCard.className = "card aandacht";
+      elIcon.innerHTML = `<use href="#i-meldingen"/>`;
+    } else {
+      elCard.className = "card aandacht ok";
+      elIcon.innerHTML = `<use href="#i-vink"/>`;
+    }
+  }
+
   $("#dashAlerts").innerHTML = alerts.length
     ? alerts.slice(0,10).map(a => `<tr class="klikbaar" data-artikel="${esc(a.id)}" tabindex="0" role="button"
         aria-label="${esc(vertaal("dashboard.rijLabel", { naam: a.naam, aantal: a.aantal }))}">
@@ -5229,6 +5980,841 @@ $("#btnHistCsv").addEventListener("click", async () => {
   toast(vertaal("historie.geexporteerd"), "ok");
 });
 
+/* =====================================================================
+   Kassa
+
+   De kassa is het tweede deel van de app: links zoek of scan je het artikel,
+   rechts groeit de bon mee. Afrekenen boekt de spullen in één keer van de
+   voorraad af, met het bonnummer in de historie — dus wat de kassa doet is
+   in het magazijn gewoon terug te zien.
+
+   Drie dingen die het gedrag verklaren:
+
+   - **De prijzen komen van de server.** Hier wordt alleen voorgerekend wat
+     de klant straks te zien krijgt; de server rekent het bedrag opnieuw uit
+     en dat is het bedrag dat op de bon komt. Een kassa waarop je zelf het
+     bedrag kunt intypen is geen kassa.
+   - **Er wordt in hele centen gerekend**, net als op de server. Een computer
+     kent 9,075 als 9,07499…, en dan zou het scherm € 9,07 laten zien terwijl
+     er € 9,08 op de bon komt.
+   - **De bon staat in dit scherm, niet op de server.** Pas bij afrekenen gaat
+     hij eropaf. Loopt de browser vast, dan ben je een half aangeslagen bon
+     kwijt — geen halve verkoop in de administratie.
+   ===================================================================== */
+
+const naarCent = n => rondAf((Number(n) || 0) * 100);
+const uitCent  = c => rondAf(c) / 100;
+/* Afronden op de helft gaat altijd van nul af, zodat een retourbon van
+   −€ 9,075 net zo uitkomt als de verkoop van € 9,075 waar hij bij hoort:
+   Math.round() zou daar −9,07 tegenover 9,08 van maken. */
+function rondAf(x){
+  const n = Number(x) || 0;
+  return n < 0 ? -Math.round(-n) : Math.round(n);
+}
+
+let bon = [];               /* [{ artikelId, aantal }] — wat er nu op de bon staat */
+let bonInBeeld = null;      /* de bon die in het bonvenster ligt */
+let verkoopLijst = [];
+let verkoopCijfers = null;
+let verkoopBezig = false;
+
+function kasArtikel(id){ return db.artikelen.find(a => a.id === id); }
+function kasEenheid(a){ return a.eenheid || vertaal("artikel.eenheidStuks"); }
+
+/* Verkoopbaar is: actief én met een verkoopprijs. Zonder prijs weet de kassa
+   niet wat hij moet rekenen, en weigert de server de regel ook. */
+function kasVerkoopbaar(a){ return !!a && !a.gearchiveerd && Number(a.verkoop) > 0; }
+
+/* Stuksprijs inclusief btw, op dezelfde manier afgerond als de server. */
+function kasPrijs(a){
+  const p = naarCent(a.verkoop);
+  return uitCent(p + Math.round(p * btwVan(a) / 100));
+}
+
+/* De regels met hun artikel erbij. */
+function bonRegels(){
+  return bon.map(r => ({ r, a: kasArtikel(r.artikelId) })).filter(x => !!x.a);
+}
+function bonStuks(){ return bon.reduce((s, r) => s + r.aantal, 0); }
+
+/* Alle bedragen van de bon, in centen. korting is het bedrag dat er van het
+   totaal af gaat (inclusief btw); de btw schuift evenredig mee. */
+function bonBedragen(kortingCent){
+  let exclC = 0, btwC = 0;
+  const perTarief = new Map();
+  for(const { r, a } of bonRegels()){
+    const t = btwVan(a);
+    const regelC = naarCent(a.verkoop) * r.aantal;
+    const bC = rondAf(regelC * t / 100);
+    exclC += regelC; btwC += bC;
+    const g = perTarief.get(t) || { excl: 0, btw: 0 };
+    g.excl += regelC; g.btw += bC;
+    perTarief.set(t, g);
+  }
+  const brutoC = exclC + btwC;
+  const kortC = Math.min(Math.max(Math.round(Number(kortingCent) || 0), 0), brutoC);
+  const totaalC = brutoC - kortC;
+  const btwNaC = brutoC > 0 ? rondAf(btwC * totaalC / brutoC) : 0;
+  return { exclC, btwC, brutoC, kortingC: kortC, totaalC,
+           btwNaC, subtotaalC: totaalC - btwNaC, perTarief };
+}
+
+/* Een artikel op de bon zetten. Meer verkopen dan er ligt kan niet — dat
+   weigert de server ook, en dan liever hier een nette melding. */
+function bonErbij(id, aantal){
+  const a = kasArtikel(id);
+  if(!a) return;
+  if(a.gearchiveerd)
+    return toast(vertaal("kassa.gearchiveerd", { naam: a.naam }), "err", 5000);
+  if(!(Number(a.verkoop) > 0))
+    return toast(vertaal("kassa.geenPrijs", { naam: a.naam }), "err", 6000);
+
+  const regel = bon.find(r => r.artikelId === id);
+  const al = regel ? regel.aantal : 0;
+  const voorraad = Math.max(0, Number(a.aantal) || 0);
+  const wil = al + Math.max(1, Math.floor(Number(aantal) || 1));
+  const mag = Math.min(wil, voorraad);
+  if(mag <= al)
+    return toast(vertaal("kassa.voorraadOp",
+      { naam: a.naam, aantal: getalLos(voorraad), eenheid: kasEenheid(a) }), "warn", 5000);
+  if(regel) regel.aantal = mag; else bon.push({ artikelId: id, aantal: mag });
+  if(mag < wil)
+    toast(vertaal("kassa.maarZoveel",
+      { naam: a.naam, aantal: getalLos(voorraad), eenheid: kasEenheid(a) }), "warn", 5000);
+  tekenBon();
+}
+
+function bonMinder(id){
+  const regel = bon.find(r => r.artikelId === id);
+  if(!regel) return;
+  regel.aantal--;
+  if(regel.aantal <= 0) bon = bon.filter(r => r.artikelId !== id);
+  tekenBon();
+}
+function bonWeg(id){
+  bon = bon.filter(r => r.artikelId !== id);
+  tekenBon();
+}
+function bonLeeg(){
+  if(!bon.length) return;
+  bon = [];
+  tekenBon();
+  toast(vertaal("kassa.bonLeeggemaakt"), "ok");
+}
+
+/* Er kan intussen van alles gebeurd zijn op een andere computer: een artikel
+   verwijderd, of net het laatste stuk verkocht. Dan past de bon zich aan in
+   plaats van bij het afrekenen te struikelen. */
+function bonOpschonen(){
+  const voor = bon.length;
+  let bijgesteld = false;
+  bon = bon.filter(r => !!kasArtikel(r.artikelId));
+  for(const r of bon){
+    const a = kasArtikel(r.artikelId);
+    const max = a.gearchiveerd ? 0 : Math.max(0, Number(a.aantal) || 0);
+    if(r.aantal > max){ r.aantal = max; bijgesteld = true; }
+  }
+  bon = bon.filter(r => r.aantal > 0);
+  return bijgesteld || voor !== bon.length;
+}
+
+/* ---- links: zoeken, scannen en de tegels ---- */
+
+function kasZoek(q){
+  const t = String(q || "").trim().toLowerCase();
+  if(!t) return [];
+  const scoor = a => {
+    const sku = String(a.sku || "").toLowerCase();
+    const naam = String(a.naam || "").toLowerCase();
+    const bc = String(a.barcode || "").toLowerCase();
+    if(bc && bc === t) return 0;
+    if(sku === t) return 1;
+    if(sku.startsWith(t)) return 2;
+    if(naam.startsWith(t)) return 3;
+    if(naam.includes(t) || sku.includes(t) || bc.includes(t)) return 4;
+    return -1;
+  };
+  return actieveArtikelen()
+    .map(a => ({ a, s: scoor(a) }))
+    .filter(x => x.s >= 0)
+    .sort((x, y) => x.s - y.s || x.a.naam.localeCompare(y.a.naam, landInstelling()))
+    .slice(0, 40)
+    .map(x => x.a);
+}
+
+/* Zonder zoekterm: wat er de laatste maand het vaakst overheen ging, en
+   daarna de rest op naam. Zo is de meeste verkoop één tik. */
+function kasTegels(){
+  const orde = new Map((db.kassaTop || []).map((t, i) => [t.id, i]));
+  return actieveArtikelen().filter(kasVerkoopbaar)
+    .sort((a, b) => {
+      const ia = orde.has(a.id) ? orde.get(a.id) : 9999;
+      const ib = orde.has(b.id) ? orde.get(b.id) : 9999;
+      return ia - ib || a.naam.localeCompare(b.naam, landInstelling());
+    })
+    .slice(0, 24);
+}
+
+function kasTegelHtml(a){
+  const kan = Number(a.aantal) > 0;
+  return `<button type="button" class="kas-tegel" data-art="${esc(a.id)}"${kan ? "" : " disabled"}>
+    <span class="nm">${esc(a.naam)}</span>
+    <span class="aa${kan ? "" : " op"}">${kan
+      ? esc(vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) }))
+      : esc(vertaal("status.nietOpVoorraad"))}</span>
+    <span class="pr">${esc(euro(kasPrijs(a)))}</span>
+  </button>`;
+}
+
+function kasTrefferHtml(a){
+  const kan = kasVerkoopbaar(a) && Number(a.aantal) > 0;
+  const reden = !(Number(a.verkoop) > 0) ? vertaal("kassa.zonderPrijs")
+              : Number(a.aantal) > 0 ? "" : vertaal("status.nietOpVoorraad");
+  return `<button type="button" class="kas-treffer" data-art="${esc(a.id)}"${kan ? "" : " disabled"}>
+    <span style="min-width:0">
+      <span class="nm">${esc(a.naam)}</span>
+      <span class="mt"><span class="sku">${esc(a.sku)}</span>
+        <span>${esc(vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) }))}</span>
+        ${reden ? `<span style="color:var(--danger)">${esc(reden)}</span>` : ""}</span>
+    </span>
+    <span class="pr">${Number(a.verkoop) > 0 ? esc(euro(kasPrijs(a))) : "—"}</span>
+  </button>`;
+}
+
+function tekenKasZoek(){
+  const q = $("#kasZoek").value.trim();
+  const vak = $("#kasTreffers");
+  const info = $("#kasZoekInfo");
+  if(!q){
+    const lijst = kasTegels();
+    info.textContent = lijst.length ? vertaal("kassa.tegelUitleg") : "";
+    vak.innerHTML = lijst.length
+      ? `<div class="kas-tegels">${lijst.map(kasTegelHtml).join("")}</div>`
+      : `<div class="empty">${ico("kassa", "ic-groot")}
+           <div>${esc(vertaal("kassa.geenArtikelenMetPrijs"))}</div></div>`;
+    return;
+  }
+  const treffers = kasZoek(q);
+  info.textContent = treffers.length ? vertaalAantal("kassa.gevonden", treffers.length) : "";
+  vak.innerHTML = treffers.length
+    ? treffers.map(kasTrefferHtml).join("")
+    : `<div class="empty"><div>${esc(vertaal("boeken.nietsGevonden"))}</div></div>`;
+}
+
+/* ---- rechts: de bon ---- */
+
+function tekenBon(){
+  if(bonOpschonen()) toast(vertaal("kassa.bonAangepast"), "warn", 6000);
+
+  const vak = $("#kasRegels");
+  const regels = bonRegels();
+  if(!regels.length){
+    vak.innerHTML = `<div class="bon-leeg">${ico("bon", "ic-groot")}
+      ${esc(vertaal("kassa.bonLeeg"))}</div>`;
+  }else{
+    vak.innerHTML = regels.map(({ r, a }) => {
+      const stuk = kasPrijs(a);
+      const regelC = naarCent(a.verkoop) * r.aantal;
+      const inclC = regelC + rondAf(regelC * btwVan(a) / 100);
+      const rest = Math.max(0, (Number(a.aantal) || 0) - r.aantal);
+      return `<div class="bonregel">
+        <div>
+          <div class="nm">${esc(a.naam)}</div>
+          <div class="st">${r.aantal} × ${esc(euro(stuk))} · ${esc(vertaal("kassa.btwTarief", { tarief: btwVan(a) }))}</div>
+        </div>
+        <div class="bd">${esc(euro(uitCent(inclC)))}</div>
+        <div class="knoppen">
+          <button type="button" class="bon-knop" data-bon="min" data-art="${esc(a.id)}"
+                  aria-label="${esc(vertaal("boeken.eenMinder"))}">${ico("min", "ic-s")}</button>
+          <span class="bon-aantal">${r.aantal}</span>
+          <button type="button" class="bon-knop" data-bon="plus" data-art="${esc(a.id)}"
+                  aria-label="${esc(vertaal("boeken.eenMeer"))}"${rest > 0 ? "" : " disabled"}>${ico("plus", "ic-s")}</button>
+          <button type="button" class="bon-knop weg" data-bon="weg" data-art="${esc(a.id)}"
+                  aria-label="${esc(vertaal("kassa.regelWeg"))}">${ico("kruis", "ic-s")}</button>
+          <span class="rest">${esc(vertaal("kassa.nogOpVoorraad", { aantal: getalLos(rest) }))}</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  const b = bonBedragen(0);
+  const tel = $("#kasTotalen");
+  if(!regels.length){
+    tel.innerHTML = "";
+  }else{
+    const btwRijen = [...b.perTarief.entries()].sort((x, y) => x[0] - y[0]).map(([tarief, g]) =>
+      `<div class="rij"><span>${esc(vertaal("kassa.btwTarief", { tarief }))}</span>
+       <span>${esc(euro(uitCent(g.btw)))}</span></div>`).join("");
+    tel.innerHTML =
+      `<div class="rij"><span>${esc(vertaal("kassa.subtotaal"))}</span>
+         <span>${esc(euro(uitCent(b.exclC)))}</span></div>
+       ${btwRijen}
+       <div class="totaal"><span>${esc(vertaal("kassa.totaal"))}</span>
+         <span class="bd">${esc(euro(uitCent(b.totaalC)))}</span></div>`;
+  }
+  $("#kasRegelInfo").textContent = regels.length
+    ? vertaalAantal("kassa.regelsOpBon", bonStuks()) : "";
+  $("#btnKasAfrekenen").disabled = !regels.length;
+  $("#btnKasLeeg").disabled = !regels.length;
+}
+
+function tekenKassa(){
+  tekenKasZoek();
+  tekenBon();
+}
+
+/* ---- bediening van het kassascherm ---- */
+
+$("#kasTreffers").addEventListener("click", e => {
+  const knop = e.target.closest("[data-art]");
+  if(knop && !knop.disabled) bonErbij(knop.dataset.art, 1);
+});
+
+$("#kasRegels").addEventListener("click", e => {
+  const knop = e.target.closest("[data-bon]");
+  if(!knop || knop.disabled) return;
+  const id = knop.dataset.art;
+  if(knop.dataset.bon === "plus") bonErbij(id, 1);
+  else if(knop.dataset.bon === "min") bonMinder(id);
+  else bonWeg(id);
+});
+
+$("#btnKasLeeg").addEventListener("click", () => bonLeeg());
+
+/* Een barcode die van een scanner of uit het zoekveld komt. */
+function kasCode(code){
+  const c = String(code || "").trim();
+  if(!c) return false;
+  const a = actieveArtikelen().find(x => String(x.barcode || "").trim() === c);
+  if(!a) return false;
+  bonErbij(a.id, 1);
+  return true;
+}
+
+$("#kasZoek").addEventListener("input", () => {
+  /* Een USB-scanner typt de code en drukt Enter. Sommige doen dat laatste
+     niet; een volledige barcode pakken we daarom ook zonder Enter op. */
+  const v = $("#kasZoek").value.trim();
+  if(v.length >= 6 && kasCode(v)){ $("#kasZoek").value = ""; }
+  tekenKasZoek();
+});
+
+$("#kasZoek").addEventListener("keydown", e => {
+  if(e.key === "Escape"){ $("#kasZoek").value = ""; tekenKasZoek(); return; }
+  if(e.key !== "Enter") return;
+  e.preventDefault();
+  const v = $("#kasZoek").value.trim();
+  if(!v) return;
+  if(kasCode(v)){ $("#kasZoek").value = ""; return tekenKasZoek(); }
+  const treffers = kasZoek(v);
+  if(treffers.length === 1 && kasVerkoopbaar(treffers[0])){
+    bonErbij(treffers[0].id, 1);
+    $("#kasZoek").value = "";
+    return tekenKasZoek();
+  }
+  if(!treffers.length) toast(vertaal("kassa.nietsGevondenVoor", { code: v }), "warn", 4000);
+});
+
+$("#btnKasScan").addEventListener("click", () => {
+  startScan(vertaal("kassa.scanTitel"), code => {
+    if(kasCode(code)) return;
+    const gearchiveerd = db.artikelen.find(x => String(x.barcode || "").trim() === code);
+    if(gearchiveerd)
+      return toast(vertaal("kassa.gearchiveerd", { naam: gearchiveerd.naam }), "err", 6000);
+    toast(vertaal("kassa.onbekendeCode", { code }), "warn", 5000);
+  });
+});
+
+/* ---- afrekenen ---- */
+
+function betaalwijzeNu(){
+  return (document.querySelector('input[name="betaalwijze"]:checked') || {}).value || "contant";
+}
+
+/* Het bedrag zelf, en daarna de biljetten die er net boven liggen. */
+function snelBedragen(totaalC){
+  const uit = [totaalC];
+  for(const stap of [500, 1000, 2000, 5000, 10000]){
+    const c = Math.ceil(totaalC / stap) * stap;
+    if(c > totaalC && !uit.includes(c)) uit.push(c);
+  }
+  return uit.slice(0, 5);
+}
+
+function tekenAfrekenen(){
+  const b = bonBedragen(naarCent($("#afKorting").value));
+  $("#afTotaal").textContent = euro(uitCent(b.totaalC));
+  const contant = betaalwijzeNu() === "contant";
+  $("#afContantVak").style.display = contant ? "" : "none";
+  $("#afSnel").innerHTML = snelBedragen(b.totaalC).map(c =>
+    `<button type="button" class="btn sm" data-bedrag="${c}">${esc(euro(uitCent(c)))}</button>`).join("");
+
+  const vak = $("#afWissel");
+  const ingevuld = $("#afGegeven").value.trim() !== "";
+  if(!contant || !ingevuld){ vak.style.display = "none"; }
+  else {
+    const gegevenC = naarCent($("#afGegeven").value);
+    const tekort = gegevenC < b.totaalC;
+    vak.style.display = "";
+    vak.classList.toggle("tekort", tekort);
+    vak.querySelector(".lbl").textContent = vertaal(tekort ? "kassa.tekort" : "kassa.wisselgeld");
+    $("#afWisselBedrag").textContent = euro(uitCent(Math.abs(gegevenC - b.totaalC)));
+  }
+
+  // Live bon preview
+  const prev = document.getElementById("afBonPreview");
+  if(prev && bonRegels().length){
+    const kortingC = b.kortingC;
+    const betaalwijze = betaalwijzeNu();
+    const gegeven = contant && ingevuld ? naarCent($("#afGegeven").value) : null;
+    const wisselgeld = (contant && gegeven !== null && gegeven >= b.totaalC) ? (gegeven - b.totaalC) : null;
+    const notitie = $("#afNotitie").value.trim() || null;
+    const gekozenBedrijf = $("#afBedrijf").value ? bedrijfVan($("#afBedrijf").value) : null;
+
+    // Build virtual receipt object for bonHtml
+    const v = {
+      soort: "verkoop",
+      bedrijfId: gekozenBedrijf ? gekozenBedrijf.id : null,
+      bedrijfNaam: gekozenBedrijf ? gekozenBedrijf.naam : "",
+      bedrijfAdres: gekozenBedrijf ? gekozenBedrijf.adres : "",
+      bedrijfKvk: gekozenBedrijf ? gekozenBedrijf.kvkNummer : "",
+      bedrijfBtw: gekozenBedrijf ? gekozenBedrijf.btwNummer : "",
+      betaald: betaalwijze !== "op_rekening",
+      regels: bonRegels().map(({r,a}) => {
+        const tarief = btwVan(a);
+        const stukC = naarCent(a.verkoop);
+        const regelC = stukC * r.aantal;
+        return {
+          naam: a.naam,
+          aantal: r.aantal,
+          prijs: uitCent(stukC), // bonHtml calls naarCent on this, then uitCent again
+          regel: uitCent(regelC), // bonHtml calls naarCent on this, then uitCent again
+          btw: tarief
+        };
+      }),
+      subtotaal: uitCent(b.subtotaalC),
+      totaal: uitCent(b.totaalC),
+      korting: uitCent(kortingC),
+      btw: uitCent(b.btwNaC),
+      betaalwijze: betaalwijze,
+      gegeven: gegeven !== null ? uitCent(gegeven) : null,
+      wisselgeld: wisselgeld !== null ? uitCent(wisselgeld) : null,
+      notitie: notitie,
+      nr: "—",
+      tijd: Date.now(),
+      door: (ikBenHet && ikBenHet.naam) || "Kassa",
+      geretourneerd: false
+    };
+    prev.innerHTML = bonHtml(v);
+  } else if(prev) {
+    prev.innerHTML = "";
+  }
+}
+
+function openAfrekenen(){
+  if(!bonRegels().length) return;
+  $("#afKorting").value = "";
+  $("#afGegeven").value = "";
+  $("#afNotitie").value = "";
+  vulBedrijfSelect("#afBedrijf", "");
+  const contant = document.querySelector('input[name="betaalwijze"][value="contant"]');
+  if(contant) contant.checked = true;
+  $("#afErr").classList.remove("show");
+  tekenAfrekenen();
+  open_("#ovAfrekenen");
+  focusStraks("#afGegeven");
+}
+
+$("#btnKasAfrekenen").addEventListener("click", openAfrekenen);
+["#afKorting", "#afGegeven"].forEach(s => $(s).addEventListener("input", tekenAfrekenen));
+$("#afBedrijf").addEventListener("change", tekenAfrekenen);
+$$('input[name="betaalwijze"]').forEach(r => r.addEventListener("change", tekenAfrekenen));
+$("#afSnel").addEventListener("click", e => {
+  const knop = e.target.closest("[data-bedrag]");
+  if(!knop) return;
+  $("#afGegeven").value = uitCent(knop.dataset.bedrag).toFixed(2);
+  tekenAfrekenen();
+});
+$("#afGegeven").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); $("#btnAfBevestig").click(); }
+});
+
+$("#btnAfBevestig").addEventListener("click", async () => {
+  const err = $("#afErr");
+  const misluk = m => { err.textContent = m; err.classList.add("show"); };
+  err.classList.remove("show");
+  if(!bonRegels().length) return misluk(vertaal("kassa.bonLeeg"));
+
+  const betaalwijze = betaalwijzeNu();
+  const contant = betaalwijze === "contant";
+  const gegeven = $("#afGegeven").value.trim();
+  const b = bonBedragen(naarCent($("#afKorting").value));
+  if(contant && gegeven !== "" && naarCent(gegeven) < b.totaalC)
+    return misluk(vertaal("kassa.teWeinigOntvangen"));
+  if(betaalwijze === "op_rekening" && !$("#afBedrijf").value)
+    return misluk(vertaal("kassa.bedrijfVerplicht"));
+
+  const knop = $("#btnAfBevestig");
+  knop.disabled = true;
+  try{
+    const r = naSchrijven(await api("api/verkopen", { method: "POST", body: {
+      regels: bon.map(x => ({ artikelId: x.artikelId, aantal: x.aantal })),
+      betaalwijze,
+      korting: $("#afKorting").value.trim(),
+      gegeven: contant ? gegeven : "",
+      bedrijfId: $("#afBedrijf").value,
+      notitie: $("#afNotitie").value.trim()
+    }}));
+    bon = [];
+    sluit("#ovAfrekenen");
+    await synchroniseer();
+    drukAf("#bonVel", bonHtml(r.verkoop));
+    toast(vertaal("kassa.verkoopGelukt",
+      { nr: r.verkoop.nr, bedrag: euro(r.verkoop.totaal) }), "ok", 5000);
+  }catch(e){
+    misluk(e.message || vertaal("algemeen.fout"));
+    synchroniseer();              // de voorraad kan intussen veranderd zijn
+  }finally{
+    knop.disabled = false;
+  }
+});
+
+/* ---- de bon zoals hij op papier komt ---- */
+
+/* "Contant"/"Pin"/"Op rekening" — op één plek, want dit label komt op de
+   bon, in het verkopenoverzicht én in de CSV-export terug. */
+function betaalwijzeLabel(w){
+  return vertaal("kassa." + (w === "pin" ? "pin" : w === "op_rekening" ? "opRekening" : "contant"));
+}
+
+function bonHtml(v){
+  const retour = v.soort === "retour";
+  const zakelijk = !!(v.bedrijfId || v.bedrijfNaam);
+  const i = db.inst || {};
+  const L = {
+    subtotaal: i.bonSubtotaalLabel || vertaal("kassa.subtotaal"),
+    btw: i.bonBtwLabel || (tarief => `Btw ${tarief}%`),
+    totaal: i.bonTotaalLabel || vertaal("kassa.totaal"),
+    korting: i.bonKortingLabel || vertaal("kassa.korting"),
+    betaald: i.bonBetaaldLabel || vertaal("kassa.betaaldMet"),
+    ontvangen: i.bonOntvangenLabel || vertaal("kassa.ontvangen"),
+    wisselgeld: i.bonWisselgeldLabel || vertaal("kassa.wisselgeld")
+  };
+  const regels = (v.regels || []).map(r => {
+    const tarief = btwVan(r);
+    const regelC = naarCent(r.regel);
+    const inclC = regelC + rondAf(regelC * tarief / 100);
+    const stukC = naarCent(r.prijs);
+    const stukIncl = uitCent(stukC + rondAf(stukC * tarief / 100));
+    /* Op een retourbon staan negatieve aantallen; het minteken staat al bij
+       het bedrag, dus in "2 × € 14,12" hoort het niet nog een keer. */
+    return `<div class="rg">
+      <span>${esc(r.naam)}<div class="om">${Math.abs(r.aantal)} × ${esc(euro(stukIncl))}
+        · ${esc(typeof L.btw === "function" ? L.btw(tarief) : L.btw.replace(/{tarief}/g, tarief))}</div></span>
+      <span class="bd">${esc(euro(uitCent(inclC)))}</span></div>`;
+  }).join("");
+
+  /* De btw per tarief, geschaald met de korting — net als op de server. */
+  let brutoC = 0;
+  const perTarief = new Map();
+  for(const r of (v.regels || [])){
+    const t = btwVan(r);
+    const rc = naarCent(r.regel);
+    const bc = rondAf(rc * t / 100);
+    brutoC += rc + bc;
+    perTarief.set(t, (perTarief.get(t) || 0) + bc);
+  }
+  const factor = brutoC !== 0 ? naarCent(v.totaal) / brutoC : 0;
+  const btwRijen = [...perTarief.entries()].sort((x, y) => x[0] - y[0]).map(([tarief, bc]) =>
+    `<div class="rg"><span class="om">${esc(typeof L.btw === "function" ? L.btw(tarief) : L.btw.replace(/{tarief}/g, tarief))}</span>
+     <span class="bd om">${esc(euro(uitCent(bc * factor)))}</span></div>`).join("");
+
+  const betaald = [
+    `<div class="rg"><span class="om">${esc(L.betaald)}</span>
+      <span class="bd om">${esc(betaalwijzeLabel(v.betaalwijze))}</span></div>`,
+    v.gegeven !== null && v.gegeven !== undefined
+      ? `<div class="rg"><span class="om">${esc(L.ontvangen)}</span>
+         <span class="bd om">${esc(euro(v.gegeven))}</span></div>` : "",
+    v.wisselgeld !== null && v.wisselgeld !== undefined
+      ? `<div class="rg"><span class="om">${esc(L.wisselgeld)}</span>
+         <span class="bd om">${esc(euro(v.wisselgeld))}</span></div>` : "",
+    v.betaalwijze === "op_rekening"
+      ? `<div class="rg"><span class="om">${esc(vertaal("kassa.status"))}</span>
+         <span class="bd om">${esc(v.betaald
+             ? vertaal("kassa.betaaldOp", { datum: v.betaaldTijd ? datum(v.betaaldTijd) : "—" })
+             : vertaal("kassa.nogTeBetalen"))}</span></div>` : ""
+  ].join("");
+  /* Eigen gegevens onder de kop, en het "factuur aan"-blok — alleen bij een
+     zakelijke aankoop; dan heet het ook "Factuur" in plaats van "Bon". */
+  const eigenGegevens = zakelijk
+    ? [i.bedrijfAdres, i.bedrijfKvk ? vertaal("bedrijf.kvkKort", { nummer: i.bedrijfKvk }) : "",
+       i.bedrijfBtw ? vertaal("bedrijf.btwKort", { nummer: i.bedrijfBtw }) : ""]
+        .filter(Boolean).map(r => `<div class="mt">${esc(r)}</div>`).join("")
+    : "";
+  const factuurAan = zakelijk ? `<div class="lijn"></div><div class="rg" style="display:block">
+      <div class="om">${esc(vertaal("kassa.factuurAan"))}</div>
+      <div><strong>${esc(v.bedrijfNaam)}</strong></div>
+      ${v.bedrijfAdres ? `<div class="om">${esc(v.bedrijfAdres)}</div>` : ""}
+      ${v.bedrijfKvk ? `<div class="om">${esc(vertaal("bedrijf.kvkKort", { nummer: v.bedrijfKvk }))}</div>` : ""}
+      ${v.bedrijfBtw ? `<div class="om">${esc(vertaal("bedrijf.btwKort", { nummer: v.bedrijfBtw }))}</div>` : ""}
+    </div>` : "";
+  return `<div class="bonblad${retour ? " retour" : ""}">
+    <div class="kop">
+      <h4>${esc(i.bedrijf || "Stakkx")}</h4>
+      ${i.bonKop ? `<div class="mt">${esc(i.bonKop)}</div>` : ""}
+      ${eigenGegevens}
+      <div class="mt">${esc(vertaal(zakelijk ? "kassa.factuurNr" : "kassa.bonNr", { nr: v.nr }))} · ${esc(datum(v.tijd))}</div>
+      <div class="mt">${esc(i.bonAangeslagenLabel
+        ? i.bonAangeslagenLabel.replace(/\{naam\}/g, v.door)
+        : vertaal("kassa.aangeslagenDoor", { naam: v.door }))}</div>
+    </div>
+    ${retour ? `<div class="stempel">${esc(vertaal("kassa.retourbon"))}</div>` : ""}
+    ${v.geretourneerd ? `<div class="stempel">${esc(vertaal("kassa.isGeretourneerd"))}</div>` : ""}
+    ${factuurAan}
+    <div class="lijn"></div>
+    ${regels}
+    <div class="lijn"></div>
+    <div class="rg"><span class="om">${esc(L.subtotaal)}</span>
+      <span class="bd om">${esc(euro(v.subtotaal))}</span></div>
+    ${btwRijen}
+    ${Number(v.korting) ? `<div class="rg"><span class="om">${esc(L.korting)}</span>
+      <span class="bd om">−${esc(euro(Math.abs(v.korting)))}</span></div>` : ""}
+    <div class="tot"><span>${esc(L.totaal)}</span>
+      <span>${esc(euro(v.totaal))}</span></div>
+    <div class="lijn"></div>
+    ${betaald}
+    ${v.notitie ? `<div class="lijn"></div><div class="rg"><span class="om">${esc(v.notitie)}</span></div>` : ""}
+    <div class="voet">${esc(i.bonVoet || vertaal("kassa.bonVoet"))}</div>
+  </div>`;
+}
+
+function toonBon(v){
+  if(!v) return;
+  bonInBeeld = v;
+  const zakelijk = !!(v.bedrijfId || v.bedrijfNaam);
+  $("#bonTitel").textContent = v.soort === "retour" ? vertaal("kassa.retourbon")
+    : vertaal(zakelijk ? "kassa.factuurNr" : "kassa.bonNr", { nr: v.nr });
+  $("#bonInhoud").innerHTML = bonHtml(v);
+  $("#btnBonRetour").style.display = (v.soort === "verkoop" && !v.geretourneerd) ? "" : "none";
+  const knopBetaald = $("#btnBonBetaald");
+  if(v.soort === "verkoop" && v.betaalwijze === "op_rekening"){
+    knopBetaald.style.display = "";
+    knopBetaald.textContent = vertaal(v.betaald ? "kassa.markeerOnbetaald" : "kassa.markeerBetaald");
+  }else{
+    knopBetaald.style.display = "none";
+  }
+  open_("#ovBon");
+}
+
+$("#btnBonBetaald").addEventListener("click", async () => {
+  if(!bonInBeeld) return;
+  const op = bonInBeeld.betaald ? "DELETE" : "POST";
+  try{
+    const r = naSchrijven(await api("api/verkopen/" + encodeURIComponent(bonInBeeld.id) + "/betaald", { method: op }));
+    await synchroniseer();
+    toonBon(r.verkoop);
+    if(($(".page.active")||{}).id === "page-verkopen") haalVerkopen();
+    toast(vertaal(r.verkoop.betaald ? "kassa.gemarkeerdBetaald" : "kassa.gemarkeerdOnbetaald"), "ok");
+  }catch(e){ meldFout(e); }
+});
+
+$("#btnBonPrint").addEventListener("click", () => {
+  if(!bonInBeeld) return;
+  drukAf("#bonVel", bonHtml(bonInBeeld));
+});
+
+/* Afdrukken gaat net als bij de etiketten: alleen dit ene blokje blijft
+   over, de rest van het scherm valt weg. */
+function drukAf(waar, html){
+  $(waar).innerHTML = html;
+  document.body.classList.add("print-bon");
+  const opruimen = () => {
+    document.body.classList.remove("print-bon");
+    window.removeEventListener("afterprint", opruimen);
+  };
+  window.addEventListener("afterprint", opruimen);
+  setTimeout(() => { window.print(); setTimeout(opruimen, 1500); }, 60);
+}
+
+$("#btnBonRetour").addEventListener("click", () => {
+  const v = bonInBeeld;
+  if(!v) return;
+  sluit("#ovBon");
+  bevestig(vertaal("kassa.retourneren"),
+    vertaal("kassa.retourVraag", { nr: v.nr, bedrag: euro(v.totaal) }),
+    async () => {
+      try{
+        const r = naSchrijven(await api(`api/verkopen/${encodeURIComponent(v.id)}/retour`,
+          { method: "POST", body: {} }));
+        await synchroniseer();
+        if(($(".page.active") || {}).id === "page-verkopen") await haalVerkopen();
+        toonBon(r.verkoop);
+        toast(vertaal("kassa.retourGelukt", { nr: v.nr }), "ok", 5000);
+      }catch(e){ meldFout(e); }
+    });
+});
+
+/* ---------------- Verkopen: de dag terugkijken ---------------- */
+
+function dagInvoer(d){
+  const x = d || new Date();
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
+/* De gekozen dag omgerekend naar twee tijdstippen. De database bewaart de
+   tijd in UTC; zonder deze omrekening zou een bon van half één 's nachts op
+   de vorige dag komen te staan. */
+function verkoopBereik(){
+  if($("#verkAlles").checked) return {};
+  const d = $("#verkDatum").value || dagInvoer();
+  const van = new Date(d + "T00:00:00");
+  if(isNaN(van)) return {};
+  return { van: van.toISOString(), tot: new Date(van.getTime() + 86400000).toISOString() };
+}
+
+async function haalVerkopen(){
+  if(!magKassa() || verkoopBezig) return;
+  if(!$("#verkDatum").value) $("#verkDatum").value = dagInvoer();
+  verkoopBezig = true;
+  try{
+    const openstaand = $("#verkOpenstaand").checked;
+    /* Openstaand negeert de dag-filter bewust: een onbetaalde factuur van
+       vorige week hoort niet te verdwijnen zodra je "vandaag" bekijkt. */
+    const params = openstaand ? { openstaand: "1" } : verkoopBereik();
+    const q = new URLSearchParams(params).toString();
+    const r = await api("api/verkopen" + (q ? "?" + q : ""));
+    verkoopLijst = Array.isArray(r.verkopen) ? r.verkopen : [];
+    verkoopCijfers = r.totalen || null;
+    tekenVerkopen();
+  }catch(e){
+    meldFout(e);
+  }finally{
+    verkoopBezig = false;
+  }
+}
+
+function tekenVerkopen(){
+  const t = verkoopCijfers || { bonnen: 0, omzet: 0, btw: 0, korting: 0,
+                                contant: 0, pin: 0, opRekening: 0, openstaand: 0, stuks: 0, retouren: 0 };
+  /* Het aandeel contant/pin: handig bij het tellen van de kassalade. */
+  const aandeel = bedrag => t.omzet > 0
+    ? vertaal("verkopen.aandeel", { procent: getal(bedrag / t.omzet * 100, 0) }) : "—";
+  $("#verkStats").innerHTML = [
+    { lbl: "verkopen.omzet",   val: euro(t.omzet),
+      note: vertaalAantal("verkopen.bonnenNote", t.bonnen) },
+    { lbl: "kassa.contant",    val: euro(t.contant), note: aandeel(t.contant) },
+    { lbl: "kassa.pin",        val: euro(t.pin),     note: aandeel(t.pin) },
+    { lbl: "kassa.opRekening", val: euro(t.opRekening || 0), note: aandeel(t.opRekening || 0) },
+    { lbl: "verkopen.btwAf",   val: euro(t.btw),
+      note: vertaalAantal("verkopen.stuksNote", t.stuks) },
+    { lbl: "kassa.openstaand", val: euro(t.openstaand || 0), note: "" }
+  ].map(s => `<div class="stat"><div class="lbl">${esc(vertaal(s.lbl))}</div>
+      <div class="val">${esc(s.val)}</div><div class="note">${esc(s.note)}</div></div>`).join("");
+
+  $("#verkSub").textContent = $("#verkOpenstaand").checked
+    ? vertaalAantal("verkopen.subOpenstaand", verkoopLijst.length)
+    : $("#verkAlles").checked
+    ? vertaalAantal("verkopen.subAlles", t.bonnen)
+    : vertaal("verkopen.subDag",
+        { dag: dagTekst(), bonnen: vertaalAantal("verkopen.bonnenNote", t.bonnen) });
+
+  const rijen = verkoopLijst.map(v => {
+    const retour = v.soort === "retour";
+    const openstaand = v.betaalwijze === "op_rekening" && !v.betaald;
+    return `<tr class="klikbaar" data-bon="${esc(v.id)}" tabindex="0" role="button">
+      <td class="mono">${esc(vertaal("kassa.bonNr", { nr: v.nr }))}</td>
+      <td>${esc(datum(v.tijd))}</td>
+      <td>${esc(vertaalAantal("verkopen.regelsAantal", (v.regels || []).length))}</td>
+      <td>${esc(betaalwijzeLabel(v.betaalwijze))}</td>
+      <td>${esc(v.bedrijfNaam || "—")}</td>
+      <td>${esc(v.door)}</td>
+      <td class="num"${retour ? ' style="color:var(--warn)"' : ""}>${esc(euro(v.totaal))}</td>
+      <td>${retour ? `<span class="pill low">${esc(vertaal("kassa.retourbon"))}</span>`
+                  : v.geretourneerd ? `<span class="pill archief">${esc(vertaal("kassa.isGeretourneerd"))}</span>`
+                  : openstaand ? `<span class="pill low">${esc(vertaal("kassa.openstaand"))}</span>` : ""}</td>
+    </tr>`;
+  }).join("");
+
+  $("#tbodyVerkopen").innerHTML = rijen ||
+    `<tr><td colspan="8"><div class="empty">${ico("bon", "ic-groot")}
+      <div>${esc(vertaal("verkopen.geenBonnen"))}</div></div></td></tr>`;
+}
+
+function dagTekst(){
+  const d = new Date(($("#verkDatum").value || dagInvoer()) + "T12:00:00");
+  if(isNaN(d)) return "—";
+  return d.toLocaleDateString(landInstelling(), { weekday: "long", day: "numeric", month: "long" });
+}
+
+$("#tbodyVerkopen").addEventListener("click", e => {
+  const rij = e.target.closest("tr[data-bon]");
+  if(rij) toonBon(verkoopLijst.find(v => v.id === rij.dataset.bon));
+});
+$("#tbodyVerkopen").addEventListener("keydown", e => {
+  if(e.key !== "Enter" && e.key !== " ") return;
+  const rij = e.target.closest("tr[data-bon]");
+  if(!rij) return;
+  e.preventDefault();
+  toonBon(verkoopLijst.find(v => v.id === rij.dataset.bon));
+});
+
+$("#verkDatum").addEventListener("change", () => {
+  $("#verkAlles").checked = false; $("#verkOpenstaand").checked = false; haalVerkopen();
+});
+$("#verkAlles").addEventListener("change", () => { $("#verkOpenstaand").checked = false; haalVerkopen(); });
+$("#verkOpenstaand").addEventListener("change", haalVerkopen);
+$("#btnVerkVandaag").addEventListener("click", () => {
+  $("#verkDatum").value = dagInvoer();
+  $("#verkAlles").checked = false;
+  $("#verkOpenstaand").checked = false;
+  haalVerkopen();
+});
+
+$("#btnVerkCsv").addEventListener("click", () => {
+  if(!verkoopLijst.length) return toast(vertaal("verkopen.geenBonnen"), "warn");
+  const kop = csvKop(["verkopen.bon", "tabel.wanneer", "tabel.door", "verkopen.betaalwijze",
+                      "verkopen.bedrijf", "kassa.status",
+                      "tabel.artikel", "tabel.aantal", "verkopen.stuksprijs", "verkopen.regelExcl", "tabel.btw"]);
+  const rijen = [];
+  for(const v of verkoopLijst){
+    const status = v.betaalwijze === "op_rekening"
+      ? vertaal(v.betaald ? "algemeen.ja" : "kassa.openstaand") : "";
+    for(const r of (v.regels || [])){
+      rijen.push([v.nr, v.tijd, v.door, betaalwijzeLabel(v.betaalwijze), v.bedrijfNaam || "", status,
+                  r.naam, r.aantal, r.prijs, r.regel, r.btw]);
+    }
+  }
+  download(`verkopen-${$("#verkAlles").checked ? "alles" : ($("#verkDatum").value || dagInvoer())}.csv`,
+           naarCsv(kop, rijen), "text/csv;charset=utf-8");
+});
+
+/* De dagstaat: wat er die dag door de kassa ging, op één printbaar velletje. */
+$("#btnVerkPrint").addEventListener("click", () => {
+  const t = verkoopCijfers || { bonnen: 0, omzet: 0, btw: 0, contant: 0, pin: 0,
+                                opRekening: 0, openstaand: 0, stuks: 0, retouren: 0 };
+  const rij = (l, b) => `<div class="rg"><span class="om">${esc(l)}</span><span class="bd om">${esc(b)}</span></div>`;
+  drukAf("#bonVel", `<div class="bonblad">
+    <div class="kop">
+      <h4>${esc(db.inst.bedrijf || "Stakkx")}</h4>
+      <div class="mt">${esc(vertaal("verkopen.dagstaat"))} · ${esc($("#verkAlles").checked
+        ? vertaal("verkopen.alleDagen") : dagTekst())}</div>
+    </div>
+    <div class="lijn"></div>
+    ${rij(vertaal("verkopen.bonnen"), String(t.bonnen))}
+    ${rij(vertaal("verkopen.retouren"), String(t.retouren))}
+    ${rij(vertaal("verkopen.stuks"), getalLos(t.stuks))}
+    <div class="lijn"></div>
+    ${rij(vertaal("kassa.contant"), euro(t.contant))}
+    ${rij(vertaal("kassa.pin"), euro(t.pin))}
+    ${rij(vertaal("kassa.opRekening"), euro(t.opRekening || 0))}
+    ${t.openstaand ? rij(vertaal("kassa.openstaand"), euro(t.openstaand)) : ""}
+    ${rij(vertaal("kassa.korting"), euro(t.korting || 0))}
+    ${rij(vertaal("verkopen.btwAf"), euro(t.btw))}
+    <div class="tot"><span>${esc(vertaal("verkopen.omzet"))}</span><span>${esc(euro(t.omzet))}</span></div>
+    <div class="voet">${esc(vertaal("verkopen.dagstaatVoet", { naam: db.gebruiker || "—", tijd: datum(new Date().toISOString()) }))}</div>
+  </div>`);
+});
+
 /* ---------------- Scannen met de camera ----------------
    Moderne browsers kunnen zelf barcodes lezen (BarcodeDetector). Kan de
    browser dat niet — Chrome op Windows bijvoorbeeld — dan gebruiken we de
@@ -5384,13 +6970,178 @@ window.addEventListener("beforeunload", stopScan);
 
 /* --- scannen vanuit het artikelvenster --- */
 $("#btnScanArt").addEventListener("click", () => {
-  startScan(vertaal("scannen.titelArtikel"), code => {
+  startScan(vertaal("scannen.titelArtikel"), async code => {
     $("#artBarcode").value = code;
     const dubbel = db.artikelen.find(a => a.id !== $("#artId").value && (a.barcode||"").trim() === code);
-    if(dubbel) zetVeldFout(ART_VAKKEN, "barcode",
-      vertaal("scannen.barcodeBijAnder", { naam: dubbel.naam, sku: dubbel.sku }));
-    else toast(vertaal("scannen.barcodeGescand", { code }), "ok");
+    if(dubbel) {
+      zetVeldFout(ART_VAKKEN, "barcode",
+        vertaal("scannen.barcodeBijAnder", { naam: dubbel.naam, sku: dubbel.sku }));
+    } else {
+      toast(vertaal("scannen.barcodeGescand", { code }), "ok");
+      // Trigger blur om lookup te starten
+      $("#artBarcode").blur();
+    }
   });
+});
+
+/* --- Automatische barcode lookup bij invoer --- */
+$("#artBarcode").addEventListener("blur", async () => {
+  const barcode = $("#artBarcode").value.trim();
+  if (!barcode) return;
+
+  // Alleen lookup doen als dit een nieuw artikel is (geen ID)
+  if ($("#artId").value) return;
+
+  // Alleen lookup doen als naam nog leeg is
+  if ($("#artNaam").value.trim()) return;
+
+  // Toon loading indicator
+  const naamVeld = $("#artNaam");
+  const oudeNaam = naamVeld.placeholder;
+  naamVeld.placeholder = vertaal("artikel.barcodeOpzoeken") || "Barcode opzoeken…";
+  naamVeld.disabled = true;
+
+  try {
+    const info = await ophalenBarcodeInfo(barcode);
+
+    if (info && info.naam) {
+      // Vul naam in
+      naamVeld.value = info.naam;
+
+      // SKU: gebruik laatste 6 cijfers van barcode of EAN als SKU nog leeg is
+      if (!$("#artSku").value.trim() || $("#artSku").value.trim() === vrijeSku()) {
+        const skuVanBarcode = barcode.length >= 6 ? barcode.slice(-6) : barcode;
+        $("#artSku").value = `EAN-${skuVanBarcode}`;
+      }
+
+      // Notitie met extra informatie
+      const notities = [];
+      if (info.merk) notities.push(`Merk: ${info.merk}`);
+      if (info.beschrijving) notities.push(info.beschrijving);
+      if (info.categorie) notities.push(`Categorie: ${info.categorie}`);
+      if (info.ean) notities.push(`EAN: ${info.ean}`);
+      if (notities.length > 0) {
+        const bestaandeNotitie = $("#artNotitie").value.trim();
+        $("#artNotitie").value = (bestaandeNotitie ? bestaandeNotitie + "\n\n" : "") +
+          notities.join("\n") + `\n(Bron: ${info.bron})`;
+      }
+
+      // Probeer leverancier te zoeken op merk
+      if (info.merk && db.leveranciers) {
+        const gevondenLev = db.leveranciers.find(l =>
+          l.naam.toLowerCase().includes(info.merk.toLowerCase()) ||
+          info.merk.toLowerCase().includes(l.naam.toLowerCase())
+        );
+        if (gevondenLev) {
+          vulLevSelect("#artLev", gevondenLev.id);
+        }
+      }
+
+      // Standaard waarden instellen als ze nog leeg zijn
+      if (!$("#artMin").value || $("#artMin").value === "0") {
+        $("#artMin").value = "5"; // Standaard minimum voorraad
+      }
+      if (!$("#artBestel").value || $("#artBestel").value === "0") {
+        $("#artBestel").value = "10"; // Standaard bestelaantal
+      }
+
+      // BTW-tarief bepalen op basis van categorie
+      const btwTarief = bepaalBtwTarief(info.categorie, info.bron);
+      if (btwTarief !== null) {
+        $("#artBtw").value = String(btwTarief);
+      }
+
+      // Eenheid bepalen op basis van naam/beschrijving/categorie
+      const eenheid = bepaalEenheid(info.naam, info.beschrijving || "", info.categorie || "");
+      if (!$("#artEenheid").value || $("#artEenheid").value === vertaal("artikel.eenheidStuks")) {
+        $("#artEenheid").value = eenheid;
+      }
+
+      // Geschatte inkoopprijs bepalen
+      let geschattePrijs = null;
+      let prijsMin = 0;
+      let prijsMax = 0;
+
+      const naam = info.naam.toLowerCase();
+      if (info.bron === "Open Food Facts") {
+        // Basis schattingen voor veelvoorkomende voedselproducten
+        if (naam.includes("cola") || naam.includes("soda")) { prijsMin = 1.50; prijsMax = 2.50; }
+        else if (naam.includes("water")) { prijsMin = 0.50; prijsMax = 1.50; }
+        else if (naam.includes("beer") || naam.includes("bier")) { prijsMin = 1.00; prijsMax = 2.00; }
+        else if (naam.includes("chocolate") || naam.includes("chocolade")) { prijsMin = 1.50; prijsMax = 3.00; }
+        else if (naam.includes("milk") || naam.includes("melk")) { prijsMin = 1.00; prijsMax = 2.00; }
+        else if (naam.includes("bread") || naam.includes("brood")) { prijsMin = 1.50; prijsMax = 3.50; }
+        else if (naam.includes("cheese") || naam.includes("kaas")) { prijsMin = 3.00; prijsMax = 8.00; }
+        else { prijsMin = 2.00; prijsMax = 5.00; }
+      } else if (info.bron === "Open Library") {
+        prijsMin = 10.00; prijsMax = 25.00;
+      } else {
+        // Algemene producten
+        if (naam.includes("toy") || naam.includes("speelgoed")) { prijsMin = 5.00; prijsMax = 25.00; }
+        else if (naam.includes("electronics") || naam.includes("elektronica")) { prijsMin = 10.00; prijsMax = 50.00; }
+        else if (naam.includes("tool") || naam.includes("gereedschap")) { prijsMin = 5.00; prijsMax = 30.00; }
+        else { prijsMin = 5.00; prijsMax = 15.00; }
+      }
+
+      // Gemiddelde prijs berekenen
+      geschattePrijs = ((prijsMin + prijsMax) / 2).toFixed(2);
+
+      // Toon prijssuggestie met knop
+      if (geschattePrijs) {
+        const prijsSuggestieTekst = vertaal("artikel.geschattePrijs") || "Geschatte prijs";
+        $("#prijsSuggestieTekst").textContent = `${prijsSuggestieTekst}: € ${prijsMin.toFixed(2)} - € ${prijsMax.toFixed(2)} (gemiddeld: € ${geschattePrijs})`;
+        $("#prijsSuggestie").style.display = "block";
+
+        // Sla geschatte prijs op in data-attribuut voor later gebruik
+        $("#btnPrijsOvernemen").setAttribute("data-prijs", geschattePrijs);
+      }
+
+      // Foto laden als beschikbaar
+      if (info.foto) {
+        try {
+          // Download foto en converteer naar base64
+          const fotoResp = await fetch(info.foto);
+          if (fotoResp.ok) {
+            const blob = await fotoResp.blob();
+            // Controleer of het een afbeelding is en niet te groot
+            if (blob.type.startsWith('image/') && blob.size < 12 * 1024 * 1024) {
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                fotoTijdelijk = e.target.result;
+                tekenArtFoto();
+                toast(vertaal("artikel.fotoGeladen") || "Productfoto geladen", "ok");
+              };
+              reader.readAsDataURL(blob);
+            }
+          }
+        } catch(e) {
+          console.log("Foto laden mislukt:", e);
+          // Geen foutmelding tonen, foto is optioneel
+        }
+      }
+
+      toast(vertaal("artikel.barcodeGevonden") || `Productinfo gevonden via ${info.bron}`, "ok");
+
+      // Focus naar volgende veld
+      focusStraks("#artMag");
+    } else {
+      toast(vertaal("artikel.barcodeNietGevonden") || "Geen productinfo gevonden voor deze barcode", "info");
+    }
+  } catch(e) {
+    console.error("Fout bij barcode lookup:", e);
+    toast(vertaal("artikel.barcodeFout") || "Kon productinfo niet ophalen", "err");
+  } finally {
+    naamVeld.placeholder = oudeNaam;
+    naamVeld.disabled = false;
+  }
+});
+
+// Ook triggeren bij Enter in barcode veld
+$("#artBarcode").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("#artBarcode").blur(); // trigger de blur event
+  }
 });
 
 /* --- scannen vanaf het boekscherm --- */
@@ -5706,6 +7457,140 @@ $("#fileJson").addEventListener("change", e => {
   e.target.value = "";
 });
 
+/* Import: welke Stakkx-velden er gekoppeld kunnen worden aan een kolom uit
+   het gekozen bestand, en met welke koptekst-varianten we ze zelf al
+   proberen te herkennen (bijvoorbeeld uit een export van Exact of een ander
+   systeem — de eigen kopnamen van dat systeem kennen we niet vooraf). */
+const IMPORT_VELDEN = [
+  { veld:"sku",          label:"tabel.sku",                   verplicht:true },
+  { veld:"naam",         label:"tabel.naam",                  verplicht:true },
+  { veld:"aantal",       label:"tabel.aantal" },
+  { veld:"min",          label:"artikel.minVoorraad" },
+  { veld:"eenheid",      label:"artikel.eenheid" },
+  { veld:"barcode",      label:"artikel.barcode" },
+  { veld:"leverancier",  label:"tabel.leverancier" },
+  { veld:"magazijn",     label:"artikel.magazijn" },
+  { veld:"stelling",     label:"artikel.stelling" },
+  { veld:"vak",          label:"artikel.vak" },
+  { veld:"locatie",      label:"importMap.locatieVeld" },
+  { veld:"bestelaantal", label:"artikel.bestelaantal" },
+  { veld:"verpakking",   label:"artikel.aantalPerVerpakking" },
+  { veld:"inkoop",       label:"tabel.inkoop" },
+  { veld:"verkoop",      label:"importMap.verkoop" },
+  { veld:"btw",          label:"tabel.btw" },
+  { veld:"notitie",      label:"tabel.notitie" }
+];
+const IMPORT_SYNONIEMEN = {
+  sku:          ["sku","artikelcode","code","artikelnummer","itemcode"],
+  naam:         ["naam","omschrijving","artikelomschrijving","beschrijving","description"],
+  aantal:       ["aantal","voorraad","voorraadaantal","stock"],
+  min:          ["min","minimum","minimumvoorraad","minvoorraad"],
+  eenheid:      ["eenheid","verpakkingseenheid","unit"],
+  barcode:      ["barcode","streepjescode","ean","eancode"],
+  leverancier:  ["leverancier","leveranciernaam","supplier"],
+  magazijn:     ["magazijn","warehouse"],
+  stelling:     ["stelling","rack"],
+  vak:          ["vak","bin"],
+  locatie:      ["locatie","location"],
+  bestelaantal: ["bestelaantal"],
+  verpakking:   ["verpakking","aantalperverpakking"],
+  inkoop:       ["inkoop","inkoopprijs","kostprijs","costprice"],
+  verkoop:      ["verkoop","verkoopprijs","prijs","price","salesprice"],
+  btw:          ["btw","btwtarief","btw%","vat","vattarief"],
+  notitie:      ["notitie","notities","opmerking","memo"]
+};
+function importNormKop(h){ return String(h||"").toLowerCase().trim().replace(/[^a-z0-9%]/g,""); }
+/* Beste gok per veld op basis van de koptekst — de gebruiker kan dit altijd
+   nog aanpassen voordat er iets geïmporteerd wordt. */
+function importAutoMap(kop){
+  const koppen = kop.map(importNormKop);
+  const vind = opts => { for(const o of opts){ const i = koppen.indexOf(o); if(i > -1) return i; } return -1; };
+  const m = {};
+  IMPORT_VELDEN.forEach(v => m[v.veld] = vind(IMPORT_SYNONIEMEN[v.veld] || [v.veld]));
+  return m;
+}
+const importGetal = v => Math.max(0, Math.floor(Number(String(v||"").replace(",",".")) || 0));
+const importBedrag = v => {
+  const t = String(v||"").replace(/[€\s]/g,"").replace(",",".");
+  if(t === "") return "";
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n*100)/100 : "";
+};
+/* Eén ruwe rij (array van cellen) omzetten naar een artikel zoals
+   api/import/rijen die verwacht, aan de hand van de gekozen koppeling. */
+function importRijNaarArtikel(rij, mapping){
+  const cel = veld => {
+    const i = mapping[veld];
+    return (typeof i === "number" && i > -1 && rij[i] !== undefined) ? String(rij[i]).trim() : "";
+  };
+  const sku = cel("sku");
+  if(!sku) return null;
+  const loc = cel("locatie").split("-");
+  return {
+    sku,
+    naam:         cel("naam") || sku,
+    magazijn:     mapping.magazijn > -1 ? cel("magazijn") : (loc[0]||"").trim(),
+    stelling:     mapping.stelling > -1 ? cel("stelling") : (loc[1]||"").trim(),
+    vak:          mapping.vak      > -1 ? cel("vak")      : (loc[2]||"").trim(),
+    aantal:       importGetal(cel("aantal")),
+    min:          importGetal(cel("min")),
+    eenheid:      cel("eenheid") || vertaal("artikel.eenheidStuks"),
+    barcode:      cel("barcode"),
+    leverancier:  cel("leverancier"),
+    bestelaantal: importGetal(cel("bestelaantal")),
+    verpakking:   importGetal(cel("verpakking")),
+    notitie:      cel("notitie"),
+    inkoop:       importBedrag(cel("inkoop")),
+    verkoop:      importBedrag(cel("verkoop")),
+    btw:          [0,9,21].includes(Number(cel("btw"))) ? Number(cel("btw")) : BTW_STD
+  };
+}
+
+let importKop = [], importDataRijen = [], importMapping = {};
+
+function importMapVeldHtml(v){
+  const gekozen = importMapping[v.veld];
+  const opties = importKop.map((h,i) =>
+    `<option value="${i}"${gekozen===i?" selected":""}>${esc(h)}</option>`).join("");
+  return `<div class="inp">
+    <label>${esc(vertaal(v.label))}${v.verplicht ? " *" : ""}</label>
+    <select class="field" data-veld="${v.veld}">
+      <option value="-1"${gekozen===-1||gekozen===undefined?" selected":""}>${esc(vertaal("importMap.nietImporteren"))}</option>
+      ${opties}
+    </select>
+  </div>`;
+}
+const IMPORT_PREVIEW_KOLOMMEN = [
+  ["tabel.sku","sku"], ["tabel.naam","naam"], ["tabel.aantal","aantal"], ["tabel.locatie","_locatie"],
+  ["tabel.leverancier","leverancier"], ["tabel.inkoop","inkoop"], ["importMap.verkoop","verkoop"]
+];
+function importMapTekenPreview(){
+  const skuOk = importMapping.sku > -1, naamOk = importMapping.naam > -1;
+  $("#importMapErr").textContent = vertaal("importMap.foutSkuNaam");
+  $("#importMapErr").classList.toggle("show", !(skuOk && naamOk));
+  $("#importMapOk").disabled = !(skuOk && naamOk);
+  const bruikbaar = skuOk ? importDataRijen.map(r => importRijNaarArtikel(r, importMapping)).filter(Boolean) : [];
+  const tonen = bruikbaar.slice(0, 5);
+  $("#importMapVoorbeeldTitel").hidden = !tonen.length;
+  if(tonen.length)
+    $("#importMapVoorbeeldTitel").textContent =
+      vertaal("importMap.voorbeeldTitel", { getoond: tonen.length, aantal: bruikbaar.length });
+  const locatieVan = r => [r.magazijn, r.stelling, r.vak].filter(Boolean).join("-");
+  $("#importMapPreview").innerHTML = !tonen.length ? "" :
+    `<thead><tr>${IMPORT_PREVIEW_KOLOMMEN.map(k => `<th>${esc(vertaal(k[0]))}</th>`).join("")}</tr></thead>
+     <tbody>${tonen.map(r => `<tr>${IMPORT_PREVIEW_KOLOMMEN.map(k =>
+       `<td>${esc(k[1] === "_locatie" ? locatieVan(r) : r[k[1]])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+function importMapTeken(){
+  $("#importMapUitleg").textContent = vertaal("importMap.uitleg");
+  $("#importMapVelden").innerHTML = IMPORT_VELDEN.map(importMapVeldHtml).join("");
+  $$("#importMapVelden select").forEach(sel => sel.addEventListener("change", () => {
+    importMapping[sel.dataset.veld] = Number(sel.value);
+    importMapTekenPreview();
+  }));
+  importMapTekenPreview();
+}
+
 $("#btnImportCsv").addEventListener("click", () => $("#fileCsv").click());
 $("#fileCsv").addEventListener("change", e => {
   const f = e.target.files[0]; if(!f) return;
@@ -5713,51 +7598,27 @@ $("#fileCsv").addEventListener("change", e => {
   r.onload = () => {
     const rijen = parseCsv(r.result);
     if(rijen.length < 2) return toast(vertaal("instellingen.csvGeenRijen"), "err");
-    const kop = rijen[0].map(h => h.trim().toLowerCase());
-    const idx = n => kop.indexOf(n);
-    const iSku = idx("sku"), iNaam = idx("naam");
-    if(iSku === -1 || iNaam === -1) return toast(vertaal("instellingen.csvMistKolommen"), "err");
-    const getal = v => Math.max(0, Math.floor(Number(String(v||"").replace(",",".")) || 0));
-    const bedrag = v => {
-      const t = String(v||"").replace(/[€\s]/g,"").replace(",",".");
-      if(t === "") return "";
-      const n = Number(t);
-      return Number.isFinite(n) && n >= 0 ? Math.round(n*100)/100 : "";
-    };
-    const uit = [];
-    rijen.slice(1).forEach(rij => {
-      const sku = (rij[iSku]||"").trim();
-      if(!sku) return;
-      uit.push({
-        sku,
-        naam:        (rij[iNaam]||"").trim() || sku,
-        magazijn:    idx("magazijn") > -1 ? (rij[idx("magazijn")]||"").trim() : ((rij[idx("locatie")]||"").split("-")[0]||"").trim(),
-        stelling:    idx("stelling") > -1 ? (rij[idx("stelling")]||"").trim() : ((rij[idx("locatie")]||"").split("-")[1]||"").trim(),
-        vak:         idx("vak")      > -1 ? (rij[idx("vak")]||"").trim()      : ((rij[idx("locatie")]||"").split("-")[2]||"").trim(),
-        aantal:      getal(rij[idx("aantal")]),
-        min:         getal(rij[idx("min")]),
-        eenheid:     (rij[idx("eenheid")]||"").trim() || vertaal("artikel.eenheidStuks"),
-        barcode:     (rij[idx("barcode")]||"").trim(),
-        leverancier: (rij[idx("leverancier")]||"").trim(),
-        bestelaantal:getal(rij[idx("bestelaantal")]),
-        verpakking:  getal(rij[idx("verpakking")]),
-        inkoop:      bedrag(rij[idx("inkoop")]),
-        verkoop:     bedrag(rij[idx("verkoop")]),
-        btw:         [0,9,21].includes(Number(rij[idx("btw")])) ? Number(rij[idx("btw")]) : BTW_STD
-      });
-    });
-    if(!uit.length) return toast(vertaal("instellingen.csvGeenBruikbareRijen"), "err");
-
-    (async () => {
-      try{
-        const r = naSchrijven(await api("api/import/rijen", { method:"POST", body: { rijen: uit } }));
-        await synchroniseer();
-        toast(vertaal("instellingen.importKlaar", { nieuw: r.nieuw, bij: r.bij }), "ok", 4500);
-      }catch(ex){ meldFout(ex); }
-    })();
+    importKop = rijen[0].map(h => String(h||"").trim());
+    importDataRijen = rijen.slice(1);
+    importMapping = importAutoMap(importKop);
+    importMapTeken();
+    open_("#ovImportMap");
   };
   r.readAsText(f);
   e.target.value = "";
+});
+$("#importMapOk").addEventListener("click", () => {
+  if(!(importMapping.sku > -1 && importMapping.naam > -1)) return;
+  const uit = importDataRijen.map(r => importRijNaarArtikel(r, importMapping)).filter(Boolean);
+  if(!uit.length) return toast(vertaal("instellingen.csvGeenBruikbareRijen"), "err");
+  sluit("#ovImportMap");
+  (async () => {
+    try{
+      const r = naSchrijven(await api("api/import/rijen", { method:"POST", body: { rijen: uit } }));
+      await synchroniseer();
+      toast(vertaal("instellingen.importKlaar", { nieuw: r.nieuw, bij: r.bij }), "ok", 4500);
+    }catch(ex){ meldFout(ex); }
+  })();
 });
 
 $("#btnTemplate").addEventListener("click", () => {
@@ -5800,6 +7661,9 @@ const letter = n => String(n || "?").trim().charAt(0).toUpperCase() || "?";
 /* Wat de server bij het starten meegaf. Bewaard zodat het inlogscherm bij een
    taalwissel opnieuw getekend kan worden zonder het opnieuw op te halen. */
 let laatsteStart = null;
+/* Zodat kiesInlogNaam() kan zien wie er zonder pincode mag inloggen, zonder
+   het opnieuw bij de server te moeten opvragen. */
+let inlogGebruikers = [];
 
 function toonInlog(start, melding){
   if(start) laatsteStart = start;
@@ -5807,6 +7671,7 @@ function toonInlog(start, melding){
   el.hidden = false;
   $("#inlogMerk").textContent = (start && start.bedrijf) || "Stakkx";
   const namen = (start && Array.isArray(start.gebruikers)) ? start.gebruikers : [];
+  inlogGebruikers = namen;
 
   const eerste = namen.length === 0;
   $("#inlogEerste").hidden = !eerste;
@@ -5852,6 +7717,9 @@ function toonInlogFout(m){
 }
 
 function kiesInlogNaam(naam){
+  /* Deze collega heeft geen pincode nodig — meteen inloggen op de naam. */
+  const g = inlogGebruikers.find(x => x.naam === naam);
+  if(g && g.zonderPincode) return inloggenZonder(naam);
   inlogNaam = naam;
   pinInvoer = "";
   $("#inlogNamen").hidden = true;
@@ -5862,6 +7730,23 @@ function kiesInlogNaam(naam){
   toonInlogFout("");
   tekenPin();
   bouwPinPad();
+}
+
+/* Deze naam blijft altijd op het naamscherm (er is geen pincodescherm om een
+   foutmelding op te tonen), dus een mislukking gaat via de gewone toast. */
+async function inloggenZonder(naam){
+  if(bezigMetInloggen) return;
+  bezigMetInloggen = true;
+  try{
+    const r = await api("api/inloggen", { method:"POST", body: { naam, pincode: "" } });
+    ikBenHet = r.gebruiker;
+    await naInloggen();
+  }catch(e){
+    meldFout(e);
+    try{ toonInlog(await api("api/start")); }catch(_){}
+  }finally{
+    bezigMetInloggen = false;
+  }
 }
 
 /* Zes vakjes: vier verplicht, twee gestippeld voor wie een langere code heeft.
@@ -5978,7 +7863,7 @@ async function naInloggen(){
    systeeminstellingen op die pagina staan in een blok met .beheer-alleen en
    zijn voor een medewerker of boeker niet zichtbaar. De taal is een keuze
    van de persoon, dus die moet iedereen kunnen maken. */
-const INST_VOOR_IEDEREEN = ["account", "leveranciers", "personalisatie"];
+const INST_VOOR_IEDEREEN = ["account", "leveranciers", "bedrijven", "personalisatie"];
 function magInstSectie(naam){
   if(beheerder()) return true;
   /* Wie alleen mag boeken, ziet zijn eigen account (pincode wijzigen,
@@ -6000,6 +7885,12 @@ function pasRolToe(){
   document.documentElement.setAttribute("data-rol", rol);
   $("#btnProfiel").title = vertaal("nav.profielTitel");
   $("#boekDoor").textContent = naam;
+
+  /* Wie alleen mag boeken heeft niets te zoeken bij de kassa. De schakelaar
+     is met css al weg (prijs-alleen); stond hij er nog op, dan gaat hij hier
+     terug naar het magazijn. */
+  if(!magKassa() && KASSA_PAGINAS.includes((($(".page.active") || {}).id || "").replace("page-", "")))
+    ga("dashboard");
 
   /* menu-items die deze persoon niet mag zien, verdwijnen */
   $$(".inst-btn").forEach(b => { b.style.display = magInstSectie(b.dataset.inst) ? "" : "none"; });
@@ -6116,7 +8007,8 @@ function tekenGebruikers(){
          apostrof (O'Brien) braken anders de knoppen. */
       return `<tr>
         <td><strong>${esc(g.naam)}</strong>${ik ? ` <span class="pill ok" style="margin-left:6px">${esc(vertaal("instellingen.jij"))}</span>` : ""}
-          ${g.tijdelijk ? ` <span class="pill low" style="margin-left:6px">${esc(vertaal("instellingen.tijdelijkePincode"))}</span>` : ""}</td>
+          ${g.tijdelijk ? ` <span class="pill low" style="margin-left:6px">${esc(vertaal("instellingen.tijdelijkePincode"))}</span>` : ""}
+          ${g.zonderPincode ? ` <span class="pill low" style="margin-left:6px">${esc(vertaal("instellingen.zonderPincode"))}</span>` : ""}</td>
         <td>${esc(rolLabel(g.rol))}</td>
         <td class="num" style="color:var(--text-dim)">${n}</td>
         <td><div class="row-actions">
@@ -6125,7 +8017,10 @@ function tekenGebruikers(){
             ${["medewerker","boeker","beheerder"].map(r =>
               `<option value="${r}"${g.rol === r ? " selected" : ""}>${esc(rolLabel(r))}</option>`).join("")}
           </select>
-          <button class="btn sm gb-pin" data-naam="${esc(g.naam)}">${esc(vertaal("instellingen.pincodeWijzigen"))}</button>
+          ${g.zonderPincode
+            ? `<button class="btn sm gb-zonderpin" data-naam="${esc(g.naam)}" data-aan="0">${esc(vertaal("instellingen.pincodeVerplichten"))}</button>`
+            : `<button class="btn sm gb-pin" data-naam="${esc(g.naam)}">${esc(vertaal("instellingen.pincodeWijzigen"))}</button>
+               <button class="btn sm gb-zonderpin" data-naam="${esc(g.naam)}" data-aan="1">${esc(vertaal("instellingen.zonderPincodeZetten"))}</button>`}
           <button class="btn sm gb-hernoem" data-naam="${esc(g.naam)}">${esc(vertaal("instellingen.hernoem"))}</button>
           <button class="btn sm danger gb-weg" data-naam="${esc(g.naam)}" aria-label="${esc(vertaal("instellingen.verwijderLabel", { naam: g.naam }))}">${ico("kruis","ic-s")}</button>
         </div></td></tr>`;
@@ -6135,26 +8030,28 @@ function tekenGebruikers(){
     b.addEventListener("change", () => zetRol(b.dataset.naam, b.value)));
   lijst.querySelectorAll(".gb-pin").forEach(b =>
     b.addEventListener("click", () => nieuwePincodeVoor(b.dataset.naam)));
+  lijst.querySelectorAll(".gb-zonderpin").forEach(b =>
+    b.addEventListener("click", () => zonderPincodeVoor(b.dataset.naam, b.dataset.aan === "1")));
   lijst.querySelectorAll(".gb-hernoem").forEach(b =>
     b.addEventListener("click", () => hernoemGebruiker(b.dataset.naam)));
   lijst.querySelectorAll(".gb-weg").forEach(b =>
     b.addEventListener("click", () => verwijderGebruiker(b.dataset.naam)));
 }
 
-async function voegGebruikerToe(naam, pincode, rol){
+async function voegGebruikerToe(naam, pincode, rol, zonderPincode){
   const n = String(naam||"").trim();
   const err = $("#userErr");
   const fout = m => { err.textContent = m; err.classList.add("show"); return false; };
   err.classList.remove("show");
   if(!n) return fout(vertaal("instellingen.vulNaamIn"));
   if(n.length > 40) return fout(vertaal("instellingen.naamTeLang"));
-  if(!/^[0-9]{4,6}$/.test(String(pincode||"").trim()))
+  if(!zonderPincode && !/^[0-9]{4,6}$/.test(String(pincode||"").trim()))
     return fout(vertaal("instellingen.vulPincodeIn"));
   if(namenVanGebruikers().some(g => g.toLowerCase() === n.toLowerCase()))
     return fout(vertaal("instellingen.naamBestaatAl", { naam: n }));
   try{
     const r = naSchrijven(await api("api/gebruikers", { method:"POST",
-      body:{ naam: n, pincode: String(pincode).trim(), rol } }));
+      body:{ naam: n, pincode: zonderPincode ? "" : String(pincode).trim(), rol, zonderPincode: !!zonderPincode } }));
     db.gebruikers = r.gebruikers;
     tekenGebruikers();
     toast(vertaal("instellingen.gebruikerToegevoegd", { naam: n }), "ok");
@@ -6164,11 +8061,22 @@ async function voegGebruikerToe(naam, pincode, rol){
   }
 }
 
+function tekenNieuwPincodeVak(){
+  const zonder = $("#nieuwZonderPincode").checked;
+  $("#nieuwPincodeVak").hidden = zonder;
+  $("#nieuwPincode").disabled = zonder;
+}
+$("#nieuwZonderPincode").addEventListener("change", tekenNieuwPincodeVak);
+tekenNieuwPincodeVak();
+
 $("#btnAddUser").addEventListener("click", async () => {
-  if(await voegGebruikerToe($("#nieuwGebruiker").value, $("#nieuwPincode").value, $("#nieuwRol").value)){
+  if(await voegGebruikerToe($("#nieuwGebruiker").value, $("#nieuwPincode").value, $("#nieuwRol").value,
+                             $("#nieuwZonderPincode").checked)){
     $("#nieuwGebruiker").value = "";
     $("#nieuwPincode").value = "";
     $("#nieuwRol").value = "medewerker";
+    $("#nieuwZonderPincode").checked = false;
+    tekenNieuwPincodeVak();
   }
 });
 ["#nieuwGebruiker","#nieuwPincode"].forEach(sel => $(sel).addEventListener("keydown", e => {
@@ -6200,6 +8108,31 @@ function nieuwePincodeVoor(naam){
         melding(vertaal("instellingen.nieuwePincodeVoor", { naam }),
           `<span class="grote-code">${esc(r.pincode)}</span>
            ${esc(vertaal("instellingen.nieuwePincodeUitleg", { naam }))}`);
+      }catch(e){ meldFout(e); }
+    });
+}
+
+/* Beheerder zet per collega aan of uit dat een pincode nodig is. Aanzetten
+   (zonder pincode inloggen) betekent dat iedereen bij dit scherm daarna als
+   die collega kan inloggen, dus dat wordt eerst bevestigd. Uitzetten geeft
+   er meteen een verse tijdelijke pincode bij. */
+function zonderPincodeVoor(naam, aan){
+  bevestig(
+    vertaal(aan ? "instellingen.zonderPincodeZetten" : "instellingen.pincodeVerplichten"),
+    vertaal(aan ? "instellingen.zonderPincodeZettenVraag" : "instellingen.pincodeVerplichtenVraag", { naam }),
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/gebruikers/" + encodeURIComponent(naam) + "/zonder-pincode",
+          { method:"PUT", body:{ zonderPincode: aan } }));
+        db.gebruikers = r.gebruikers;
+        tekenGebruikers();
+        if(aan){
+          toast(vertaal("instellingen.zonderPincodeAangezet", { naam }), "ok");
+        }else{
+          melding(vertaal("instellingen.nieuwePincodeVoor", { naam }),
+            `<span class="grote-code">${esc(r.pincode)}</span>
+             ${esc(vertaal("instellingen.nieuwePincodeUitleg", { naam }))}`);
+        }
       }catch(e){ meldFout(e); }
     });
 }
@@ -6239,6 +8172,104 @@ async function verwijderGebruiker(naam){
         toast(vertaal("instellingen.gebruikerVerwijderd", { naam }), "ok");
       }catch(e){ meldFout(e); }
     });
+}
+
+/* ---------------- API-sleutels voor derde partijen (alleen beheerders) ----------------
+   Anders dan bij gebruikers is er hier geen pincode om te onthouden: de
+   ruwe sleutel bestaat maar één keer, direct na het aanmaken, en daarna
+   nooit meer — ook het scherm van een beheerder kan hem later niet
+   terughalen. Wel opgehaald: de lijst met namen, rechten en het moment van
+   aanmaken en laatst gebruikt, om te zien wat er allemaal loopt. */
+
+let apiSleutels = [];
+
+function haalApiSleutels(){
+  api("api/api-sleutels").then(r => {
+    apiSleutels = Array.isArray(r.sleutels) ? r.sleutels : [];
+    tekenApiSleutels();
+  }).catch(() => {});
+}
+
+function datumTijd(iso){
+  if(!iso) return "";
+  try{ return new Date(iso).toLocaleString(landInstelling(), { dateStyle:"medium", timeStyle:"short" }); }
+  catch(e){ return iso; }
+}
+
+function tekenApiSleutels(){
+  const lijst = $("#apiLijst");
+  if(!lijst) return;
+  if(!apiSleutels.length){
+    lijst.innerHTML = `<div class="empty" style="padding:26px 12px">
+      ${ico("etiket","ic-groot")}${esc(vertaal("instellingen.apiNogGeen"))}</div>`;
+    return;
+  }
+  lijst.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th class="nosort" scope="col">${esc(vertaal("tabel.naam"))}</th>
+      <th class="nosort" scope="col">${esc(vertaal("instellingen.apiRechten"))}</th>
+      <th class="nosort" scope="col">${esc(vertaal("instellingen.apiAangemaakt"))}</th>
+      <th class="nosort" scope="col">${esc(vertaal("instellingen.apiLaatstGebruikt"))}</th>
+      <th class="nosort" scope="col"></th>
+    </tr></thead>
+    <tbody>${apiSleutels.map(s => `<tr>
+      <td><strong>${esc(s.naam)}</strong> <span class="mono" style="color:var(--text-dim)">${esc(s.voorvoegsel)}…</span></td>
+      <td>${s.schrijven
+          ? `<span class="pill ok">${esc(vertaal("instellingen.apiRechtenSchrijven"))}</span>`
+          : `<span class="pill archief">${esc(vertaal("instellingen.apiRechtenLezen"))}</span>`}</td>
+      <td style="color:var(--text-dim)">${esc(datumTijd(s.aangemaakt))}</td>
+      <td style="color:var(--text-dim)">${s.laatstGebruikt ? esc(datumTijd(s.laatstGebruikt)) : esc(vertaal("instellingen.apiNooitGebruikt"))}</td>
+      <td><button class="btn sm danger api-weg" data-id="${esc(s.id)}" data-naam="${esc(s.naam)}"
+            aria-label="${esc(vertaal("instellingen.apiIntrekkenLabel", { naam: s.naam }))}">${ico("kruis","ic-s")}</button></td>
+    </tr>`).join("")}</tbody></table></div>`;
+
+  lijst.querySelectorAll(".api-weg").forEach(b =>
+    b.addEventListener("click", () => intrekkenApiSleutel(b.dataset.id, b.dataset.naam)));
+}
+
+$("#btnAddApiSleutel").addEventListener("click", async () => {
+  const naam = $("#nieuweApiNaam").value.trim();
+  const err = $("#apiErr");
+  err.classList.remove("show");
+  if(!naam){
+    err.textContent = vertaal("instellingen.vulNaamIn");
+    err.classList.add("show");
+    return;
+  }
+  try{
+    const r = await api("api/api-sleutels", { method:"POST",
+      body:{ naam, schrijven: $("#nieuweApiSchrijven").checked } });
+    apiSleutels = r.sleutels;
+    tekenApiSleutels();
+    $("#nieuweApiNaam").value = "";
+    $("#nieuweApiSchrijven").checked = false;
+    melding(vertaal("instellingen.apiSleutelGemaaktTitel"), `
+      <p>${esc(vertaal("instellingen.apiSleutelGemaaktUitleg", { naam }))}</p>
+      <div class="mono" id="apiNieuweSleutel" style="background:var(--surface-2);border-radius:8px;
+        padding:10px 12px;margin:10px 0;word-break:break-all;user-select:all">${esc(r.sleutel)}</div>
+      <button class="btn primary" id="btnApiKopieer" type="button">${esc(vertaal("instellingen.apiKopieren"))}</button>`);
+    $("#btnApiKopieer").addEventListener("click", () => {
+      kopieerNaarKlembord(r.sleutel);
+      toast(vertaal("instellingen.apiGekopieerd"), "ok");
+    });
+  }catch(e){
+    err.textContent = e.message;
+    err.classList.add("show");
+  }
+});
+$("#nieuweApiNaam").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); $("#btnAddApiSleutel").click(); }
+});
+
+function intrekkenApiSleutel(id, naam){
+  bevestig(vertaal("instellingen.apiIntrekken"), vertaal("instellingen.apiIntrekkenVraag", { naam }), async () => {
+    try{
+      const r = await api("api/api-sleutels/" + encodeURIComponent(id), { method:"DELETE" });
+      apiSleutels = r.sleutels;
+      tekenApiSleutels();
+      toast(vertaal("instellingen.apiIngetrokken", { naam }), "ok");
+    }catch(e){ meldFout(e); }
+  });
 }
 
 /* ---------------- Leveranciers ----------------
@@ -6400,6 +8431,117 @@ function tekenLeveranciers(){
     </tr>`).join("")}</tbody></table></div>`;
   vak.querySelectorAll(".lev-bewerk").forEach(b =>
     b.addEventListener("click", () => openLeverancier(b.dataset.id)));
+}
+
+/* ---------------- Bedrijven (zakelijke klanten) ---------------- */
+
+function bedrijfVan(id){ return db.bedrijven.find(b => b.id === id) || null; }
+
+function vulBedrijfSelect(sel, gekozen){
+  const el = $(sel);
+  if(!el) return;
+  el.innerHTML = `<option value="">${esc(vertaal("bedrijf.geenGekozen"))}</option>` +
+    db.bedrijven.map(b => `<option value="${esc(b.id)}">${esc(b.naam)}</option>`).join("");
+  el.value = gekozen && db.bedrijven.some(b => b.id === gekozen) ? gekozen : "";
+}
+
+function openBedrijf(id){
+  const b = id ? bedrijfVan(id) : null;
+  $("#bedrTitel").textContent = vertaal(b ? "bedrijf.bewerken" : "bedrijf.nieuw");
+  $("#bedrId").value       = b ? b.id : "";
+  $("#bedrNaam").value     = b ? b.naam : "";
+  $("#bedrContact").value  = b ? b.contactpersoon : "";
+  $("#bedrEmail").value    = b ? b.email : "";
+  $("#bedrTel").value      = b ? b.telefoon : "";
+  $("#bedrAdres").value    = b ? b.adres : "";
+  $("#bedrKvk").value      = b ? b.kvkNummer : "";
+  $("#bedrBtw").value      = b ? b.btwNummer : "";
+  $("#bedrNotitie").value  = b ? b.notitie : "";
+  $("#bedrErr").classList.remove("show");
+  $("#bedrWeg").style.display = b && beheerder() ? "" : "none";
+  open_("#ovBedrijf");
+  focusStraks("#bedrNaam");
+}
+
+$("#bedrOk").addEventListener("click", async () => {
+  const err = $("#bedrErr");
+  const fout = m => { err.textContent = m; err.classList.add("show"); };
+  err.classList.remove("show");
+  const id = $("#bedrId").value;
+  const body = {
+    naam:           $("#bedrNaam").value.trim(),
+    contactpersoon: $("#bedrContact").value.trim(),
+    email:          $("#bedrEmail").value.trim(),
+    telefoon:       $("#bedrTel").value.trim(),
+    adres:          $("#bedrAdres").value.trim(),
+    kvkNummer:      $("#bedrKvk").value.trim(),
+    btwNummer:      $("#bedrBtw").value.trim(),
+    notitie:        $("#bedrNotitie").value.trim()
+  };
+  if(!body.naam) return fout(vertaal("instellingen.vulNaamIn"));
+  try{
+    const r = naSchrijven(await api(id ? "api/bedrijven/" + encodeURIComponent(id) : "api/bedrijven",
+      { method: id ? "PUT" : "POST", body }));
+    db.bedrijven = r.bedrijven;
+    sluit("#ovBedrijf");
+    if($("#ovAfrekenen").classList.contains("open")){
+      vulBedrijfSelect("#afBedrijf", r.bedrijf.id);
+    }
+    tekenBedrijven();
+    await synchroniseer();
+    toast(id ? vertaal("bedrijf.bijgewerkt")
+             : vertaal("bedrijf.toegevoegd", { naam: r.bedrijf.naam }), "ok");
+  }catch(e){ fout(e.message); }
+});
+
+$("#bedrWeg").addEventListener("click", () => {
+  const id = $("#bedrId").value;
+  const b = bedrijfVan(id);
+  if(!b) return;
+  sluit("#ovBedrijf");
+  bevestig(vertaal("bedrijf.verwijderen"),
+    vertaal("bedrijf.verwijderenVraag", { naam: b.naam }) +
+    (b.verkopen ? " " + vertaalAantal("bedrijf.hangenVerkopenAan", b.verkopen) : ""),
+    async () => {
+      try{
+        const r = naSchrijven(await api("api/bedrijven/" + encodeURIComponent(id), { method:"DELETE" }));
+        db.bedrijven = r.bedrijven;
+        tekenBedrijven();
+        toast(vertaal("bedrijf.verwijderd", { naam: b.naam }), "ok");
+      }catch(e){ meldFout(e); }
+    });
+});
+
+$("#btnNieuwBedrijf").addEventListener("click", () => openBedrijf(null));
+
+function tekenBedrijven(){
+  const vak = $("#bedrLijst");
+  if(!vak) return;
+  if(!db.bedrijven.length){
+    vak.innerHTML = `<div class="empty" style="padding:26px 12px">${ico("leveranciers","ic-groot")}
+      ${esc(vertaal("bedrijf.nogGeen"))}</div>`;
+    return;
+  }
+  vak.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th class="nosort" scope="col">${esc(vertaal("tabel.naam"))}</th><th class="nosort" scope="col">${esc(vertaal("leverancier.contact"))}</th>
+      <th class="nosort" scope="col">${esc(vertaal("leverancier.emailKort"))}</th><th class="nosort" scope="col">${esc(vertaal("bedrijf.btw"))}</th>
+      <th class="nosort num" scope="col">${esc(vertaal("verkopen.titel"))}</th><th class="nosort" scope="col"></th>
+    </tr></thead>
+    <tbody>${db.bedrijven.map(b => `<tr data-bedrijf="${esc(b.id)}">
+      <td><strong>${esc(b.naam)}</strong>${b.kvkNummer
+        ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(vertaal("bedrijf.kvkKort", { nummer: b.kvkNummer }))}</div>` : ""}</td>
+      <td style="color:var(--text-dim)">${esc(b.contactpersoon || "—")}${
+        b.telefoon ? `<div style="font-size:12px">${esc(b.telefoon)}</div>` : ""}</td>
+      <td style="color:var(--text-dim)">${esc(b.email || "—")}</td>
+      <td class="mono" style="color:var(--text-dim)">${esc(b.btwNummer || "—")}</td>
+      <td class="num" style="color:var(--text-dim)">${b.verkopen || 0}</td>
+      <td><div class="row-actions">
+        <button class="btn sm bedr-bewerk" data-id="${esc(b.id)}">${esc(vertaal("algemeen.bewerken"))}</button>
+      </div></td>
+    </tr>`).join("")}</tbody></table></div>`;
+  vak.querySelectorAll(".bedr-bewerk").forEach(b =>
+    b.addEventListener("click", () => openBedrijf(b.dataset.id)));
 }
 
 /* ---------------- Meldingen ----------------
@@ -6601,6 +8743,11 @@ function vulInstFormulier(){
   $$('input[name="bestelExport"]').forEach(r => r.checked = (r.value === (i.bestelExport ? "aan" : "uit")));
   $("#setBestelTijd").value = i.bestelExportTijd || STD_INST.bestelExportTijd;
   $("#setWebhook").value    = i.webhook || "";
+  $("#setBonKop").value   = i.bonKop === STD_INST.bonKop ? "" : (i.bonKop||"");
+  $("#setBonVoet").value  = i.bonVoet === STD_INST.bonVoet ? "" : (i.bonVoet||"");
+  $("#setBedrijfAdres").value = i.bedrijfAdres || "";
+  $("#setBedrijfKvk").value   = i.bedrijfKvk || "";
+  $("#setBedrijfBtw").value   = i.bedrijfBtw || "";
   $("#bestelLink").textContent = location.origin + "/bestellijst";
   tekenMeldingUitleg();
   kleurKeuze = i.accent || STD_INST.accent;
@@ -6615,6 +8762,37 @@ function tekenSkuVoorbeeld(){
   $("#skuVoorbeeld").textContent = basis ? pre + basis : vrijeSku(pre);
 }
 ["#setPrefix","#setStart"].forEach(s => $(s).addEventListener("input", tekenSkuVoorbeeld));
+
+/* Toggle voor automatische nummering */
+const autoNummeringToggle = $("#autoNummeringAan");
+const nummeringInstellingen = $("#nummeringInstellingen");
+
+// Laad opgeslagen instelling
+const savedAutoNummering = localStorage.getItem("autoNummeringAan");
+if (autoNummeringToggle && savedAutoNummering !== null) {
+  autoNummeringToggle.checked = savedAutoNummering === "true";
+  if (nummeringInstellingen) {
+    nummeringInstellingen.style.display = autoNummeringToggle.checked ? "block" : "none";
+  }
+}
+
+// Event listener voor toggle
+if (autoNummeringToggle) {
+  autoNummeringToggle.addEventListener("change", () => {
+    if (nummeringInstellingen) {
+      nummeringInstellingen.style.display = autoNummeringToggle.checked ? "block" : "none";
+    }
+    localStorage.setItem("autoNummeringAan", autoNummeringToggle.checked);
+  });
+}
+
+// Standaard: automatische nummering uit (als niet opgeslagen)
+if (savedAutoNummering === null && autoNummeringToggle) {
+  autoNummeringToggle.checked = false;
+  if (nummeringInstellingen) {
+    nummeringInstellingen.style.display = "none";
+  }
+}
 
 /* De teller met de hand goedzetten. Bewust achter een uitklapper en met een
    waarschuwing: het kan dubbele artikelnummers opleveren. */
@@ -6659,7 +8837,12 @@ $("#btnInstOpslaan").addEventListener("click", async () => {
     lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak,
     sessieUren: Number($("#setSessie").value) || STD_INST.sessieUren,
     bestelExport: !!db.inst.bestelExport,
-    bestelExportTijd: db.inst.bestelExportTijd || STD_INST.bestelExportTijd
+    bestelExportTijd: db.inst.bestelExportTijd || STD_INST.bestelExportTijd,
+    bonKop:     $("#setBonKop").value.trim() || STD_INST.bonKop,
+    bonVoet:    $("#setBonVoet").value.trim() || STD_INST.bonVoet,
+    bedrijfAdres: $("#setBedrijfAdres").value.trim(),
+    bedrijfKvk:   $("#setBedrijfKvk").value.trim(),
+    bedrijfBtw:   $("#setBedrijfBtw").value.trim()
   };
   // leeg ondertitelveld betekent: verbergen
   if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";
@@ -6708,6 +8891,9 @@ async function wisGegevens(wat, melding){
 $("#btnWisHist").addEventListener("click", () => bevestig(vertaal("instellingen.historieWissen"),
   vertaal("instellingen.historieWissenVraag", { aantal: getalLos(db.mutatiesTotaal) }),
   () => wisGegevens("historie", vertaal("instellingen.historieGewist"))));
+$("#btnWisKassa").addEventListener("click", () => bevestig(vertaal("instellingen.kassaWissen"),
+  vertaal("instellingen.kassaWissenVraag"),
+  () => wisGegevens("kassa", vertaal("instellingen.kassaGewist"))));
 $("#btnWisAlles").addEventListener("click", () => bevestig(vertaal("instellingen.allesWissen"),
   vertaal("instellingen.allesWissenVraag"),
   () => wisGegevens("alles", vertaal("instellingen.allesGewist"))));
@@ -6730,6 +8916,8 @@ function alles(){
   if(p === "page-bestellijst")  tekenBestel();
   if(p === "page-historie")     tekenHist();
   if(p === "page-boeken"){ tekenBoekSnel(); tekenBoekRecent(); }
+  if(p === "page-kassa")        tekenKassa();
+  if(p === "page-verkopen")     haalVerkopen();
   if(p === "page-instellingen") tekenWisSub();
 }
 

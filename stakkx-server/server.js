@@ -112,12 +112,15 @@ function alleenBeheerder(p, m){
   if(p === "/api/bestellijst/nu") return true;
   if(p === "/api/webhook/test") return true;
   if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
+  if(p.startsWith("/api/api-sleutels")) return true;
   /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
   if(p === "/api/artikelen/verwijder") return true;
   /* leveranciers aanmaken en bijwerken hoort bij het gewone werk;
      weggooien niet */
   if(p.startsWith("/api/leveranciers") && m === "DELETE") return true;
+  /* zelfde voor bedrijven */
+  if(p.startsWith("/api/bedrijven") && m === "DELETE") return true;
   return false;
 }
 
@@ -138,6 +141,9 @@ const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/te
 
 function nietVoorBoeker(p, m){
   if(BOEKER_MAG_NIET_LEZEN.has(p)) return true;
+  /* De kassa gaat over geld en is dus helemaal dicht — ook het lezen van de
+     bonnen, dat anders onder de GET-regel hieronder door zou glippen. */
+  if(p.startsWith("/api/verkopen")) return true;
   if(p.startsWith("/api/backup")) return true;
   if(m === "GET" || m === "HEAD") return false;
   return !BOEKER_MAG_SCHRIJVEN.has(p);
@@ -283,6 +289,81 @@ function bestand(res, naam){
   });
 }
 
+/* ---------------- API voor derde partijen (v1) ----------------
+   Een eigen, kleine deur naast de app: een webshop, boekhoudpakket of
+   eigen script logt niet in als collega, maar stuurt een sleutel mee. Zo'n
+   sleutel verloopt niet vanzelf (er zit niemand achter een scherm die na
+   een paar uur opnieuw moet inloggen) — intrekken bij Instellingen is de
+   enige manier om hem stop te zetten.
+
+   Bewust een kleine, eigen vorm van het artikel in plaats van precies wat
+   het scherm ziet: verandert er iets aan hoe de app zelf artikelen
+   opslaat, dan hoeft dat niet meteen het contract met een derde partij te
+   raken. Prijzen zitten er niet in — een sleutel is voor voorraad, niet
+   voor de boekhouding. */
+
+function apiSleutelUitHeader(req){
+  const auth = String(req.headers["authorization"] || "");
+  const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+  if(m) return m[1].trim();
+  return String(req.headers["x-api-key"] || "").trim();
+}
+
+function v1Artikel(a){
+  return {
+    id: a.id, sku: a.sku, naam: a.naam, barcode: a.barcode,
+    magazijn: a.magazijn, stelling: a.stelling, vak: a.vak,
+    aantal: a.aantal, min: a.min, eenheid: a.eenheid,
+    leverancier: a.leverancier, bestelaantal: a.bestelaantal, verpakking: a.verpakking,
+    gearchiveerd: a.gearchiveerd
+  };
+}
+
+function v1VindArtikel(zoek){
+  const w = String(zoek || "").trim().toLowerCase();
+  if(!w) return null;
+  return db.artikelen().find(a =>
+    a.id === zoek || a.sku.toLowerCase() === w || (a.barcode && a.barcode.toLowerCase() === w)) || null;
+}
+
+async function routeV1(req, res, url, p, m){
+  const wie = db.apiWie(apiSleutelUitHeader(req));
+  if(!wie)
+    return stuur(res, 401, { fout:
+      "Ongeldige of ontbrekende API-sleutel. Stuur hem mee als 'Authorization: Bearer <sleutel>'." });
+
+  const deel = n => decodeURIComponent(p.split("/")[n] || "");
+
+  if(p === "/api/v1/artikelen" && m === "GET")
+    return stuur(res, 200, { artikelen: db.artikelen().filter(a => !a.gearchiveerd).map(v1Artikel) });
+
+  if(/^\/api\/v1\/artikelen\/[^/]+$/.test(p) && m === "GET"){
+    const a = v1VindArtikel(deel(4));
+    if(!a) return stuur(res, 404, { fout: "Geen artikel met die SKU of barcode." });
+    return stuur(res, 200, v1Artikel(a));
+  }
+
+  if(p === "/api/v1/bestellijst" && m === "GET")
+    return stuur(res, 200, { bestellijst: db.bestellijst() });
+
+  if(p === "/api/v1/boekingen" && m === "POST"){
+    if(!wie.schrijven)
+      return stuur(res, 403, { fout: "Deze sleutel mag alleen lezen, niet boeken." });
+    const body = await lees(req);
+    const a = v1VindArtikel(body.sku || body.barcode || body.artikelId);
+    if(!a) throw new db.Fout("Geef sku, barcode of artikelId van een bestaand artikel op.", 404, "sku");
+    const uit = db.boek({
+      artikelId: a.id, type: body.type, aantal: body.aantal, verpakkingen: body.verpakkingen,
+      naarLocatie: body.naarLocatie, notitie: body.notitie, door: `API: ${wie.naam}`
+    });
+    meld();
+    webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});
+    return stuur(res, 200, { artikel: v1Artikel(uit.artikel), mutatie: uit.mutatie });
+  }
+
+  return stuur(res, 404, { fout: "Onbekend adres." });
+}
+
 /* ---------------- Routes ---------------- */
 
 async function route(req, res, url){
@@ -293,6 +374,11 @@ async function route(req, res, url){
   /* --- app zelf: het scherm mag geladen worden, daarin staat het inlogscherm --- */
   if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
   if(!p.startsWith("/api/") && p !== "/bestellijst") return bestand(res, p.slice(1));
+
+  /* Third-party services komen hier binnen met een eigen sleutel, niet met
+     het sessiekoekje van een collega achter het scherm. Eigen weg, eigen
+     regels — zie routeV1 hieronder. */
+  if(p.startsWith("/api/v1/")) return routeV1(req, res, url, p, m);
 
   /* --- wie is dit? --- */
   const token = koekjes(req)[KOEKJE] || "";
@@ -380,7 +466,11 @@ async function route(req, res, url){
   /* --- lezen --- */
   if(p === "/api/state" && m === "GET"){
     const st = db.state();
-    if(!db.magPrijzen(wie.rol)) st.artikelen = st.artikelen.map(zonderPrijzen);
+    if(!db.magPrijzen(wie.rol)){
+      st.artikelen = st.artikelen.map(zonderPrijzen);
+      st.kassaTop = [];                 // de kassa bestaat niet voor een boeker
+      st.bedrijven = [];                 // net zomin als de zakelijke kant ervan
+    }
     return stuur(res, 200, st);
   }
   if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: db.versie() });
@@ -507,6 +597,24 @@ async function route(req, res, url){
     return stuur(res, 200, { leveranciers: lijst, versie: db.versie() });
   }
 
+  if(p === "/api/bedrijven" && m === "POST"){
+    const b = db.nieuwBedrijf(await lees(req));
+    meld();
+    return stuur(res, 200, { bedrijf: b, bedrijven: db.bedrijven(), versie: db.versie() });
+  }
+
+  if(/^\/api\/bedrijven\/[^/]+$/.test(p) && m === "PUT"){
+    const b = db.wijzigBedrijf(deel(3), await lees(req));
+    meld();
+    return stuur(res, 200, { bedrijf: b, bedrijven: db.bedrijven(), versie: db.versie() });
+  }
+
+  if(/^\/api\/bedrijven\/[^/]+$/.test(p) && m === "DELETE"){
+    const lijst = db.verwijderBedrijf(deel(3));
+    meld();
+    return stuur(res, 200, { bedrijven: lijst, versie: db.versie() });
+  }
+
   /* Archiveren mag iedereen die is ingelogd: het is geen verlies van gegevens,
      alleen opruimen. Terugzetten kan altijd. */
   if(p === "/api/artikelen/archiveren" && m === "POST"){
@@ -533,6 +641,46 @@ async function route(req, res, url){
     return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
   }
 
+  /* --- kassa ---
+     van en tot zijn tijdstippen (ISO). Het scherm rekent de gekozen dag
+     daarnaar om, zodat een bon van half één 's nachts op de juiste dag valt
+     ook al staat de tijd in de database in UTC. */
+  if(p === "/api/verkopen" && m === "GET"){
+    const v = url.searchParams;
+    const bereik = { van: v.get("van"), tot: v.get("tot") };
+    const openstaand = v.get("openstaand") === "1";
+    return stuur(res, 200, {
+      verkopen: db.verkopen(Object.assign({ limiet: v.get("limiet"), openstaand }, bereik)),
+      totalen:  db.verkoopTotalen(bereik)
+    });
+  }
+
+  if(p === "/api/verkopen" && m === "POST"){
+    const uit = db.nieuweVerkoop(Object.assign(await lees(req), { door: wie.naam }));
+    meld();
+    /* Een verkoop kan het laatste stuk van de plank halen; dan hoort de
+       melding net zo goed te vertrekken als bij een gewone uitboeking. */
+    for(const mut of uit.mutaties || []){
+      const a = mut.artikelId ? db.artikel(mut.artikelId) : null;
+      if(a) webhook.bijBoeking(a, mut).catch(() => {});
+    }
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  if(/^\/api\/verkopen\/[^/]+\/retour$/.test(p) && m === "POST"){
+    const { notitie } = await lees(req);
+    const uit = db.retourneerVerkoop(deel(3), { door: wie.naam, notitie });
+    meld();
+    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+  }
+
+  /* Een bon die op rekening ging (weer) op betaald zetten. */
+  if(/^\/api\/verkopen\/[^/]+\/betaald$/.test(p) && (m === "POST" || m === "DELETE")){
+    const uit = db.zetVerkoopBetaald(deel(3), m === "POST", wie.naam);
+    meld();
+    return stuur(res, 200, { verkoop: uit, versie: db.versie() });
+  }
+
   /* Het webhook-adres uitproberen vanuit de instellingen. Het adres uit het
      verzoek wordt gebruikt, zodat je kunt testen voordat je opslaat. */
   if(p === "/api/webhook/test" && m === "POST"){
@@ -552,8 +700,8 @@ async function route(req, res, url){
   }
 
   if(p === "/api/gebruikers" && m === "POST"){
-    const { naam, pincode, rol } = await lees(req);
-    const lijst = db.voegGebruikerToe(naam, pincode, rol);
+    const { naam, pincode, rol, zonderPincode } = await lees(req);
+    const lijst = db.voegGebruikerToe(naam, pincode, rol, zonderPincode);
     meld();
     return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
   }
@@ -585,11 +733,35 @@ async function route(req, res, url){
     return stuur(res, 200, { gebruikers: db.gebruikers(), pincode: code, versie: db.versie() });
   }
 
+  /* Beheerder zet aan of uit dat iemand zonder pincode mag inloggen. Uitzetten
+     geeft er, net als hierboven, een verse tijdelijke pincode bij terug. */
+  if(/^\/api\/gebruikers\/[^/]+\/zonder-pincode$/.test(p) && m === "PUT"){
+    const { zonderPincode } = await lees(req);
+    const uit = db.zetZonderPincode(deel(3), zonderPincode);
+    meld();
+    return stuur(res, 200, { gebruikers: uit.gebruikers, pincode: uit.pincode, versie: db.versie() });
+  }
+
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "DELETE"){
     const lijst = db.verwijderGebruiker(deel(3));
     meld();
     return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
   }
+
+  /* --- API-sleutels voor derde partijen (beheer, niet de sleutel zelf gebruiken) --- */
+  if(p === "/api/api-sleutels" && m === "GET")
+    return stuur(res, 200, { sleutels: db.apiSleutels() });
+
+  if(p === "/api/api-sleutels" && m === "POST"){
+    const { naam, schrijven } = await lees(req);
+    const uit = db.nieuweApiSleutel(naam, schrijven, wie.naam);
+    /* De ruwe sleutel komt hier één keer mee terug — de app moet hem nu tonen,
+       want opnieuw opvragen kan niet meer. */
+    return stuur(res, 200, { sleutel: uit.sleutel, record: uit.record, sleutels: db.apiSleutels() });
+  }
+
+  if(/^\/api\/api-sleutels\/[^/]+$/.test(p) && m === "DELETE")
+    return stuur(res, 200, { sleutels: db.verwijderApiSleutel(deel(3)) });
 
   if(p === "/api/volgnr" && m === "POST"){
     const { volgend } = await lees(req);

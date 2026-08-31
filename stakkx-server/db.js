@@ -30,7 +30,21 @@ const STD_INST = {
   sessieUren: 8,           // na hoeveel uur zonder werken je opnieuw moet inloggen
   bestelExport: false,     // elke dag een bestellijst-bestand wegschrijven?
   bestelExportTijd: "07:30",
-  webhook: ""              // adres dat een POST krijgt als iets onder het minimum zakt
+  webhook: "",             // adres dat een POST krijgt als iets onder het minimum zakt
+  bonKop: "",
+  bonVoet: "Bedankt en tot ziens",
+  bonBtwLabel: "Btw",
+  bonSubtotaalLabel: "Subtotaal (excl. btw)",
+  bonTotaalLabel: "Totaal",
+  bonKortingLabel: "Korting",
+  bonBetaaldLabel: "Betaald met",
+  bonOntvangenLabel: "Ontvangen",
+  bonWisselgeldLabel: "Wisselgeld",
+  bonAangeslagenLabel: "Aangeslagen door",
+  /* Eigen gegevens voor op de factuur bij een zakelijke aankoop. */
+  bedrijfAdres: "",
+  bedrijfKvk: "",
+  bedrijfBtw: ""
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -319,6 +333,123 @@ const MIGRATIES = [
          Leeg betekent "nog niet gekozen" en valt terug op het Nederlands —
          zo verandert er niets voor wie er al mee werkte. */
       kolomErbij("gebruikers", "taal", "taal TEXT NOT NULL DEFAULT ''");
+    }
+  },
+  {
+    v: 10,
+    naam: "kassa: bonnen en bonregels",
+    doe(){
+      /* De bon bewaart de prijzen van het moment van verkopen. Verandert de
+         verkoopprijs van een artikel morgen, dan blijft de bon van vandaag
+         kloppen — en de dagomzet dus ook. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS verkopen (
+          id          TEXT PRIMARY KEY,
+          nr          INTEGER NOT NULL DEFAULT 0,
+          tijd        TEXT NOT NULL DEFAULT '',
+          door        TEXT NOT NULL DEFAULT '',
+          betaalwijze TEXT NOT NULL DEFAULT 'contant',
+          subtotaal   REAL NOT NULL DEFAULT 0,   -- exclusief btw, na korting
+          btw         REAL NOT NULL DEFAULT 0,   -- btw-bedrag, na korting
+          korting     REAL NOT NULL DEFAULT 0,   -- inclusief btw
+          totaal      REAL NOT NULL DEFAULT 0,   -- wat er betaald is (incl. btw)
+          gegeven     REAL,                      -- contant meegekregen
+          wisselgeld  REAL,
+          klant       TEXT NOT NULL DEFAULT '',
+          notitie     TEXT NOT NULL DEFAULT '',
+          soort       TEXT NOT NULL DEFAULT 'verkoop',   -- verkoop of retour
+          retour_van  TEXT                       -- bij een retour: de oorspronkelijke bon
+        );
+        CREATE INDEX IF NOT EXISTS ix_verk_tijd   ON verkopen(tijd DESC);
+        CREATE INDEX IF NOT EXISTS ix_verk_retour ON verkopen(retour_van);
+
+        CREATE TABLE IF NOT EXISTS verkoopregels (
+          id         TEXT PRIMARY KEY,
+          verkoop_id TEXT NOT NULL REFERENCES verkopen(id) ON DELETE CASCADE,
+          artikel_id TEXT,
+          sku        TEXT NOT NULL DEFAULT '',
+          naam       TEXT NOT NULL DEFAULT '',
+          aantal     INTEGER NOT NULL DEFAULT 0,
+          eenheid    TEXT NOT NULL DEFAULT '',
+          prijs      REAL NOT NULL DEFAULT 0,    -- stuksprijs exclusief btw
+          btw        INTEGER NOT NULL DEFAULT 21,
+          regel      REAL NOT NULL DEFAULT 0     -- aantal x prijs, exclusief btw
+        );
+        CREATE INDEX IF NOT EXISTS ix_verkregel_bon ON verkoopregels(verkoop_id);
+        CREATE INDEX IF NOT EXISTS ix_verkregel_art ON verkoopregels(artikel_id);
+      `);
+      if(meta("verkoopnr") === null) zetMeta("verkoopnr", "0");
+    }
+  },
+  {
+    v: 11,
+    naam: "bedrijven en zakelijke aankopen (ook op rekening)",
+    doe(){
+      /* Zelfde opzet als leveranciers: een los adresboek, geen tekstveld. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS bedrijven (
+          id             TEXT PRIMARY KEY,
+          naam           TEXT NOT NULL,
+          contactpersoon TEXT NOT NULL DEFAULT '',
+          email          TEXT NOT NULL DEFAULT '',
+          telefoon       TEXT NOT NULL DEFAULT '',
+          adres          TEXT NOT NULL DEFAULT '',
+          kvkNummer      TEXT NOT NULL DEFAULT '',
+          btwNummer      TEXT NOT NULL DEFAULT '',
+          notitie        TEXT NOT NULL DEFAULT '',
+          aangemaakt     TEXT NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bedr_naam ON bedrijven(lower(trim(naam)));
+      `);
+
+      /* Een zakelijke bon bewaart een momentopname van het bedrijf — verandert
+         het adres van het bedrijf morgen, dan blijft de factuur van vandaag
+         kloppen, net als bij de prijzen op een gewone bon. Daarnaast houdt
+         "betaald" bij of een bon die op rekening ging al is voldaan; een
+         bestaande bon is altijd al betaald (die is immers contant of pin). */
+      kolomErbij("verkopen", "bedrijf_id",     "bedrijf_id TEXT");
+      kolomErbij("verkopen", "bedrijf_naam",   "bedrijf_naam TEXT NOT NULL DEFAULT ''");
+      kolomErbij("verkopen", "bedrijf_adres",  "bedrijf_adres TEXT NOT NULL DEFAULT ''");
+      kolomErbij("verkopen", "bedrijf_kvk",    "bedrijf_kvk TEXT NOT NULL DEFAULT ''");
+      kolomErbij("verkopen", "bedrijf_btw",    "bedrijf_btw TEXT NOT NULL DEFAULT ''");
+      kolomErbij("verkopen", "betaald",        "betaald INTEGER NOT NULL DEFAULT 1");
+      kolomErbij("verkopen", "betaald_tijd",   "betaald_tijd TEXT");
+      kolomErbij("verkopen", "betaald_door",   "betaald_door TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_bedrijf ON verkopen(bedrijf_id)");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_openstaand ON verkopen(betaalwijze, betaald)");
+    }
+  },
+  {
+    v: 12,
+    naam: "inloggen zonder pincode (per gebruiker)",
+    doe(){
+      /* Een beheerder kan dit per collega aanzetten: die logt dan in door
+         gewoon zijn naam aan te klikken, zonder pincode. Handig voor een
+         gedeeld toestel op de vloer; het blijft per persoon een bewuste keuze. */
+      kolomErbij("gebruikers", "zonder_pincode", "zonder_pincode INTEGER NOT NULL DEFAULT 0");
+    }
+  },
+  {
+    v: 13,
+    naam: "API-sleutels voor derde partijen",
+    doe(){
+      /* Een derde partij (webshop, boekhouding, ...) krijgt geen naam en
+         pincode, maar één lange sleutel. Alleen de hash staat in de database
+         — precies zoals bij een pincode kan niemand, ook een beheerder niet,
+         een uitgegeven sleutel achteraf nog aflezen. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS api_sleutels (
+          id              TEXT PRIMARY KEY,
+          naam            TEXT NOT NULL,
+          sleutel_hash    TEXT NOT NULL,
+          voorvoegsel     TEXT NOT NULL DEFAULT '',
+          schrijven       INTEGER NOT NULL DEFAULT 0,
+          aangemaakt      TEXT NOT NULL DEFAULT '',
+          aangemaakt_door TEXT NOT NULL DEFAULT '',
+          laatst_gebruikt TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_apisleutel_hash ON api_sleutels(sleutel_hash);
+      `);
     }
   }
 ];
@@ -809,6 +940,94 @@ function bepaalLeverancier(v){
   const nieuw = uid();
   db.prepare("INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)").run(nieuw, naam, nu());
   return { id: nieuw, naam };
+}
+
+/* ---------------- Bedrijven (zakelijke klanten) ----------------
+   Een bedrijf is een adresboek, net als een leverancier — alleen aan de
+   verkoopkant. Bij het afrekenen kies je een bedrijf uit deze lijst; de
+   naam/adres/KVK/btw van dat moment gaan als momentopname op de bon mee. */
+
+function rijNaarBedrijf(r){
+  return {
+    id: r.id, naam: r.naam, contactpersoon: r.contactpersoon || "",
+    email: r.email || "", telefoon: r.telefoon || "", adres: r.adres || "",
+    kvkNummer: r.kvkNummer || "", btwNummer: r.btwNummer || "", notitie: r.notitie || "",
+    aangemaakt: r.aangemaakt || "",
+    verkopen: r.n === undefined ? undefined : Number(r.n) || 0
+  };
+}
+
+function bedrijven(){
+  return db.prepare(
+    `SELECT b.*, (SELECT count(*) FROM verkopen v WHERE v.bedrijf_id = b.id) n
+     FROM bedrijven b ORDER BY lower(b.naam)`).all().map(rijNaarBedrijf);
+}
+
+function bedrijf(id){
+  const r = db.prepare("SELECT * FROM bedrijven WHERE id = ?").get(tekst(id));
+  return r ? rijNaarBedrijf(r) : null;
+}
+
+function bedrijfVelden(v, huidigeId){
+  const naam = tekstStrikt(v.naam, "naam", "een naam", 80, true);
+  const dubbel = db.prepare(
+    "SELECT id FROM bedrijven WHERE lower(trim(naam)) = lower(trim(?))").get(naam);
+  if(dubbel && dubbel.id !== huidigeId)
+    throw new Fout(`${naam} staat al in de lijst met bedrijven.`, 409, "naam");
+  const email = tekstStrikt(v.email, "email", "het e-mailadres", 120, false);
+  if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    throw new Fout("Dat e-mailadres klopt niet — er moet een @ en een punt in staan.", 400, "email");
+  return {
+    naam,
+    contactpersoon: tekstStrikt(v.contactpersoon, "contactpersoon", "de contactpersoon", 80, false),
+    email,
+    telefoon:  tekstStrikt(v.telefoon, "telefoon", "het telefoonnummer", 40, false),
+    adres:     tekstStrikt(v.adres, "adres", "het adres", 200, false),
+    kvkNummer: tekstStrikt(v.kvkNummer, "kvkNummer", "het KVK-nummer", 40, false),
+    btwNummer: tekstStrikt(v.btwNummer, "btwNummer", "het btw-nummer", 40, false),
+    notitie:   tekstStrikt(v.notitie, "notitie", "de notitie", 400, false)
+  };
+}
+
+function nieuwBedrijf(v){
+  return transactie(() => {
+    const w = bedrijfVelden(v, null);
+    const id = uid();
+    db.prepare(`INSERT INTO bedrijven(id,naam,contactpersoon,email,telefoon,adres,kvkNummer,btwNummer,notitie,aangemaakt)
+                VALUES(?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, nu());
+    bumpVersie();
+    return bedrijf(id);
+  });
+}
+
+function wijzigBedrijf(id, v){
+  return transactie(() => {
+    const bestaat = bedrijf(id);
+    if(!bestaat) throw new Fout("Dit bedrijf bestaat niet (meer).", 404);
+    const w = bedrijfVelden(v, bestaat.id);
+    db.prepare(`UPDATE bedrijven SET naam=?, contactpersoon=?, email=?, telefoon=?, adres=?,
+                kvkNummer=?, btwNummer=?, notitie=? WHERE id=?`)
+      .run(w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, bestaat.id);
+    bumpVersie();
+    return bedrijf(bestaat.id);
+  });
+}
+
+/* Verwijderen kan alleen als er geen verkopen aan het bedrijf hangen —
+   anders zou je stilletjes de koppeling van een factuur kwijtraken. */
+function verwijderBedrijf(id){
+  return transactie(() => {
+    const b = bedrijf(id);
+    if(!b) return bedrijven();
+    const n = db.prepare("SELECT count(*) n FROM verkopen WHERE bedrijf_id = ?").get(b.id).n;
+    if(n > 0)
+      throw new Fout(`Er ${n === 1 ? "hangt 1 verkoop" : `hangen ${n} verkopen`} aan ${b.naam}. ` +
+                     `Dat bedrijf kan niet meer weg.`, 409);
+    db.prepare("DELETE FROM bedrijven WHERE id = ?").run(b.id);
+    bumpVersie();
+    return bedrijven();
+  });
 }
 
 /* ---------------- Meerdere artikelen tegelijk ----------------
@@ -1319,6 +1538,352 @@ function verbruik(artikelId, maanden){
   };
 }
 
+/* ---------------- Kassa ----------------
+   Een verkoop is één bon met één of meer regels. Wat er verkocht wordt gaat
+   in dezelfde beweging van de voorraad af: elke bonregel schrijft een gewone
+   uitboeking in de historie, met het bonnummer in de notitie. Zo blijft er
+   één waarheid over de voorraad, en kun je in de historie zien waar iets
+   gebleven is zonder de kassa erbij te pakken.
+
+   Drie keuzes die het gedrag verklaren:
+
+   - **De prijzen komen van de server**, uit het artikel, en niet uit het
+     scherm. Een kassa waar de verkoper het bedrag mag intypen is geen kassa.
+     Staat er geen verkoopprijs bij een artikel, dan gaat de bon niet door en
+     zegt de melding welk artikel het is.
+   - **De prijzen worden op de bon bewaard.** Verandert de verkoopprijs
+     morgen, dan blijft de bon van vandaag kloppen.
+   - **Weggooien bestaat niet, ook hier niet.** Een verkoop terugdraaien maakt
+     een retourbon die de spullen weer inboekt; beide bonnen blijven staan. */
+
+const BETAALWIJZEN = ["contant", "pin", "op_rekening"];
+
+function betaalwijzeVan(v){
+  const s = tekst(v).trim().toLowerCase();
+  return BETAALWIJZEN.includes(s) ? s : "contant";
+}
+
+/* Op de kassa wordt in hele centen gerekend, niet in kommagetallen. Een
+   computer kent 9,075 namelijk als 9,07499999…, en dan wordt van 3 × € 2,50
+   met 21% btw ineens € 9,07 in plaats van € 9,08. Alle tussenstappen zijn
+   daarom hele getallen; pas op het eind gaat er een komma in.
+
+   Afronden op de helft gaat altijd van nul af, zodat een retourbon van
+   −€ 9,075 op hetzelfde bedrag uitkomt als de verkoop van € 9,075 waar hij
+   bij hoort. Math.round() maakt daar −9,07 tegenover 9,08 van. */
+function rondAf(x){
+  const n = Number(x) || 0;
+  return n < 0 ? -Math.round(-n) : Math.round(n);
+}
+const naarCent = n => rondAf((Number(n) || 0) * 100);
+const uitCent  = c => rondAf(c) / 100;
+/* Een bedrag afronden op centen — voor waarden die uit de database komen. */
+const cent = n => uitCent(naarCent(n));
+
+function volgendVerkoopNr(){
+  const n = (Number(meta("verkoopnr")) || 0) + 1;
+  zetMeta("verkoopnr", n);
+  return n;
+}
+
+function rijNaarBonregel(r){
+  return { id: r.id, artikelId: r.artikel_id, sku: r.sku, naam: r.naam,
+           aantal: r.aantal, eenheid: r.eenheid, prijs: r.prijs, btw: r.btw,
+           regel: r.regel };
+}
+
+function rijNaarVerkoop(r, regels){
+  return {
+    id: r.id, nr: r.nr, tijd: r.tijd, door: r.door, betaalwijze: r.betaalwijze,
+    subtotaal: r.subtotaal, btw: r.btw, korting: r.korting, totaal: r.totaal,
+    gegeven: r.gegeven, wisselgeld: r.wisselgeld,
+    klant: r.klant, notitie: r.notitie,
+    soort: r.soort || "verkoop",
+    retourVan: r.retour_van || null,
+    geretourneerd: !!r.geretourneerd,
+    bedrijfId: r.bedrijf_id || null,
+    bedrijfNaam: r.bedrijf_naam || "",
+    bedrijfAdres: r.bedrijf_adres || "",
+    bedrijfKvk: r.bedrijf_kvk || "",
+    bedrijfBtw: r.bedrijf_btw || "",
+    betaald: r.betaald === undefined || r.betaald === null ? true : !!r.betaald,
+    betaaldTijd: r.betaald_tijd || null,
+    betaaldDoor: r.betaald_door || null,
+    regels: regels || []
+  };
+}
+
+/* De bonregels bij een reeks bonnen in één vraag ophalen, in plaats van per
+   bon opnieuw. Bij een drukke dag scheelt dat honderden vragen.
+
+   Wel per 500 tegelijk: SQLite laat maar een beperkt aantal vraagtekens in
+   één opdracht toe, en een back-up haalt alle bonnen op — dat kunnen er
+   tienduizenden zijn. */
+function regelsBij(ids){
+  const kaart = new Map();
+  for(let i = 0; i < ids.length; i += 500){
+    const deel = ids.slice(i, i + 500);
+    const gaten = deel.map(() => "?").join(",");
+    db.prepare(`SELECT * FROM verkoopregels WHERE verkoop_id IN (${gaten}) ORDER BY rowid`)
+      .all(...deel)
+      .forEach(r => {
+        if(!kaart.has(r.verkoop_id)) kaart.set(r.verkoop_id, []);
+        kaart.get(r.verkoop_id).push(rijNaarBonregel(r));
+      });
+  }
+  return kaart;
+}
+
+/* van en tot zijn tijdstippen (ISO). Het scherm rekent de gekozen dag om naar
+   middernacht hier en middernacht morgen, zodat een bon van 00:30 op de juiste
+   dag valt ook al staat hij in de database in UTC. */
+function verkoopVoorwaarden(van, tot){
+  const waar = [], waarden = [];
+  if(van){ waar.push("v.tijd >= ?"); waarden.push(tekst(van)); }
+  if(tot){ waar.push("v.tijd < ?");  waarden.push(tekst(tot)); }
+  return { waar: waar.length ? "WHERE " + waar.join(" AND ") : "", waarden };
+}
+
+function verkopen({ van, tot, limiet, openstaand } = {}){
+  const l = Math.min(Math.max(geheel(limiet) || 500, 1), 100000);
+  /* Een onbetaalde factuur van vorige week hoort niet te verdwijnen zodra je
+     "vandaag" kiest — dus negeert deze weergave de datumgrenzen bewust. */
+  const { waar, waarden } = openstaand
+    ? { waar: "WHERE v.betaalwijze = 'op_rekening' AND v.betaald = 0", waarden: [] }
+    : verkoopVoorwaarden(van, tot);
+  const rijen = db.prepare(
+    `SELECT v.*, EXISTS(SELECT 1 FROM verkopen r WHERE r.retour_van = v.id) geretourneerd
+     FROM verkopen v ${waar} ORDER BY v.tijd DESC, v.rowid DESC LIMIT ?`).all(...waarden, l);
+  const kaart = regelsBij(rijen.map(r => r.id));
+  return rijen.map(r => rijNaarVerkoop(r, kaart.get(r.id) || []));
+}
+
+function verkoop(id){
+  const r = db.prepare(
+    `SELECT v.*, EXISTS(SELECT 1 FROM verkopen x WHERE x.retour_van = v.id) geretourneerd
+     FROM verkopen v WHERE v.id = ?`).get(tekst(id));
+  if(!r) return null;
+  return rijNaarVerkoop(r, regelsBij([r.id]).get(r.id) || []);
+}
+
+/* De cijfers van een dag (of een andere periode). Bewust een eigen vraag en
+   niet optellen in het scherm: de lijst is afgekapt, deze telling niet. */
+function verkoopTotalen({ van, tot } = {}){
+  const { waar, waarden } = verkoopVoorwaarden(van, tot);
+  const t = db.prepare(
+    `SELECT count(*) bonnen,
+            coalesce(sum(v.totaal),0) omzet,
+            coalesce(sum(v.btw),0) btw,
+            coalesce(sum(v.korting),0) korting,
+            coalesce(sum(CASE WHEN v.betaalwijze = 'contant' THEN v.totaal ELSE 0 END),0) contant,
+            coalesce(sum(CASE WHEN v.betaalwijze = 'pin'     THEN v.totaal ELSE 0 END),0) pin,
+            coalesce(sum(CASE WHEN v.betaalwijze = 'op_rekening' THEN v.totaal ELSE 0 END),0) opRekening,
+            coalesce(sum(CASE WHEN v.betaalwijze = 'op_rekening' AND v.betaald = 0 THEN v.totaal ELSE 0 END),0) openstaand,
+            coalesce(sum(CASE WHEN v.soort = 'retour' THEN 1 ELSE 0 END),0) retouren
+     FROM verkopen v ${waar}`).get(...waarden);
+  const a = db.prepare(
+    `SELECT coalesce(sum(g.aantal),0) stuks FROM verkoopregels g
+     JOIN verkopen v ON v.id = g.verkoop_id ${waar}`).get(...waarden);
+  return {
+    bonnen: t.bonnen, retouren: t.retouren,
+    omzet: cent(t.omzet), btw: cent(t.btw), korting: cent(t.korting),
+    contant: cent(t.contant), pin: cent(t.pin),
+    opRekening: cent(t.opRekening), openstaand: cent(t.openstaand),
+    stuks: a.stuks
+  };
+}
+
+/* Een bonregel boeken. Draait binnen de transactie van de bon: alle regels
+   samen lukken, of er verandert niets. Daarom niet via boek() — die opent
+   zijn eigen transactie. */
+function boekVoorBon(artikelRij, type, aantal, door, notitie){
+  const van = artikelRij.aantal;
+  const naar = type === "uit" ? van - aantal : van + aantal;
+  db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, artikelRij.id);
+  return schrijfMutatie({
+    artikelId: artikelRij.id, sku: artikelRij.sku, naam: artikelRij.naam,
+    type, aantal, van, naar, door: tekst(door) || "—", notitie
+  });
+}
+
+/* Een korting geldt over de hele bon, inclusief btw. De btw schuift
+   evenredig mee: geef je 10% korting, dan draag je ook over 10% minder af.
+   Alles in centen; het antwoord komt er als bedragen uit. */
+function verdeelKorting(brutoInclCent, brutoBtwCent, korting){
+  const k = Math.min(Math.max(naarCent(korting), 0), brutoInclCent);
+  const totaal = brutoInclCent - k;
+  const btw = brutoInclCent > 0 ? rondAf(brutoBtwCent * totaal / brutoInclCent) : 0;
+  return {
+    korting: uitCent(k), totaal: uitCent(totaal),
+    btw: uitCent(btw), subtotaal: uitCent(totaal - btw)
+  };
+}
+
+function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId, notitie, door } = {}){
+  const lijst = Array.isArray(regels) ? regels : [];
+  if(!lijst.length) throw new Fout("Er staat niets op de bon.", 400);
+  if(lijst.length > 300) throw new Fout("Een bon kan hoogstens 300 regels hebben.", 400);
+  const wijze = betaalwijzeVan(betaalwijze);
+  const kortingIn = bedragStrikt(korting, "korting", "De korting") || 0;
+  const gegevenIn = bedragStrikt(gegeven, "gegeven", "Het ontvangen bedrag");
+  const wieKlant = tekstStrikt(klant, "klant", "de klant", 80, false);
+  const wat = tekstStrikt(notitie, "notitie", "de notitie", 300, false);
+
+  /* Een bedrijf is optioneel bij contant/pin (dan komt er gewoon een nette
+     factuur met de bedrijfsnaam erop), maar verplicht bij "op rekening" —
+     zonder bedrijf is er niemand om later voor te betalen. */
+  const bedrijfIdIn = tekst(bedrijfId).trim();
+  let bedrijfGekozen = null;
+  if(bedrijfIdIn){
+    bedrijfGekozen = bedrijf(bedrijfIdIn);
+    if(!bedrijfGekozen) throw new Fout("Dat bedrijf bestaat niet (meer).", 400, "bedrijf");
+  }
+  if(wijze === "op_rekening" && !bedrijfGekozen)
+    throw new Fout("Op rekening kopen kan alleen met een bedrijf gekoppeld aan de bon.", 400, "bedrijf");
+
+  return transactie(() => {
+    /* Eerst alles narekenen en pas daarna wegschrijven: struikelt regel vier,
+       dan zijn de eerste drie ook niet afgeboekt. */
+    const klaar = [];
+    const geteld = new Map();          // hetzelfde artikel mag meerdere regels hebben
+    let brutoExclCent = 0, brutoBtwCent = 0;
+    for(const r of lijst){
+      const a = db.prepare(
+        "SELECT id, sku, naam, aantal, eenheid, verkoop, btw, gearchiveerd FROM artikelen WHERE id = ?")
+        .get(tekst(r && r.artikelId));
+      if(!a) throw new Fout("Een artikel op de bon bestaat niet meer — haal die regel weg.", 404);
+      if(a.gearchiveerd)
+        throw new Fout(`"${a.naam}" is gearchiveerd en kan niet verkocht worden.`, 409);
+
+      const n = geheelStrikt(r.aantal, "aantal", "Het aantal");
+      if(n <= 0) throw new Fout(`Het aantal bij "${a.naam}" moet groter dan 0 zijn.`, 400, "aantal");
+
+      const al = geteld.get(a.id) || 0;
+      if(al + n > a.aantal)
+        throw new Fout(`Er ${a.aantal === 1 ? "ligt" : "liggen"} maar ${a.aantal} ` +
+                       `${a.eenheid || "stuks"} van "${a.naam}". Boek eerst in, of pas het aantal aan.`, 409);
+      geteld.set(a.id, al + n);
+
+      const prijs = Number(a.verkoop);
+      if(!Number.isFinite(prijs) || prijs <= 0)
+        throw new Fout(`Bij "${a.naam}" staat geen verkoopprijs. Vul die eerst in bij het artikel.`, 400);
+
+      const tarief = btwVan(a.btw);
+      const regelCent = naarCent(prijs) * n;
+      brutoExclCent += regelCent;
+      brutoBtwCent  += rondAf(regelCent * tarief / 100);
+      klaar.push({ a, n, prijs: uitCent(naarCent(prijs)), tarief, regelExcl: uitCent(regelCent) });
+    }
+
+    const bedragen = verdeelKorting(brutoExclCent + brutoBtwCent, brutoBtwCent, kortingIn);
+    if(wijze === "contant" && gegevenIn !== null && gegevenIn < bedragen.totaal)
+      throw new Fout("Er is minder ontvangen dan het bonbedrag.", 400, "gegeven");
+    const wissel = wijze === "contant" && gegevenIn !== null
+      ? cent(gegevenIn - bedragen.totaal) : null;
+
+    const id = uid(), nr = volgendVerkoopNr(), tijd = nu();
+    const wie = tekst(door) || "—";
+    /* Zonder eigen "klant"-tekst gebruiken we de bedrijfsnaam — zo blijft het
+       veld ingevuld voor wie er nog naar kijkt zonder de bedrijfskoppeling
+       te kennen (CSV, oude schermen). */
+    const klantVeld = wieKlant || (bedrijfGekozen ? bedrijfGekozen.naam : "");
+    const betaaldNu = wijze === "op_rekening" ? 0 : 1;
+    db.prepare(`INSERT INTO verkopen
+      (id,nr,tijd,door,betaalwijze,subtotaal,btw,korting,totaal,gegeven,wisselgeld,klant,notitie,soort,retour_van,
+       bedrijf_id,bedrijf_naam,bedrijf_adres,bedrijf_kvk,bedrijf_btw,betaald,betaald_tijd,betaald_door)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'verkoop',NULL,?,?,?,?,?,?,?,?)`)
+      .run(id, nr, tijd, wie, wijze, bedragen.subtotaal, bedragen.btw, bedragen.korting,
+           bedragen.totaal, wijze === "contant" ? gegevenIn : null, wissel, klantVeld, wat,
+           bedrijfGekozen ? bedrijfGekozen.id : null,
+           bedrijfGekozen ? bedrijfGekozen.naam : "",
+           bedrijfGekozen ? bedrijfGekozen.adres : "",
+           bedrijfGekozen ? bedrijfGekozen.kvkNummer : "",
+           bedrijfGekozen ? bedrijfGekozen.btwNummer : "",
+           betaaldNu, betaaldNu ? tijd : null, betaaldNu ? wie : null);
+
+    const inRegel = db.prepare(`INSERT INTO verkoopregels
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+    const mutaties = [];
+    for(const k of klaar){
+      inRegel.run(uid(), id, k.a.id, k.a.sku, k.a.naam, k.n, k.a.eenheid || "",
+                  k.prijs, k.tarief, k.regelExcl);
+      /* de voorraad in dezelfde beweging bij; de rij is hierboven al gelezen,
+         dus we pakken hem opnieuw voor de juiste beginstand */
+      const vers = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(k.a.id);
+      mutaties.push(boekVoorBon(vers, "uit", k.n, wie, `Kassa — bon ${nr}`));
+    }
+    bumpVersie();
+    /* De mutaties gaan mee terug zodat de server kan zien of er iets door het
+       minimum heen zakte, en het scherm de historie kan bijwerken. */
+    return { verkoop: verkoop(id), mutaties };
+  });
+}
+
+/* Een bon terugdraaien. Er komt een retourbon bij die de spullen weer
+   inboekt; de oorspronkelijke bon blijft staan, net als bij een mutatie. */
+function retourneerVerkoop(id, { door, notitie } = {}){
+  return transactie(() => {
+    const bron = db.prepare("SELECT * FROM verkopen WHERE id = ?").get(tekst(id));
+    if(!bron) throw new Fout("Deze bon bestaat niet meer.", 404);
+    if(bron.soort === "retour")
+      throw new Fout("Dit is zelf een retourbon; die kun je niet nog eens terugdraaien.", 409);
+    const al = db.prepare("SELECT id FROM verkopen WHERE retour_van = ?").get(bron.id);
+    if(al) throw new Fout("Deze bon is al geretourneerd.", 409);
+
+    const regels = db.prepare("SELECT * FROM verkoopregels WHERE verkoop_id = ? ORDER BY rowid").all(bron.id);
+    if(!regels.length) throw new Fout("Deze bon heeft geen regels.", 409);
+
+    const id2 = uid(), nr = volgendVerkoopNr(), tijd = nu();
+    const wie = tekst(door) || "—";
+    const wat = tekstStrikt(notitie, "notitie", "de notitie", 300, false);
+    db.prepare(`INSERT INTO verkopen
+      (id,nr,tijd,door,betaalwijze,subtotaal,btw,korting,totaal,gegeven,wisselgeld,klant,notitie,soort,retour_van,
+       bedrijf_id,bedrijf_naam,bedrijf_adres,bedrijf_kvk,bedrijf_btw)
+      VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,'retour',?,?,?,?,?,?)`)
+      .run(id2, nr, tijd, wie, bron.betaalwijze,
+           cent(-bron.subtotaal), cent(-bron.btw), cent(-bron.korting), cent(-bron.totaal),
+           bron.klant, wat || `Retour van bon ${bron.nr}`, bron.id,
+           bron.bedrijf_id, bron.bedrijf_naam || "", bron.bedrijf_adres || "",
+           bron.bedrijf_kvk || "", bron.bedrijf_btw || "");
+
+    const inRegel = db.prepare(`INSERT INTO verkoopregels
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+    for(const r of regels){
+      inRegel.run(uid(), id2, r.artikel_id, r.sku, r.naam, -r.aantal, r.eenheid,
+                  r.prijs, r.btw, cent(-r.regel));
+      /* Het artikel kan intussen verwijderd zijn; de bon blijft dan kloppen,
+         alleen de voorraad valt niets meer op terug te boeken. */
+      const a = r.artikel_id
+        ? db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(r.artikel_id)
+        : null;
+      if(a) boekVoorBon(a, "in", r.aantal, wie, `Kassa — retour bon ${bron.nr}`);
+    }
+    bumpVersie();
+    return { verkoop: verkoop(id2), origineel: verkoop(bron.id) };
+  });
+}
+
+/* Een "op rekening"-bon later afvinken als betaald, of terugzetten als dat
+   per ongeluk gebeurde. Alleen bij op_rekening: contant/pin is al bij het
+   afrekenen betaald, daar valt niets aan te vinken. */
+function zetVerkoopBetaald(id, betaald, door){
+  return transactie(() => {
+    const v = db.prepare("SELECT id, betaalwijze FROM verkopen WHERE id = ?").get(tekst(id));
+    if(!v) throw new Fout("Deze bon bestaat niet (meer).", 404);
+    if(v.betaalwijze !== "op_rekening")
+      throw new Fout("Alleen een bon die op rekening ging kan als betaald worden afgevinkt.", 409);
+    if(betaald){
+      db.prepare("UPDATE verkopen SET betaald=1, betaald_tijd=?, betaald_door=? WHERE id=?")
+        .run(nu(), tekst(door) || "—", v.id);
+    }else{
+      db.prepare("UPDATE verkopen SET betaald=0, betaald_tijd=NULL, betaald_door=NULL WHERE id=?")
+        .run(v.id);
+    }
+    bumpVersie();
+    return verkoop(v.id);
+  });
+}
+
 /* ---------------- Gebruikers, pincodes en sessies ----------------
    Elke medewerker heeft een eigen pincode van 4 tot 6 cijfers. Die wordt
    nooit als leesbare tekst bewaard: er gaat een willekeurig "zoutje" bij en
@@ -1381,7 +1946,15 @@ function vergeetTijdelijkePincode(naam){ zetTijdelijkePincode(naam, null); }
 /* Iedereen zonder pincode er eentje geven (bij het bijwerken en na het
    terugzetten van een oude back-up). */
 function gevenTijdelijkePincodes(){
-  const zonder = db.prepare("SELECT naam FROM gebruikers WHERE pincode = '' OR pincode IS NULL").all();
+  /* Deze functie bestond al vóór de kolom "zonder_pincode" (migratie 12) en
+     wordt door de oudere migratie 3 aangeroepen, dus vóórdat die kolom er
+     staat. Vandaar de controle: zonder de kolom is niemand "zonder pincode". */
+  const heeftKolom = kolommen("gebruikers").includes("zonder_pincode");
+  const zonder = db.prepare(
+    heeftKolom
+      ? "SELECT naam FROM gebruikers WHERE (pincode = '' OR pincode IS NULL) AND zonder_pincode = 0"
+      : "SELECT naam FROM gebruikers WHERE pincode = '' OR pincode IS NULL"
+  ).all();
   const o = tijdelijkePincodes();
   for(const r of zonder){
     const pin = nieuwePincode();
@@ -1428,13 +2001,14 @@ function rijNaarGebruiker(r){
     naam: r.naam,
     rol: rolVan(r.rol),
     tijdelijk: !!r.tijdelijk,
-    taal: taalVan(r.taal)
+    taal: taalVan(r.taal),
+    zonderPincode: !!r.zonder_pincode
   };
 }
 
 /* De lijst met namen zoals de app hem gebruikt. */
 function gebruikers(){
-  return db.prepare("SELECT naam, rol, tijdelijk, taal FROM gebruikers").all()
+  return db.prepare("SELECT naam, rol, tijdelijk, taal, zonder_pincode FROM gebruikers").all()
            .map(rijNaarGebruiker)
            .sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
 }
@@ -1446,17 +2020,20 @@ function aantalBeheerders(){
   return db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
 }
 
-function voegGebruikerToe(naam, pincode, rol){
+function voegGebruikerToe(naam, pincode, rol, zonderPincode){
   const n = tekst(naam).trim();
   if(!n) throw new Fout("Vul een naam in.", 400, "naam");
   if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
-  const p = controleerPincode(pincode);
+  const zp = !!zonderPincode;
+  /* Zonder pincode hoeft er ook geen ingevuld te zijn — er komt dan gewoon
+     niets te staan, want gecontroleerd wordt hij toch nooit. */
+  const p = zp ? "" : controleerPincode(pincode);
   const r = rolVan(rol);
   return transactie(() => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?)").get(n);
     if(bestaat) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
-    db.prepare("INSERT INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt) VALUES(?,?,?,0,?)")
-      .run(n, hashPincode(p), r, nu());
+    db.prepare("INSERT INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt,zonder_pincode) VALUES(?,?,?,0,?,?)")
+      .run(n, zp ? "" : hashPincode(p), r, nu(), zp ? 1 : 0);
     bumpVersie();
     return gebruikers();
   });
@@ -1534,6 +2111,29 @@ function resetPincode(naam){
   return pin;
 }
 
+/* Een beheerder zet dit per collega aan of uit. Aanzetten maakt de pincode
+   overbodig (inloggen kan dan met alleen de naam); uitzetten geeft meteen een
+   nieuwe tijdelijke pincode terug, want er stond nooit een bruikbare klaar.
+   Het uitzetten leunt op zetPincode(), die zelf al een transactie opent —
+   daarom hier geen tweede transactie eromheen (SQLite kent geen geneste). */
+function zetZonderPincode(naam, aan){
+  const g = gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  if(!aan){
+    db.prepare("UPDATE gebruikers SET zonder_pincode = 0 WHERE naam = ?").run(g.naam);
+    const pin = nieuwePincode();
+    zetPincode(g.naam, pin, { tijdelijk: true });
+    return { gebruikers: gebruikers(), pincode: pin };
+  }
+  return transactie(() => {
+    db.prepare(`UPDATE gebruikers SET zonder_pincode = 1, pincode = '', tijdelijk = 0,
+                mislukt = 0, wacht_tot = NULL WHERE naam = ?`).run(g.naam);
+    vergeetTijdelijkePincode(g.naam);
+    bumpVersie();
+    return { gebruikers: gebruikers(), pincode: null };
+  });
+}
+
 function verwijderGebruiker(naam){
   return transactie(() => {
     const g = gebruiker(naam);
@@ -1576,6 +2176,20 @@ function ruimSessiesOp(){
   db.prepare("DELETE FROM sessies WHERE verloopt < ?").run(nu());
 }
 
+/* De sessie aanmaken zodra iemand — met of zonder pincode — bewezen heeft
+   wie hij is. */
+function afronden(g){
+  return transactie(() => {
+    db.prepare("UPDATE gebruikers SET mislukt = 0, wacht_tot = NULL WHERE naam = ?").run(g.naam);
+    ruimSessiesOp();
+    const token = crypto.randomBytes(24).toString("base64url");
+    const t = nu();
+    db.prepare("INSERT INTO sessies(token,gebruiker,gemaakt,gezien,verloopt) VALUES(?,?,?,?,?)")
+      .run(token, g.naam, t, t, overUren(sessieUren()));
+    return { token, gebruiker: rijNaarGebruiker(g), uren: sessieUren() };
+  });
+}
+
 function inloggen(naam, pincode){
   const g = gebruiker(naam);
   const straf = () => { throw new Fout("Die pincode klopt niet.", 401, "pincode"); };
@@ -1585,6 +2199,10 @@ function inloggen(naam, pincode){
     hashPincode(String(pincode || ""));
     straf();
   }
+  /* Deze collega logt in zonder pincode — een beheerder heeft dat voor hem
+     aangezet. Wat er ook is meegestuurd, wordt genegeerd; er is ook niets
+     om te verifiëren, dus de "te vaak mis geklikt"-straf slaat hier niet op. */
+  if(g.zonder_pincode) return afronden(g);
   if(g.wacht_tot && g.wacht_tot > nu()){
     const sec = Math.max(1, Math.ceil((new Date(g.wacht_tot) - new Date()) / 1000));
     throw new Fout(`Te vaak mis geklikt. Probeer het over ${sec} seconden nog eens.`, 429, "pincode");
@@ -1597,15 +2215,7 @@ function inloggen(naam, pincode){
     if(wacht) throw new Fout(`Te vaak mis geklikt. Probeer het over ${WACHT_MIN * 60} seconden nog eens.`, 429, "pincode");
     straf();
   }
-  return transactie(() => {
-    db.prepare("UPDATE gebruikers SET mislukt = 0, wacht_tot = NULL WHERE naam = ?").run(g.naam);
-    ruimSessiesOp();
-    const token = crypto.randomBytes(24).toString("base64url");
-    const t = nu();
-    db.prepare("INSERT INTO sessies(token,gebruiker,gemaakt,gezien,verloopt) VALUES(?,?,?,?,?)")
-      .run(token, g.naam, t, t, overUren(sessieUren()));
-    return { token, gebruiker: rijNaarGebruiker(g), uren: sessieUren() };
-  });
+  return afronden(g);
 }
 
 /* Hoort deze sleutel bij een geldige sessie? Zo ja, schuift het vervalmoment op. */
@@ -1647,6 +2257,63 @@ function wijzigEigenPincode(naam, oud, nieuw){
   return gebruikers();
 }
 
+/* ---------------- API-sleutels voor derde partijen ----------------
+   Een sleutel heeft — anders dan een pincode — al genoeg willekeur in
+   zichzelf. Er hoeft dus geen zout en geen trage scrypt bij: een gewone
+   sha256 is snel genoeg om op te zoeken, en nog steeds onmogelijk terug te
+   rekenen naar de sleutel zelf. */
+
+function apiSleutelHash(ruw){
+  return crypto.createHash("sha256").update(String(ruw)).digest("hex");
+}
+
+const API_KOLOMMEN = "id, naam, voorvoegsel, schrijven, aangemaakt, aangemaakt_door, laatst_gebruikt";
+
+function rijNaarApiSleutel(r){
+  return {
+    id: r.id, naam: r.naam, voorvoegsel: r.voorvoegsel,
+    schrijven: !!r.schrijven, aangemaakt: r.aangemaakt,
+    aangemaaktDoor: r.aangemaakt_door, laatstGebruikt: r.laatst_gebruikt
+  };
+}
+
+/* De lijst voor het scherm: nooit de hash, en de ruwe sleutel is na het
+   aanmaken sowieso nergens meer te vinden. */
+function apiSleutels(){
+  return db.prepare(`SELECT ${API_KOLOMMEN} FROM api_sleutels ORDER BY aangemaakt DESC`).all()
+    .map(rijNaarApiSleutel);
+}
+
+function nieuweApiSleutel(naam, schrijven, door){
+  const n = tekstStrikt(naam, "naam", "een naam voor de sleutel", 80, true);
+  const ruw = "sk_" + crypto.randomBytes(24).toString("base64url");
+  const id = uid();
+  db.prepare(`INSERT INTO api_sleutels(id, naam, sleutel_hash, voorvoegsel, schrijven, aangemaakt, aangemaakt_door)
+              VALUES(?,?,?,?,?,?,?)`)
+    .run(id, n, apiSleutelHash(ruw), ruw.slice(0, 10), schrijven ? 1 : 0, nu(), tekst(door));
+  const r = db.prepare(`SELECT ${API_KOLOMMEN} FROM api_sleutels WHERE id = ?`).get(id);
+  /* De ruwe sleutel gaat één keer mee terug — dit is de enige gelegenheid
+     dat hij ergens buiten de hash bestaat. */
+  return { sleutel: ruw, record: rijNaarApiSleutel(r) };
+}
+
+function verwijderApiSleutel(id){
+  db.prepare("DELETE FROM api_sleutels WHERE id = ?").run(tekst(id));
+  return apiSleutels();
+}
+
+/* Hoort deze sleutel bij een geldige, niet-ingetrokken API-toegang?
+   Anders dan een sessie verloopt hij niet vanzelf — intrekken doet dat. */
+function apiWie(ruweSleutel){
+  const s = tekst(ruweSleutel).trim();
+  if(!s) return null;
+  const r = db.prepare("SELECT id, naam, schrijven FROM api_sleutels WHERE sleutel_hash = ?")
+    .get(apiSleutelHash(s));
+  if(!r) return null;
+  db.prepare("UPDATE api_sleutels SET laatst_gebruikt = ? WHERE id = ?").run(nu(), r.id);
+  return { id: r.id, naam: r.naam, schrijven: !!r.schrijven };
+}
+
 /* ---------------- Instellingen ---------------- */
 
 function inst(){
@@ -1685,7 +2352,20 @@ function zetInst(v){
     bestelExport: v.bestelExport === undefined ? huidig.bestelExport : !!v.bestelExport,
     bestelExportTijd: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(tekst(v.bestelExportTijd))
       ? tekst(v.bestelExportTijd) : huidig.bestelExportTijd,
-    webhook: v.webhook === undefined ? (huidig.webhook || "") : webhookAdres(v.webhook)
+    webhook: v.webhook === undefined ? (huidig.webhook || "") : webhookAdres(v.webhook),
+    bonKop:             tekst(v.bonKop).trim().slice(0, 200),
+    bonVoet:            tekst(v.bonVoet).trim().slice(0, 120),
+    bonBtwLabel:        tekst(v.bonBtwLabel).trim().slice(0, 30) || STD_INST.bonBtwLabel,
+    bonSubtotaalLabel:  tekst(v.bonSubtotaalLabel).trim().slice(0, 60) || STD_INST.bonSubtotaalLabel,
+    bonTotaalLabel:     tekst(v.bonTotaalLabel).trim().slice(0, 30) || STD_INST.bonTotaalLabel,
+    bonKortingLabel:    tekst(v.bonKortingLabel).trim().slice(0, 30) || STD_INST.bonKortingLabel,
+    bonBetaaldLabel:    tekst(v.bonBetaaldLabel).trim().slice(0, 30) || STD_INST.bonBetaaldLabel,
+    bonOntvangenLabel:  tekst(v.bonOntvangenLabel).trim().slice(0, 30) || STD_INST.bonOntvangenLabel,
+    bonWisselgeldLabel: tekst(v.bonWisselgeldLabel).trim().slice(0, 30) || STD_INST.bonWisselgeldLabel,
+    bonAangeslagenLabel:  tekst(v.bonAangeslagenLabel).trim().slice(0, 30) || STD_INST.bonAangeslagenLabel,
+    bedrijfAdres: v.bedrijfAdres === undefined ? huidig.bedrijfAdres : tekst(v.bedrijfAdres).trim().slice(0, 200),
+    bedrijfKvk:   v.bedrijfKvk   === undefined ? huidig.bedrijfKvk   : tekst(v.bedrijfKvk).trim().slice(0, 40),
+    bedrijfBtw:   v.bedrijfBtw   === undefined ? huidig.bedrijfBtw   : tekst(v.bedrijfBtw).trim().slice(0, 40)
   };
   return transactie(() => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }
@@ -1701,14 +2381,29 @@ function state(){
     mutatieVenster: MUT_VENSTER,
     gebruikers: gebruikers(),
     leveranciers: leveranciers(),
+    bedrijven: bedrijven(),
     verbruikPerDag: verbruikPerDag(90),
     leveranciersSamengevoegd: (() => {
       try{ return JSON.parse(meta("leveranciersSamengevoegd") || "[]"); }catch(e){ return []; }
     })(),
+    kassaTop: kassaTop(),
     volgnr: Number(meta("volgnr")) || 1,
     inst: inst(),
     schemaversie: schemaVersie()
   };
+}
+
+/* Wat er de laatste maand het vaakst over de toonbank ging. De kassa zet die
+   artikelen als tegel klaar, zodat de meeste verkopen één tik zijn. */
+function kassaTop(dagen){
+  const d = Math.min(Math.max(geheel(dagen) || 30, 1), 365);
+  const vanaf = new Date(Date.now() - d * 86400000).toISOString();
+  return db.prepare(
+    `SELECT g.artikel_id id, sum(g.aantal) aantal
+     FROM verkoopregels g JOIN verkopen v ON v.id = g.verkoop_id
+     WHERE v.tijd >= ? AND g.artikel_id IS NOT NULL
+     GROUP BY g.artikel_id HAVING sum(g.aantal) > 0
+     ORDER BY aantal DESC LIMIT 24`).all(vanaf);
 }
 
 /* Volledige back-up, in hetzelfde formaat als de losse-bestandsversie,
@@ -1731,11 +2426,16 @@ function backupJson({ metFotos = true } = {}){
     mutaties: mutaties(1000000, 0),
     /* Rol en (versleutelde) pincode gaan mee, anders staat iedereen na het
        terugzetten van een back-up buiten. */
-    gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode, taal FROM gebruikers").all()
+    gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode, taal, zonder_pincode FROM gebruikers").all()
                   .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk,
-                               pincode: r.pincode, taal: taalVan(r.taal) })),
+                               pincode: r.pincode, taal: taalVan(r.taal),
+                               zonderPincode: !!r.zonder_pincode })),
     leveranciers: leveranciers(),
+    bedrijven: bedrijven(),
+    /* De bonnen gaan mee. Een back-up terugzetten mag geen dag omzet kosten. */
+    verkopen: verkopen({ limiet: 100000 }),
     volgnr: Number(meta("volgnr")) || 1,
+    verkoopnr: Number(meta("verkoopnr")) || 0,
     inst: inst()
   };
 }
@@ -1751,7 +2451,7 @@ function importeerBackup(p){
        De gebruikerslijst blijft staan: pincodes en rollen zijn geen
        magazijngegevens, en wie ze weggooit sluit iedereen buiten. Namen uit
        de back-up die hier nog niet bestaan komen er hieronder bij. */
-    db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
+    db.exec("DELETE FROM verkopen; DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
     /* Leveranciers blijven staan; artikelen uit de back-up koppelen zichzelf
        er weer aan op naam. */
 
@@ -1833,7 +2533,7 @@ function importeerBackup(p){
        tijdelijke pincode die op het inlogscherm te zien is — zo sluit het
        terugzetten van een back-up nooit iedereen buiten. */
     const inG = db.prepare(
-      "INSERT OR IGNORE INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt,taal) VALUES(?,?,?,?,?,?)");
+      "INSERT OR IGNORE INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt,taal,zonder_pincode) VALUES(?,?,?,?,?,?,?)");
     const namen = new Map();
     const onthoud = (naam, extra) => {
       const n = tekst(naam).trim();
@@ -1848,7 +2548,8 @@ function importeerBackup(p){
           rol: rolVan(g.rol),
           pincode: /^scrypt\$/.test(String(g.pincode||"")) ? g.pincode : "",
           tijdelijk: g.tijdelijk ? 1 : 0,
-          taal: TALEN.includes(String(g.taal || "")) ? String(g.taal) : ""
+          taal: TALEN.includes(String(g.taal || "")) ? String(g.taal) : "",
+          zonderPincode: g.zonderPincode ? 1 : 0
         });
     });
     if(typeof p.gebruiker === "string") onthoud(p.gebruiker);
@@ -1857,18 +2558,56 @@ function importeerBackup(p){
       if(r.d && r.d !== "—") onthoud(r.d);
     });
     namen.forEach(g => inG.run(g.naam, g.pincode || "", g.rol || "medewerker",
-                               g.pincode ? (g.tijdelijk || 0) : 1, nu(), g.taal || ""));
+                               g.pincode ? (g.tijdelijk || 0) : 1, nu(), g.taal || "",
+                               g.zonderPincode || 0));
     gevenTijdelijkePincodes();
     if(!aantalBeheerders()){
       const eerste = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").get();
       if(eerste) db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(eerste.naam);
     }
 
+    /* Kassabonnen. Ze staan alleen in back-ups van deze versie en nieuwer;
+       een oudere back-up heeft ze niet en dan blijft de kassa gewoon leeg. */
+    const inV = db.prepare(`INSERT OR IGNORE INTO verkopen
+      (id,nr,tijd,door,betaalwijze,subtotaal,btw,korting,totaal,gegeven,wisselgeld,klant,notitie,soort,retour_van,
+       bedrijf_id,bedrijf_naam,bedrijf_adres,bedrijf_kvk,bedrijf_btw,betaald,betaald_tijd,betaald_door)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const inVR = db.prepare(`INSERT INTO verkoopregels
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+    const bonLijst = Array.isArray(p.verkopen) ? p.verkopen : [];
+    let hoogsteBon = 0;
+    for(const v of bonLijst){
+      const bonId = tekst(v && v.id) || uid();
+      const bonNr = Number(v && v.nr) || 0;
+      hoogsteBon = Math.max(hoogsteBon, bonNr);
+      /* Oudere back-ups kennen geen bedrijf/betaald-status; dan is de bon
+         gewoon (al) betaald, net als voor deze functie bestond. */
+      const betaaldIn = v.betaald === undefined || v.betaald === null ? true : !!v.betaald;
+      inV.run(bonId, bonNr, tekst(v.tijd) || nu(), tekst(v.door) || "—",
+              betaalwijzeVan(v.betaalwijze),
+              cent(v.subtotaal), cent(v.btw), cent(v.korting), cent(v.totaal),
+              v.gegeven === null || v.gegeven === undefined ? null : cent(v.gegeven),
+              v.wisselgeld === null || v.wisselgeld === undefined ? null : cent(v.wisselgeld),
+              tekst(v.klant), tekst(v.notitie),
+              v.soort === "retour" ? "retour" : "verkoop",
+              tekst(v.retourVan) || null,
+              tekst(v.bedrijfId) || null, tekst(v.bedrijfNaam), tekst(v.bedrijfAdres),
+              tekst(v.bedrijfKvk), tekst(v.bedrijfBtw),
+              betaaldIn ? 1 : 0, tekst(v.betaaldTijd) || null, tekst(v.betaaldDoor) || null);
+      for(const r of (Array.isArray(v.regels) ? v.regels : [])){
+        inVR.run(tekst(r.id) || uid(), bonId,
+                 idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId) || null,
+                 tekst(r.sku), tekst(r.naam), geheel(r.aantal), tekst(r.eenheid),
+                 cent(r.prijs), btwVan(r.btw), cent(r.regel));
+      }
+    }
+    zetMeta("verkoopnr", Number(p.verkoopnr) > 0 ? Math.floor(Number(p.verkoopnr)) : hoogsteBon);
+
     zetMeta("volgnr", Number(p.volgnr) > 0 ? Math.floor(Number(p.volgnr)) : n + 1);
     if(p.inst && typeof p.inst === "object")
       zetMeta("inst", JSON.stringify(Object.assign({}, STD_INST, p.inst)));
     bumpVersie();
-    return { artikelen: n, mutaties: mutatiesTotaal() };
+    return { artikelen: n, mutaties: mutatiesTotaal(), verkopen: bonLijst.length };
   });
 }
 
@@ -1916,10 +2655,17 @@ function wis(wat){
     if(wat === "historie"){
       db.exec("DELETE FROM mutaties");
       zetMeta("mutnr", 0);
+    }else if(wat === "kassa"){
+      /* Alleen de bonnen. De voorraad blijft staan zoals hij nu is: wat
+         verkocht is, is verkocht — dat draai je terug met een retourbon en
+         niet door de kassahistorie weg te gooien. */
+      db.exec("DELETE FROM verkopen");
+      zetMeta("verkoopnr", 0);
     }else if(wat === "alles"){
-      db.exec("DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
+      db.exec("DELETE FROM verkopen; DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
       zetMeta("volgnr", 1);
       zetMeta("mutnr", 0);
+      zetMeta("verkoopnr", 0);
       /* de leverancierslijst is een adresboek, geen voorraad: die blijft */
     }else{
       throw new Fout("Onbekende opdracht.");
@@ -1935,16 +2681,19 @@ module.exports = {
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,
   leveranciers, leverancier, nieuweLeverancier, wijzigLeverancier, verwijderLeverancier,
+  bedrijven, bedrijf, nieuwBedrijf, wijzigBedrijf, verwijderBedrijf,
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
+  BETAALWIJZEN, verkopen, verkoop, verkoopTotalen, nieuweVerkoop, retourneerVerkoop, zetVerkoopBetaald, kassaTop,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,
   ROLLEN, ROL_LABEL, rolVan, magPrijzen,
   TALEN, TAAL_STANDAARD, taalVan, zetEigenTaal,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
-  zetRol, zetPincode, resetPincode, wijzigEigenPincode, aantalBeheerders,
+  zetRol, zetPincode, resetPincode, zetZonderPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,
   tijdelijkePincodes, gevenTijdelijkePincodes, hashPincode, pincodeKlopt,
+  apiSleutels, nieuweApiSleutel, verwijderApiSleutel, apiWie,
   inst, zetInst, state, backupJson,
   importeerBackup, importeerRijen, wis
 };

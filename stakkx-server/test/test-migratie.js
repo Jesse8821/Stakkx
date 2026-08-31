@@ -114,6 +114,40 @@ async function draai(){
     db.sluit();
   });
 
+  await test("een bijgewerkte database kan meteen afrekenen", () => {
+    db.open(pad("oud.db"));
+    eis(db.SCHEMA_VERSIE >= 10, "de kassa hoort bij versie 10 of hoger");
+    eis(db.tabelBestaat("verkopen") && db.tabelBestaat("verkoopregels"), "de kassatabellen staan er");
+    eisGelijk(db.verkopen({}), [], "en er zijn nog geen bonnen");
+    /* een bestaand artikel een verkoopprijs geven en verkopen: de kassa werkt
+       dus ook op gegevens die al jaren in de database staan */
+    const doos = db.artikelen().find(a => a.sku === "SF-1001");
+    db.wijzigArtikel(doos.id, Object.assign({}, doos, { verkoop: "2,50", btw: 21 }));
+    const v = db.nieuweVerkoop({ regels:[{ artikelId: doos.id, aantal: 2 }], door:"Jesse" }).verkoop;
+    eisGelijk(v.totaal, 6.05, "2 x 2,50 met 21% btw");
+    eisGelijk(db.artikel(doos.id).aantal, 248, "en de oude voorraad is bijgewerkt");
+    db.wis("kassa");
+    db.sluit();
+  });
+
+  await test("een bijgewerkte database kan meteen zakelijk verkopen, ook op rekening", () => {
+    db.open(pad("oud.db"));
+    eis(db.SCHEMA_VERSIE >= 11, "bedrijven horen bij versie 11 of hoger");
+    eis(db.tabelBestaat("bedrijven"), "de bedrijventabel staat er");
+    const b = db.nieuwBedrijf({ naam: "Testbedrijf BV", btwNummer: "NL123456789B01" });
+    const doos = db.artikelen().find(a => a.sku === "SF-1001");
+    const v = db.nieuweVerkoop({
+      regels: [{ artikelId: doos.id, aantal: 1 }],
+      betaalwijze: "op_rekening", bedrijfId: b.id, door: "Jesse"
+    }).verkoop;
+    eisGelijk(v.betaald, false, "op rekening is nog niet betaald");
+    eisGelijk(v.bedrijfNaam, "Testbedrijf BV", "bedrijfsnaam staat op de bon");
+    db.zetVerkoopBetaald(v.id, true, "Jesse");
+    eisGelijk(db.verkoop(v.id).betaald, true, "en kan als betaald worden afgevinkt");
+    db.wis("kassa");
+    db.sluit();
+  });
+
   await test("losse leverancierteksten worden één leverancier", () => {
     db.open(pad("oud.db"));
     const lijst = db.leveranciers();
