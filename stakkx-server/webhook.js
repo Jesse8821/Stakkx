@@ -39,8 +39,8 @@ function geldigAdres(url){
   }catch(e){ return ""; }
 }
 
-function adres(){
-  try{ return geldigAdres(db.inst().webhook); }catch(e){ return ""; }
+async function adres(){
+  try{ return geldigAdres((await db.inst()).webhook); }catch(e){ return ""; }
 }
 
 function isNtfy(url){
@@ -48,8 +48,8 @@ function isNtfy(url){
   catch(e){ return false; }
 }
 
-function bedrijf(){
-  try{ return db.inst().bedrijf || "Stakkx"; }catch(e){ return "Stakkx"; }
+async function bedrijf(){
+  try{ return (await db.inst()).bedrijf || "Stakkx"; }catch(e){ return "Stakkx"; }
 }
 
 /* Het versturen zelf. Geeft terug of het gelukt is; gooit nooit. */
@@ -72,7 +72,7 @@ async function verstuur(url, { titel, tekst, gegevens }){
         text: `*${titel}*\n${tekst}`,     // Slack, Mattermost, Rocket.Chat
         content: `**${titel}**\n${tekst}`, // Discord
         titel, tekst,
-        bedrijf: bedrijf(),
+        bedrijf: await bedrijf(),
         tijd: new Date().toISOString()
       }, gegevens || {}));
     }
@@ -110,7 +110,7 @@ function zaktErDoorheen(mutatie, artikel){
 }
 
 async function bijBoeking(artikel, mutatie){
-  const url = adres();
+  const url = await adres();
   if(!url || !zaktErDoorheen(mutatie, artikel)) return null;
 
   const vorige = laatst.get(artikel.id) || 0;
@@ -118,9 +118,10 @@ async function bijBoeking(artikel, mutatie){
   laatst.set(artikel.id, Date.now());
 
   const e = artikel.eenheid || "stuks";
+  const naamBedrijf = await bedrijf();
   const titel = artikel.aantal <= 0
-    ? `${bedrijf()}: ${artikel.naam} is op`
-    : `${bedrijf()}: ${artikel.naam} onder het minimum`;
+    ? `${naamBedrijf}: ${artikel.naam} is op`
+    : `${naamBedrijf}: ${artikel.naam} onder het minimum`;
   const tekst = [
     `${artikel.sku} — ${artikel.naam}`,
     `Nog ${artikel.aantal} ${e} (minimum ${artikel.min})`,
@@ -147,13 +148,13 @@ async function bijBoeking(artikel, mutatie){
 /* ---------------- De dagelijkse samenvatting ---------------- */
 
 async function dagelijks(rijen){
-  const url = adres();
+  const url = await adres();
   if(!url) return null;
   const lijst = (rijen || []).filter(r => !r.besteld);
   if(!lijst.length) return null;      // niets te melden is geen bericht waard
 
   const dringend = lijst.filter(r => r.dringend).length;
-  const titel = `${bedrijf()}: ${lijst.length} artikel${lijst.length === 1 ? "" : "en"} te bestellen`;
+  const titel = `${await bedrijf()}: ${lijst.length} artikel${lijst.length === 1 ? "" : "en"} te bestellen`;
   const regels = lijst.slice(0, 20)
     .map(r => `${r.dringend ? "! " : "- "}${r.naam} — nog ${r.aantal} ${r.eenheid || "stuks"}, ` +
               `bestellen ${r.bestellen}${r.leverancier ? ` bij ${r.leverancier}` : ""}`);
@@ -183,9 +184,9 @@ async function dagelijks(rijen){
 
 /* ---------------- Uitproberen vanuit de instellingen ---------------- */
 
-function proef(url){
+async function proef(url){
   return verstuur(url, {
-    titel: `${bedrijf()}: testbericht`,
+    titel: `${await bedrijf()}: testbericht`,
     tekst: "Dit is een testbericht van Stakkx. Komt hij aan, dan krijg je voortaan " +
            "ook bericht zodra een artikel onder het minimum zakt.",
     gegevens: { gebeurtenis: "test" }

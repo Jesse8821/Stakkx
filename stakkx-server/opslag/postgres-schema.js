@@ -1,0 +1,442 @@
+"use strict";
+/* =====================================================================
+   Stakkx — opslag/postgres-schema.js
+   Postgres-equivalent van opslag/sqlite-schema.js: hetzelfde schema,
+   dezelfde migraties (v2 t/m v13), met dezelfde versienummers en namen
+   (zodat de logregels op beide backends herkenbaar hetzelfde zijn). Een
+   Postgres-database begint altijd vers (zie het plan: er is geen "bestaande
+   Postgres-installatie migreert vanaf een oudere versie"-scenario) en
+   doorloopt gewoon schema() + alle MIGRATIES v2->v13 in één moeite door.
+
+   BELANGRIJK — wijzigt het datamodel ooit, dan moet dat op TWEE plekken:
+   hier én in opslag/sqlite-schema.js, met gelijk versienummer (v) en
+   gelijke naam per migratiestap. Vergeet je er één, dan lopen de twee
+   backends structureel uit elkaar.
+
+   db.prepare(...).run/get/all() hieronder gebeurt zonder await, precies
+   zoals in sqlite-schema.js: opslag/postgres-driver.js biedt met opzet een
+   synchrone aanroepvorm (via een worker-thread + Atomics-brug) zodat dit
+   bestand — en db.js zelf — niet hoeven te weten dat er onder de motorkap
+   een asynchrone netwerkverbinding zit. Zie de uitleg bovenaan
+   postgres-driver.js voor waarom dat nodig is. */
+
+/* ---------------- Kleine hulpjes, lokaal voor dit bestand ----------------
+   Zelfde reden als in sqlite-schema.js: letterlijk gelijke stand-alone
+   versies, zodat dit bestand op zichzelf kan draaien. */
+
+function meta(db, sleutel){
+  const r = db.prepare("SELECT waarde FROM meta WHERE sleutel = ?").get(sleutel);
+  return r ? r.waarde : null;
+}
+function zetMeta(db, sleutel, waarde){
+  db.prepare("INSERT INTO meta(sleutel,waarde) VALUES(?,?) " +
+             "ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde")
+    .run(sleutel, String(waarde));
+}
+
+let teller = 0;
+function uid(){
+  teller = (teller + 1) % 46656;
+  return Date.now().toString(36) + teller.toString(36).padStart(3,"0") +
+         Math.random().toString(36).slice(2,6);
+}
+const nu = () => new Date().toISOString();
+
+async function transactie(db, fn){
+  db.begin();
+  try{
+    const uit = await fn();
+    db.commit();
+    return uit;
+  }catch(e){
+    try{ db.rollback(); }catch(_){}
+    throw e;
+  }
+}
+
+/* ---------------- Schema ----------------
+   Vertaalregels t.o.v. sqlite-schema.js: BLOB -> BYTEA, TEXT/INTEGER
+   ongewijzigd. SQLite's "REAL" is altijd een 8-byte IEEE-double (los van de
+   naam) — dat wordt hier bewust "DOUBLE PRECISION" (ook 8 byte) in plaats
+   van Postgres' eigen 4-byte "REAL", anders zouden geldbedragen op de bon
+   een klein beetje anders kunnen afronden dan op SQLite. Booleans blijven
+   INTEGER 0/1 (geen BOOLEAN), zodat de bestaande !!r.kolom-code in db.js
+   ongewijzigd werkt op beide backends. */
+
+async function schema(db, stdInst, ctx){
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS artikelen (
+      id           TEXT PRIMARY KEY,
+      sku          TEXT NOT NULL,
+      naam         TEXT NOT NULL DEFAULT '',
+      barcode      TEXT NOT NULL DEFAULT '',
+      magazijn     TEXT NOT NULL DEFAULT '',
+      stelling     TEXT NOT NULL DEFAULT '',
+      vak          TEXT NOT NULL DEFAULT '',
+      aantal       INTEGER NOT NULL DEFAULT 0,
+      "min"        INTEGER NOT NULL DEFAULT 0,
+      eenheid      TEXT NOT NULL DEFAULT 'stuks',
+      leverancier  TEXT NOT NULL DEFAULT '',
+      bestelaantal INTEGER NOT NULL DEFAULT 0,
+      inkoop       DOUBLE PRECISION,
+      verkoop      DOUBLE PRECISION,
+      btw          INTEGER NOT NULL DEFAULT 21,
+      aangemaakt   TEXT NOT NULL DEFAULT '',
+      besteld_tijd    TEXT,
+      besteld_door    TEXT,
+      besteld_notitie TEXT,
+      foto_versie  INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_art_sku ON artikelen(lower(sku));
+    CREATE INDEX IF NOT EXISTS ix_art_barcode   ON artikelen(barcode);
+    CREATE INDEX IF NOT EXISTS ix_art_magazijn  ON artikelen(magazijn);
+
+    CREATE TABLE IF NOT EXISTS fotos (
+      artikel_id TEXT PRIMARY KEY REFERENCES artikelen(id) ON DELETE CASCADE,
+      mime       TEXT NOT NULL DEFAULT 'image/jpeg',
+      data       BYTEA NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS mutaties (
+      id         TEXT PRIMARY KEY,
+      artikel_id TEXT,
+      sku        TEXT NOT NULL DEFAULT '',
+      naam       TEXT NOT NULL DEFAULT '',
+      type       TEXT NOT NULL DEFAULT 'in',
+      aantal     INTEGER NOT NULL DEFAULT 0,
+      van        INTEGER NOT NULL DEFAULT 0,
+      naar       INTEGER NOT NULL DEFAULT 0,
+      door       TEXT NOT NULL DEFAULT '',
+      notitie    TEXT NOT NULL DEFAULT '',
+      tijd       TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS ix_mut_tijd ON mutaties(tijd DESC);
+    CREATE INDEX IF NOT EXISTS ix_mut_art  ON mutaties(artikel_id);
+    CREATE INDEX IF NOT EXISTS ix_mut_door ON mutaties(door);
+
+    CREATE TABLE IF NOT EXISTS gebruikers (
+      naam TEXT PRIMARY KEY
+    );
+
+    CREATE TABLE IF NOT EXISTS meta (
+      sleutel TEXT PRIMARY KEY,
+      waarde  TEXT NOT NULL
+    );
+  `);
+  if(meta(db, "versie") === null) zetMeta(db, "versie", "1");
+  if(meta(db, "volgnr") === null) zetMeta(db, "volgnr", "1");
+  if(meta(db, "inst")   === null) zetMeta(db, "inst", JSON.stringify(stdInst));
+  if(meta(db, "schemaversie") === null) zetMeta(db, "schemaversie", "1");
+  await migreer(db, undefined, ctx);
+}
+
+/* ---------------- Migraties ----------------
+   kolommen()/tabelBestaat() via information_schema in plaats van PRAGMA/
+   sqlite_master. kolomErbij() controleert eerst expliciet of de kolom al
+   bestaat (i.p.v. Postgres' eigen "ADD COLUMN IF NOT EXISTS" te gebruiken)
+   zodat de return-waarde (heeft dit stap 'm echt toegevoegd?) hetzelfde
+   betekent als in sqlite-schema.js. */
+
+function kolommen(db, tabel){
+  return db.prepare(
+    "SELECT column_name AS name FROM information_schema.columns " +
+    "WHERE table_schema = 'public' AND table_name = ?"
+  ).all(tabel).map(r => r.name);
+}
+function kolomErbij(db, tabel, naam, definitie){
+  if(kolommen(db, tabel).includes(naam)) return false;
+  db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${definitie}`);
+  return true;
+}
+function tabelBestaat(db, naam){
+  return !!db.prepare(
+    "SELECT table_name FROM information_schema.tables " +
+    "WHERE table_schema = 'public' AND table_name = ?"
+  ).get(naam);
+}
+
+const MIGRATIES = [
+  {
+    v: 2,
+    naam: "sneller zoeken in de historie van één artikel",
+    doe(db){
+      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_art_tijd ON mutaties(artikel_id, tijd DESC)");
+    }
+  },
+  {
+    v: 3,
+    naam: "inloggen met een pincode",
+    async doe(db, ctx){
+      kolomErbij(db, "gebruikers", "pincode",    "pincode TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "gebruikers", "rol",        "rol TEXT NOT NULL DEFAULT 'medewerker'");
+      kolomErbij(db, "gebruikers", "tijdelijk",  "tijdelijk INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "gebruikers", "aangemaakt", "aangemaakt TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "gebruikers", "mislukt",    "mislukt INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "gebruikers", "wacht_tot",  "wacht_tot TEXT");
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS sessies (
+          token     TEXT PRIMARY KEY,
+          gebruiker TEXT NOT NULL,
+          gemaakt   TEXT NOT NULL,
+          gezien    TEXT NOT NULL,
+          verloopt  TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_ses_geb ON sessies(gebruiker);
+      `);
+      await ctx.gevenTijdelijkePincodes();
+      const namen = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").all().map(r => r.naam);
+      const albeheerder = db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
+      if(!albeheerder && namen.length){
+        const baas = namen.find(n => n.toLowerCase() === "jesse") || namen[0];
+        db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(baas);
+      }
+    }
+  },
+  {
+    v: 4,
+    naam: "mutaties krijgen een nummer en kunnen teruggedraaid worden",
+    doe(db){
+      kolomErbij(db, "mutaties", "nr",                "nr INTEGER");
+      kolomErbij(db, "mutaties", "terugdraaiing_van",  "terugdraaiing_van TEXT");
+      kolomErbij(db, "mutaties", "teruggedraaid_door", "teruggedraaid_door TEXT");
+      /* Geen rowid in Postgres: id begint met Date.now().toString(36), dus
+         sorteert bij een gelijke tijd nog steeds vrijwel op invoegvolgorde.
+         In de praktijk draait deze stap altijd tegen een lege tabel (een
+         Postgres-database begint altijd vers), maar de code blijft correct
+         mocht dat ooit niet meer zo zijn. */
+      const rijen = db.prepare("SELECT id FROM mutaties ORDER BY tijd ASC, id ASC").all();
+      const zet = db.prepare("UPDATE mutaties SET nr = ? WHERE id = ?");
+      rijen.forEach((r, i) => zet.run(i + 1, r.id));
+      zetMeta(db, "mutnr", rijen.length);
+      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_nr ON mutaties(nr)");
+    }
+  },
+  {
+    v: 5,
+    naam: "artikelen kunnen gearchiveerd worden",
+    doe(db){
+      kolomErbij(db, "artikelen", "gearchiveerd",      "gearchiveerd INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "artikelen", "gearchiveerd_tijd", "gearchiveerd_tijd TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_art_archief ON artikelen(gearchiveerd)");
+    }
+  },
+  {
+    v: 6,
+    naam: "leveranciers worden een eigen lijst",
+    doe(db){
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS leveranciers (
+          id          TEXT PRIMARY KEY,
+          naam        TEXT NOT NULL,
+          contact     TEXT NOT NULL DEFAULT '',
+          email       TEXT NOT NULL DEFAULT '',
+          telefoon    TEXT NOT NULL DEFAULT '',
+          klantnummer TEXT NOT NULL DEFAULT '',
+          levertijd   INTEGER NOT NULL DEFAULT 0,
+          notitie     TEXT NOT NULL DEFAULT '',
+          aangemaakt  TEXT NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_lev_naam ON leveranciers(lower(trim(naam)));
+      `);
+      kolomErbij(db, "artikelen", "leverancier_id", "leverancier_id TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_art_lev ON artikelen(leverancier_id)");
+
+      const rijen = db.prepare(
+        "SELECT trim(leverancier) naam, count(*) n FROM artikelen " +
+        "WHERE trim(leverancier) <> '' GROUP BY trim(leverancier)").all();
+      const groepen = new Map();
+      for(const r of rijen){
+        const sleutel = r.naam.toLowerCase().replace(/\s+/g, " ").trim();
+        const g = groepen.get(sleutel) || { varianten: [], totaal: 0 };
+        g.varianten.push({ naam: r.naam, n: r.n });
+        g.totaal += r.n;
+        groepen.set(sleutel, g);
+      }
+      const verslag = [];
+      const inLev = db.prepare(
+        "INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)");
+      for(const [sleutel, g] of groepen){
+        g.varianten.sort((a,b) => b.n - a.n || a.naam.localeCompare(b.naam,"nl"));
+        const naam = g.varianten[0].naam;
+        const id = uid();
+        inLev.run(id, naam, nu());
+        for(const v of g.varianten){
+          db.prepare("UPDATE artikelen SET leverancier_id = ?, leverancier = ? WHERE trim(leverancier) = ?")
+            .run(id, naam, v.naam);
+        }
+        if(g.varianten.length > 1){
+          verslag.push({ naam, artikelen: g.totaal, varianten: g.varianten.map(v => v.naam) });
+        }
+      }
+      if(verslag.length) zetMeta(db, "leveranciersSamengevoegd", JSON.stringify(verslag));
+    }
+  },
+  {
+    v: 7,
+    naam: "verplaatsen tussen locaties en aantal per verpakking",
+    doe(db){
+      kolomErbij(db, "mutaties", "van_locatie",  "van_locatie TEXT");
+      kolomErbij(db, "mutaties", "naar_locatie", "naar_locatie TEXT");
+      kolomErbij(db, "artikelen", "verpakking",  "verpakking INTEGER NOT NULL DEFAULT 0");
+    }
+  },
+  {
+    v: 8,
+    naam: "een vrij notitieveld bij het artikel",
+    doe(db){
+      kolomErbij(db, "artikelen", "notitie", "notitie TEXT NOT NULL DEFAULT ''");
+    }
+  },
+  {
+    v: 9,
+    naam: "iedere gebruiker zijn eigen taal",
+    doe(db){
+      kolomErbij(db, "gebruikers", "taal", "taal TEXT NOT NULL DEFAULT ''");
+    }
+  },
+  {
+    v: 10,
+    naam: "kassa: bonnen en bonregels",
+    doe(db){
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS verkopen (
+          id          TEXT PRIMARY KEY,
+          nr          INTEGER NOT NULL DEFAULT 0,
+          tijd        TEXT NOT NULL DEFAULT '',
+          door        TEXT NOT NULL DEFAULT '',
+          betaalwijze TEXT NOT NULL DEFAULT 'contant',
+          subtotaal   DOUBLE PRECISION NOT NULL DEFAULT 0,
+          btw         DOUBLE PRECISION NOT NULL DEFAULT 0,
+          korting     DOUBLE PRECISION NOT NULL DEFAULT 0,
+          totaal      DOUBLE PRECISION NOT NULL DEFAULT 0,
+          gegeven     DOUBLE PRECISION,
+          wisselgeld  DOUBLE PRECISION,
+          klant       TEXT NOT NULL DEFAULT '',
+          notitie     TEXT NOT NULL DEFAULT '',
+          soort       TEXT NOT NULL DEFAULT 'verkoop',
+          retour_van  TEXT
+        );
+        CREATE INDEX IF NOT EXISTS ix_verk_tijd   ON verkopen(tijd DESC);
+        CREATE INDEX IF NOT EXISTS ix_verk_retour ON verkopen(retour_van);
+
+        CREATE TABLE IF NOT EXISTS verkoopregels (
+          id         TEXT PRIMARY KEY,
+          verkoop_id TEXT NOT NULL REFERENCES verkopen(id) ON DELETE CASCADE,
+          artikel_id TEXT,
+          sku        TEXT NOT NULL DEFAULT '',
+          naam       TEXT NOT NULL DEFAULT '',
+          aantal     INTEGER NOT NULL DEFAULT 0,
+          eenheid    TEXT NOT NULL DEFAULT '',
+          prijs      DOUBLE PRECISION NOT NULL DEFAULT 0,
+          btw        INTEGER NOT NULL DEFAULT 21,
+          regel      DOUBLE PRECISION NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS ix_verkregel_bon ON verkoopregels(verkoop_id);
+        CREATE INDEX IF NOT EXISTS ix_verkregel_art ON verkoopregels(artikel_id);
+      `);
+      if(meta(db, "verkoopnr") === null) zetMeta(db, "verkoopnr", "0");
+    }
+  },
+  {
+    v: 11,
+    naam: "bedrijven en zakelijke aankopen (ook op rekening)",
+    doe(db){
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS bedrijven (
+          id             TEXT PRIMARY KEY,
+          naam           TEXT NOT NULL,
+          contactpersoon TEXT NOT NULL DEFAULT '',
+          email          TEXT NOT NULL DEFAULT '',
+          telefoon       TEXT NOT NULL DEFAULT '',
+          adres          TEXT NOT NULL DEFAULT '',
+          kvkNummer      TEXT NOT NULL DEFAULT '',
+          btwNummer      TEXT NOT NULL DEFAULT '',
+          notitie        TEXT NOT NULL DEFAULT '',
+          aangemaakt     TEXT NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bedr_naam ON bedrijven(lower(trim(naam)));
+      `);
+
+      kolomErbij(db, "verkopen", "bedrijf_id",     "bedrijf_id TEXT");
+      kolomErbij(db, "verkopen", "bedrijf_naam",   "bedrijf_naam TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "verkopen", "bedrijf_adres",  "bedrijf_adres TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "verkopen", "bedrijf_kvk",    "bedrijf_kvk TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "verkopen", "bedrijf_btw",    "bedrijf_btw TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "verkopen", "betaald",        "betaald INTEGER NOT NULL DEFAULT 1");
+      kolomErbij(db, "verkopen", "betaald_tijd",   "betaald_tijd TEXT");
+      kolomErbij(db, "verkopen", "betaald_door",   "betaald_door TEXT");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_bedrijf ON verkopen(bedrijf_id)");
+      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_openstaand ON verkopen(betaalwijze, betaald)");
+    }
+  },
+  {
+    v: 12,
+    naam: "inloggen zonder pincode (per gebruiker)",
+    doe(db){
+      kolomErbij(db, "gebruikers", "zonder_pincode", "zonder_pincode INTEGER NOT NULL DEFAULT 0");
+    }
+  },
+  {
+    v: 13,
+    naam: "API-sleutels voor derde partijen",
+    doe(db){
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS api_sleutels (
+          id              TEXT PRIMARY KEY,
+          naam            TEXT NOT NULL,
+          sleutel_hash    TEXT NOT NULL,
+          voorvoegsel     TEXT NOT NULL DEFAULT '',
+          schrijven       INTEGER NOT NULL DEFAULT 0,
+          aangemaakt      TEXT NOT NULL DEFAULT '',
+          aangemaakt_door TEXT NOT NULL DEFAULT '',
+          laatst_gebruikt TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_apisleutel_hash ON api_sleutels(sleutel_hash);
+      `);
+    }
+  },
+  {
+    v: 14,
+    naam: "eigen AI-assistent per gebruiker",
+    doe(db){
+      /* Elke collega kan zijn eigen AI-API koppelen (bring-your-own-key) om
+         de chat-assistent te gebruiken. Anders dan de pincode moet deze
+         sleutel omkeerbaar blijven — de server stuurt hem bij elke vraag
+         door naar de AI-dienst — dus staat hij als platte tekst in de
+         database, nooit als hash. Hij verlaat de server verder nooit: niet
+         via een API-antwoord (alleen gemaskeerd) en niet via een back-up. */
+      kolomErbij(db, "gebruikers", "ai_eindpunt", "ai_eindpunt TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "gebruikers", "ai_model",    "ai_model TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "gebruikers", "ai_sleutel",  "ai_sleutel TEXT NOT NULL DEFAULT ''");
+    }
+  }
+];
+
+const SCHEMA_VERSIE = MIGRATIES.reduce((h, m) => Math.max(h, m.v), 1);
+
+function schemaVersie(db){ return Number(meta(db, "schemaversie")) || 1; }
+
+async function migreer(db, stil, ctx){
+  const context = ctx || { gevenTijdelijkePincodes: async () => {} };
+  let huidig = schemaVersie(db);
+  if(huidig > SCHEMA_VERSIE)
+    throw new Error(
+      `De gegevens zijn gemaakt met een nieuwere versie van Stakkx (databaseversie ${huidig}, ` +
+      `dit programma kent ${SCHEMA_VERSIE}). Werk Stakkx bij op deze computer.`);
+  const gedaan = [];
+  for(const m of MIGRATIES){
+    if(m.v <= huidig) continue;
+    await transactie(db, async () => {
+      await m.doe(db, context);
+      zetMeta(db, "schemaversie", m.v);
+    });
+    huidig = m.v;
+    gedaan.push(m);
+    if(!stil) console.log(`  Database bijgewerkt naar versie ${m.v} — ${m.naam}`);
+  }
+  return gedaan;
+}
+
+module.exports = {
+  schema, migreer, kolommen, kolomErbij, tabelBestaat, SCHEMA_VERSIE, schemaVersie
+};

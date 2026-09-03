@@ -28,7 +28,7 @@ process.removeAllListeners("warning");
 const server = require("../server.js");
 const db = require("../db.js");
 
-const s = server.start(0);
+const s = await server.start(0);
 await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
@@ -57,12 +57,12 @@ for(let i = 1; i <= N_ART; i++){
     stelling:String(i%40), vak:String(i%12), aantal:(i*7)%400, min:i%50,
     eenheid:"stuks", leverancier:"Leverancier " + (i%25), inkoop:((i%900)/100).toFixed(2) });
 }
-db.importeerRijen(rijen);
+await db.importeerRijen(rijen);
 console.log(`  artikelen aanmaken: ${Date.now()-t} ms`);
 
 t = Date.now();
-const alle = db.artikelen();
-db.transactie(() => {
+const alle = await db.artikelen();
+await db.transactie(() => {
   const h = db.handle();
   const st = h.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd) " +
                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
@@ -195,7 +195,7 @@ console.log(`  databasebestand: ${(grootte/1024/1024).toFixed(1)} MB`);
 console.log(jsFouten.length ? "  JAVASCRIPTFOUTEN: " + jsFouten.join(" | ") : "  geen javascriptfouten");
 
 await browser.close();
-s.close(); db.sluit();
+s.close(); await db.sluit();
 fs.rmSync(map, { recursive:true, force:true });
 console.log("\n  Testgegevens opgeruimd:", fs.existsSync(map) ? "NEE" : "ja");
 

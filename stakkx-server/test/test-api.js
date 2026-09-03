@@ -51,7 +51,7 @@ async function vraag(pad, opties){
 }
 
 (async () => {
-  const s = server.start(0);
+  const s = await server.start(0);
   await new Promise(res => s.once("listening", res));
   basisUrl = "http://127.0.0.1:" + s.address().port + "/";
 
@@ -573,8 +573,8 @@ async function vraag(pad, opties){
        de taal van een ander niet omzetten — ook niet als beheerder. */
     const ik = (await vraag("api/sessie")).gebruiker.naam;
     await vraag("api/taal", { method:"POST", body:{ taal:"en" } });
-    eisGelijk(db.gebruiker(ik).taal, "en", "de keuze staat bij mijn eigen naam");
-    eisGelijk(db.gebruiker("Bram").taal, "en", "die van Bram staat er los van");
+    eisGelijk((await db.gebruiker(ik)).taal, "en", "de keuze staat bij mijn eigen naam");
+    eisGelijk((await db.gebruiker("Bram")).taal, "en", "die van Bram staat er los van");
 
     const terug = await vraag("api/taal", { method:"POST", body:{ taal:"klingon" } });
     eisGelijk(terug.taal, "nl", "een taal die we niet kennen valt terug op het Nederlands");
@@ -686,9 +686,43 @@ async function vraag(pad, opties){
     eisGelijk(r.status, 401, "de sleutel is ingetrokken");
   });
 
+  await test("eigen AI-assistent: instellen, testen dat de sleutel gemaskeerd is, en chatten zonder sleutel", async () => {
+    /* opnieuw inloggen als beheerder (Jesse) na de v1-tests hierboven */
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+
+    const leeg = await vraag("api/mijn-ai");
+    eisGelijk(leeg, { eindpunt:"", model:"", heeftSleutel:false, sleutelEinde:"" }, "nog niets ingesteld");
+
+    /* zonder sleutel kan er niet gechat worden — duidelijke fout, geen crash */
+    const geenSleutel = await rauw("api/chat", { method:"POST", body:{ berichten:[{ role:"user", content:"hoi" }] } });
+    eisGelijk(geenSleutel.status, 400, "chatten zonder sleutel is dicht");
+    eis(/AI-sleutel/.test(geenSleutel.data.fout), "de melding legt uit wat er ontbreekt");
+
+    const r = await vraag("api/mijn-ai", { method:"PUT",
+      body:{ eindpunt:"https://api.openai.com/v1/", model:"gpt-4o-mini", sleutel:"sk-test-secret-9999" } });
+    eisGelijk(r.eindpunt, "https://api.openai.com/v1", "trailing slash eraf");
+    eisGelijk(r.heeftSleutel, true);
+    eisGelijk(r.sleutelEinde, "9999", "alleen de laatste tekens komen terug");
+    eis(!("sleutel" in r), "de volledige sleutel komt nooit in het antwoord");
+
+    /* nogmaals opvragen bevestigt dat er niets anders dan de maskering bewaard is */
+    const nog = await vraag("api/mijn-ai");
+    eisGelijk(nog, r, "hetzelfde bij opnieuw opvragen");
+
+    /* een boeker mag zijn eigen sleutel net zo goed beheren */
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Bram", pincode:"4322" } });
+    eisGelijk((await rauw("api/mijn-ai", { method:"PUT",
+      body:{ eindpunt:"https://api.openai.com/v1", model:"x", sleutel:"sk-bram" } })).status, 200,
+      "boeker mag zijn eigen AI-instellingen zetten");
+    await vraag("api/mijn-ai", { method:"DELETE" });
+
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    await vraag("api/mijn-ai", { method:"DELETE" });
+  });
+
   await rapport("Server");
   s.close();
-  db.sluit();
+  await db.sluit();
   fs.rmSync(map, { recursive:true, force:true });
   process.exit(process.exitCode || 0);
 })();

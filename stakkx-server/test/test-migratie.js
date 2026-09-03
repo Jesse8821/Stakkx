@@ -75,82 +75,94 @@ function maakOudeDatabase(bestand){
 }
 
 async function draai(){
-  await test("een verse database staat meteen op de nieuwste schemaversie", () => {
-    db.open(pad("vers.db"));
-    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie van een nieuwe database");
-    db.sluit();
+  await test("een verse database staat meteen op de nieuwste schemaversie", async () => {
+    await db.open(pad("vers.db"));
+    eisGelijk(await db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie van een nieuwe database");
+    await db.sluit();
   });
 
-  await test("een oude database (versie 1) wordt bijgewerkt", () => {
+  await test("een oude database (versie 1) wordt bijgewerkt", async () => {
     maakOudeDatabase(pad("oud.db"));
-    db.open(pad("oud.db"));
-    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie na bijwerken");
-    db.sluit();
+    await db.open(pad("oud.db"));
+    eisGelijk(await db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie na bijwerken");
+    await db.sluit();
   });
 
-  await test("bij het bijwerken gaan er geen gegevens verloren", () => {
-    db.open(pad("oud.db"));
-    const arts = db.artikelen();
+  await test("bij het bijwerken gaan er geen gegevens verloren", async () => {
+    await db.open(pad("oud.db"));
+    const arts = await db.artikelen();
     eisGelijk(arts.length, 5, "aantal artikelen");
     const doos = arts.find(a => a.sku === "SF-1001");
     eisGelijk(doos.aantal, 250, "voorraad van de doos");
     eisGelijk(doos.naam, "Kartonnen doos 40x30x30", "naam van de doos");
     eisGelijk(doos.leverancier, "Verpakking BV", "leverancier");
-    eisGelijk(db.mutatiesTotaal(), 2, "aantal mutaties");
-    eisGelijk(db.gebruikers().length, 3, "aantal gebruikers");
-    eisGelijk(db.inst().skuPrefix, "SF-", "instellingen blijven staan");
-    db.sluit();
+    eisGelijk(await db.mutatiesTotaal(), 2, "aantal mutaties");
+    eisGelijk((await db.gebruikers()).length, 3, "aantal gebruikers");
+    eisGelijk((await db.inst()).skuPrefix, "SF-", "instellingen blijven staan");
+    await db.sluit();
   });
 
-  await test("bijwerken geeft iedereen een taalveld, zonder iets te veranderen", () => {
-    db.open(pad("oud.db"));
+  await test("bijwerken geeft iedereen een taalveld, zonder iets te veranderen", async () => {
+    await db.open(pad("oud.db"));
     eis(db.SCHEMA_VERSIE >= 9, "de taalkolom hoort bij versie 9 of hoger");
-    for(const g of db.gebruikers()){
+    for(const g of await db.gebruikers()){
       /* leeg in de database = nog niet gekozen, en dat leest als Nederlands.
          Zo verandert er niets voor wie er al mee werkte. */
-      eisGelijk(db.gebruiker(g.naam).taal, "", "nog geen keuze voor " + g.naam);
+      eisGelijk((await db.gebruiker(g.naam)).taal, "", "nog geen keuze voor " + g.naam);
       eisGelijk(g.taal, "nl", "en dus het Nederlands voor " + g.naam);
     }
-    db.sluit();
+    await db.sluit();
   });
 
-  await test("een bijgewerkte database kan meteen afrekenen", () => {
-    db.open(pad("oud.db"));
+  await test("een bijgewerkte database kan meteen afrekenen", async () => {
+    await db.open(pad("oud.db"));
     eis(db.SCHEMA_VERSIE >= 10, "de kassa hoort bij versie 10 of hoger");
-    eis(db.tabelBestaat("verkopen") && db.tabelBestaat("verkoopregels"), "de kassatabellen staan er");
-    eisGelijk(db.verkopen({}), [], "en er zijn nog geen bonnen");
+    eis((await db.tabelBestaat("verkopen")) && (await db.tabelBestaat("verkoopregels")), "de kassatabellen staan er");
+    eisGelijk(await db.verkopen({}), [], "en er zijn nog geen bonnen");
     /* een bestaand artikel een verkoopprijs geven en verkopen: de kassa werkt
        dus ook op gegevens die al jaren in de database staan */
-    const doos = db.artikelen().find(a => a.sku === "SF-1001");
-    db.wijzigArtikel(doos.id, Object.assign({}, doos, { verkoop: "2,50", btw: 21 }));
-    const v = db.nieuweVerkoop({ regels:[{ artikelId: doos.id, aantal: 2 }], door:"Jesse" }).verkoop;
+    const doos = (await db.artikelen()).find(a => a.sku === "SF-1001");
+    await db.wijzigArtikel(doos.id, Object.assign({}, doos, { verkoop: "2,50", btw: 21 }));
+    const v = (await db.nieuweVerkoop({ regels:[{ artikelId: doos.id, aantal: 2 }], door:"Jesse" })).verkoop;
     eisGelijk(v.totaal, 6.05, "2 x 2,50 met 21% btw");
-    eisGelijk(db.artikel(doos.id).aantal, 248, "en de oude voorraad is bijgewerkt");
-    db.wis("kassa");
-    db.sluit();
+    eisGelijk((await db.artikel(doos.id)).aantal, 248, "en de oude voorraad is bijgewerkt");
+    await db.wis("kassa");
+    await db.sluit();
   });
 
-  await test("een bijgewerkte database kan meteen zakelijk verkopen, ook op rekening", () => {
-    db.open(pad("oud.db"));
+  await test("een bijgewerkte database kan meteen zakelijk verkopen, ook op rekening", async () => {
+    await db.open(pad("oud.db"));
     eis(db.SCHEMA_VERSIE >= 11, "bedrijven horen bij versie 11 of hoger");
-    eis(db.tabelBestaat("bedrijven"), "de bedrijventabel staat er");
-    const b = db.nieuwBedrijf({ naam: "Testbedrijf BV", btwNummer: "NL123456789B01" });
-    const doos = db.artikelen().find(a => a.sku === "SF-1001");
-    const v = db.nieuweVerkoop({
+    eis(await db.tabelBestaat("bedrijven"), "de bedrijventabel staat er");
+    const b = await db.nieuwBedrijf({ naam: "Testbedrijf BV", btwNummer: "NL123456789B01" });
+    const doos = (await db.artikelen()).find(a => a.sku === "SF-1001");
+    const v = (await db.nieuweVerkoop({
       regels: [{ artikelId: doos.id, aantal: 1 }],
       betaalwijze: "op_rekening", bedrijfId: b.id, door: "Jesse"
-    }).verkoop;
+    })).verkoop;
     eisGelijk(v.betaald, false, "op rekening is nog niet betaald");
     eisGelijk(v.bedrijfNaam, "Testbedrijf BV", "bedrijfsnaam staat op de bon");
-    db.zetVerkoopBetaald(v.id, true, "Jesse");
-    eisGelijk(db.verkoop(v.id).betaald, true, "en kan als betaald worden afgevinkt");
-    db.wis("kassa");
-    db.sluit();
+    await db.zetVerkoopBetaald(v.id, true, "Jesse");
+    eisGelijk((await db.verkoop(v.id)).betaald, true, "en kan als betaald worden afgevinkt");
+    await db.wis("kassa");
+    await db.sluit();
   });
 
-  await test("losse leverancierteksten worden één leverancier", () => {
-    db.open(pad("oud.db"));
-    const lijst = db.leveranciers();
+  await test("een bijgewerkte database krijgt de kolommen voor de eigen AI-assistent (versie 14)", async () => {
+    await db.open(pad("oud.db"));
+    eis(db.SCHEMA_VERSIE >= 14, "de AI-kolommen horen bij versie 14 of hoger");
+    const kolommen = await db.kolommen("gebruikers");
+    for(const k of ["ai_eindpunt", "ai_model", "ai_sleutel"]) eis(kolommen.includes(k), `kolom ${k} ontbreekt`);
+    /* een bestaande gebruiker uit de oude database heeft nog niets ingesteld */
+    const iemand = (await db.gebruikers())[0];
+    const a = await db.mijnAi(iemand.naam);
+    eis(a.heeftSleutel === false, "geen sleutel voor wie er al was, niets is stiekem ingevuld");
+    await db.sluit();
+  });
+
+  await test("losse leverancierteksten worden één leverancier", async () => {
+    await db.open(pad("oud.db"));
+    const lijst = await db.leveranciers();
     const namen = lijst.map(l => l.naam).sort();
     eisGelijk(namen, ["Houthandel Jansen","Verpakking BV"], "ontdubbeld op naam");
 
@@ -158,27 +170,27 @@ async function draai(){
        partij; de meest gebruikte schrijfwijze wint. */
     const verpakking = lijst.find(l => l.naam === "Verpakking BV");
     eisGelijk(verpakking.artikelen, 4, "vier artikelen aan Verpakking BV");
-    const arts = db.artikelen().filter(a => a.leverancierId === verpakking.id);
+    const arts = (await db.artikelen()).filter(a => a.leverancierId === verpakking.id);
     eisGelijk(arts.length, 4, "de artikelen wijzen naar de leverancier");
     eis(arts.every(a => a.leverancier === "Verpakking BV"), "en dragen allemaal dezelfde schrijfwijze");
-    db.sluit();
+    await db.sluit();
   });
 
-  await test("de app kan laten zien wat er is samengevoegd", () => {
-    db.open(pad("oud.db"));
-    const verslag = db.state().leveranciersSamengevoegd;
+  await test("de app kan laten zien wat er is samengevoegd", async () => {
+    await db.open(pad("oud.db"));
+    const verslag = (await db.state()).leveranciersSamengevoegd;
     eis(Array.isArray(verslag) && verslag.length === 1, "één samenvoeging gemeld");
     eisGelijk(verslag[0].naam, "Verpakking BV");
     eisGelijk(verslag[0].varianten.length, 3, "drie schrijfwijzen: " + verslag[0].varianten.join(" / "));
-    db.sluit();
+    await db.sluit();
   });
 
-  await test("nog een keer openen verandert niets meer", () => {
-    db.open(pad("oud.db"));
-    const gedaan = db.migreer(true);
+  await test("nog een keer openen verandert niets meer", async () => {
+    await db.open(pad("oud.db"));
+    const gedaan = await db.migreer(true);
     eisGelijk(gedaan.length, 0, "aantal migraties bij de tweede keer");
-    eisGelijk(db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie blijft gelijk");
-    db.sluit();
+    eisGelijk(await db.schemaVersie(), db.SCHEMA_VERSIE, "schemaversie blijft gelijk");
+    await db.sluit();
   });
 
   await test("een verse en een bijgewerkte database hebben dezelfde vorm", () => {
@@ -210,7 +222,7 @@ async function draai(){
     d.exec(`INSERT INTO meta (sleutel,waarde) VALUES ('schemaversie','9999'),('versie','1'),('volgnr','1')`);
     d.close();
     await eisFout(() => db.open(pad("toekomst.db")), "nieuwere versie");
-    try{ db.sluit(); }catch(e){}
+    try{ await db.sluit(); }catch(e){}
   });
 
   const goed = await rapport("Migraties");

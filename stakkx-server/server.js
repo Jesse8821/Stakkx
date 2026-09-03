@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 /* =====================================================================
    Stakkx — server
    Draait op één computer in het magazijn. Collega's openen de app in hun
@@ -22,6 +22,7 @@ const db     = require("./db.js");
 const backup = require("./backup.js");
 const bestellijst = require("./bestellijst.js");
 const webhook = require("./webhook.js");
+const chat = require("./chat.js");
 
 const MAP      = __dirname;
 const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
@@ -136,7 +137,8 @@ function alleenBeheerder(p, m){
 
 /* Ook wie alleen mag boeken kiest zijn eigen taal: dat verandert niets aan
    de gegevens, alleen aan zijn eigen scherm. */
-const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal"]);
+const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal",
+  "/api/mijn-ai", "/api/mijn-ai/test", "/api/chat", "/api/chat/boeken"]);
 const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/tellingen"]);
 
 function nietVoorBoeker(p, m){
@@ -162,15 +164,15 @@ function zonderPrijzen(a){
 
 const luisteraars = new Set();
 
-function meld(){
-  const v = db.versie();
+async function meld(){
+  const v = await db.versie();
   const regel = `data: ${JSON.stringify({ versie: v })}\n\n`;
   for(const res of luisteraars){
     try{ res.write(regel); }catch(e){ luisteraars.delete(res); }
   }
 }
 
-function stream(req, res){
+async function stream(req, res){
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",
@@ -178,7 +180,7 @@ function stream(req, res){
     "X-Accel-Buffering": "no"
   });
   res.write("retry: 3000\n\n");
-  res.write(`data: ${JSON.stringify({ versie: db.versie() })}\n\n`);
+  res.write(`data: ${JSON.stringify({ versie: await db.versie() })}\n\n`);
   luisteraars.add(res);
   const klop = setInterval(() => { try{ res.write(": klop\n\n"); }catch(e){} }, 25000);
   req.on("close", () => { clearInterval(klop); luisteraars.delete(res); });
@@ -194,9 +196,9 @@ function ontsnap(v){
     .replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
 
-function bestelPagina(){
-  const i = db.inst();
-  const rijen = db.bestellijst();
+async function bestelPagina(){
+  const i = await db.inst();
+  const rijen = await db.bestellijst();
   const nu = new Date().toLocaleString("nl-NL", { dateStyle:"full", timeStyle:"short" });
 
   /* per leverancier bij elkaar, net als in de app */
@@ -319,15 +321,16 @@ function v1Artikel(a){
   };
 }
 
-function v1VindArtikel(zoek){
+async function v1VindArtikel(zoek){
   const w = String(zoek || "").trim().toLowerCase();
   if(!w) return null;
-  return db.artikelen().find(a =>
+  const lijst = await db.artikelen();
+  return lijst.find(a =>
     a.id === zoek || a.sku.toLowerCase() === w || (a.barcode && a.barcode.toLowerCase() === w)) || null;
 }
 
 async function routeV1(req, res, url, p, m){
-  const wie = db.apiWie(apiSleutelUitHeader(req));
+  const wie = await db.apiWie(apiSleutelUitHeader(req));
   if(!wie)
     return stuur(res, 401, { fout:
       "Ongeldige of ontbrekende API-sleutel. Stuur hem mee als 'Authorization: Bearer <sleutel>'." });
@@ -335,28 +338,28 @@ async function routeV1(req, res, url, p, m){
   const deel = n => decodeURIComponent(p.split("/")[n] || "");
 
   if(p === "/api/v1/artikelen" && m === "GET")
-    return stuur(res, 200, { artikelen: db.artikelen().filter(a => !a.gearchiveerd).map(v1Artikel) });
+    return stuur(res, 200, { artikelen: (await db.artikelen()).filter(a => !a.gearchiveerd).map(v1Artikel) });
 
   if(/^\/api\/v1\/artikelen\/[^/]+$/.test(p) && m === "GET"){
-    const a = v1VindArtikel(deel(4));
+    const a = await v1VindArtikel(deel(4));
     if(!a) return stuur(res, 404, { fout: "Geen artikel met die SKU of barcode." });
     return stuur(res, 200, v1Artikel(a));
   }
 
   if(p === "/api/v1/bestellijst" && m === "GET")
-    return stuur(res, 200, { bestellijst: db.bestellijst() });
+    return stuur(res, 200, { bestellijst: await db.bestellijst() });
 
   if(p === "/api/v1/boekingen" && m === "POST"){
     if(!wie.schrijven)
       return stuur(res, 403, { fout: "Deze sleutel mag alleen lezen, niet boeken." });
     const body = await lees(req);
-    const a = v1VindArtikel(body.sku || body.barcode || body.artikelId);
+    const a = await v1VindArtikel(body.sku || body.barcode || body.artikelId);
     if(!a) throw new db.Fout("Geef sku, barcode of artikelId van een bestaand artikel op.", 404, "sku");
-    const uit = db.boek({
+    const uit = await db.boek({
       artikelId: a.id, type: body.type, aantal: body.aantal, verpakkingen: body.verpakkingen,
       naarLocatie: body.naarLocatie, notitie: body.notitie, door: `API: ${wie.naam}`
     });
-    meld();
+    await meld();
     webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});
     return stuur(res, 200, { artikel: v1Artikel(uit.artikel), mutatie: uit.mutatie });
   }
@@ -382,7 +385,7 @@ async function route(req, res, url){
 
   /* --- wie is dit? --- */
   const token = koekjes(req)[KOEKJE] || "";
-  const wie = token ? db.sessie(token) : null;
+  const wie = token ? await db.sessie(token) : null;
 
   /* Vaste link naar de bestellijst: handig als bladwijzer of snelkoppeling,
      en te printen. Wel eerst inloggen. */
@@ -391,39 +394,39 @@ async function route(req, res, url){
       res.writeHead(302, { Location: "/" });
       return res.end();
     }
-    const body = Buffer.from(bestelPagina(), "utf8");
+    const body = Buffer.from(await bestelPagina(), "utf8");
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8",
                          "Content-Length": body.length, "Cache-Control": "no-store" });
     return res.end(body);
   }
 
   if(p === "/api/start" && m === "GET"){
-    const i = db.inst();
+    const i = await db.inst();
     return stuur(res, 200, {
       bedrijf: i.bedrijf, ondertitel: i.ondertitel, thema: i.thema, accent: i.accent,
-      gebruikers: db.gebruikers(),
-      tijdelijkePincodes: db.tijdelijkePincodes(),
+      gebruikers: await db.gebruikers(),
+      tijdelijkePincodes: await db.tijdelijkePincodes(),
       ingelogd: wie,
-      sessieUren: db.sessieUren()
+      sessieUren: await db.sessieUren()
     });
   }
 
   /* Verse installatie: er is nog niemand, dus mag de eerste persoon zichzelf
      aanmelden als beheerder. Zodra er één gebruiker is, kan dit niet meer. */
   if(p === "/api/eerste-beheerder" && m === "POST"){
-    if(db.gebruikers().length)
+    if((await db.gebruikers()).length)
       throw new db.Fout("Er zijn al gebruikers — vraag een beheerder om je toe te voegen.", 409);
     const { naam, pincode } = await lees(req);
-    db.voegGebruikerToe(naam, pincode, "beheerder");
-    const uit = db.inloggen(naam, pincode);
+    await db.voegGebruikerToe(naam, pincode, "beheerder");
+    const uit = await db.inloggen(naam, pincode);
     zetKoekje(res, uit.token, uit.uren);
-    meld();
-    return stuur(res, 200, { gebruiker: uit.gebruiker, uren: uit.uren, versie: db.versie() });
+    await meld();
+    return stuur(res, 200, { gebruiker: uit.gebruiker, uren: uit.uren, versie: await db.versie() });
   }
 
   if(p === "/api/inloggen" && m === "POST"){
     const { naam, pincode } = await lees(req);
-    const uit = db.inloggen(naam, pincode);
+    const uit = await db.inloggen(naam, pincode);
     zetKoekje(res, uit.token, uit.uren);
     return stuur(res, 200, { gebruiker: uit.gebruiker, uren: uit.uren });
   }
@@ -439,33 +442,107 @@ async function route(req, res, url){
       "Met de rol \"alleen boeken\" kun je hier niet bij. Vraag een beheerder als je meer nodig hebt." });
 
   if(p === "/api/uitloggen" && m === "POST"){
-    db.uitloggen(token);
+    await db.uitloggen(token);
     zetKoekje(res, "", 0);
     return stuur(res, 200, { ok: true });
   }
 
   if(p === "/api/sessie" && m === "GET")
-    return stuur(res, 200, { gebruiker: wie, uren: db.sessieUren() });
+    return stuur(res, 200, { gebruiker: wie, uren: await db.sessieUren() });
 
   /* De taal hoort bij de persoon die is ingelogd, dus er hoeft geen naam mee:
      de server pakt die uit de sessie. Iedereen mag alleen zijn eigen taal
      zetten — ook een beheerder kan die van een ander niet omzetten. */
   if(p === "/api/taal" && m === "POST"){
     const { taal } = await lees(req);
-    const gekozen = db.zetEigenTaal(wie.naam, taal);
-    return stuur(res, 200, { taal: gekozen, gebruiker: db.sessie(token) });
+    const gekozen = await db.zetEigenTaal(wie.naam, taal);
+    return stuur(res, 200, { taal: gekozen, gebruiker: await db.sessie(token) });
   }
 
   if(p === "/api/pincode" && m === "POST"){
     const { oud, nieuw } = await lees(req);
-    const lijst = db.wijzigEigenPincode(wie.naam, oud, nieuw);
-    meld();
-    return stuur(res, 200, { gebruikers: lijst, gebruiker: db.sessie(token), versie: db.versie() });
+    const lijst = await db.wijzigEigenPincode(wie.naam, oud, nieuw);
+    await meld();
+    return stuur(res, 200, { gebruikers: lijst, gebruiker: await db.sessie(token), versie: await db.versie() });
+  }
+
+  /* --- eigen AI-assistent (bring-your-own-key, zie Instellingen › Mijn account) --- */
+  if(p === "/api/mijn-ai" && m === "GET")
+    return stuur(res, 200, await db.mijnAi(wie.naam));
+
+  if(p === "/api/mijn-ai" && m === "PUT")
+    return stuur(res, 200, await db.zetMijnAi(wie.naam, await lees(req)));
+
+  if(p === "/api/mijn-ai" && m === "DELETE")
+    return stuur(res, 200, await db.wisMijnAi(wie.naam));
+
+  /* Testen vóór opslaan: gebruikt de waarden uit het (nog niet opgeslagen)
+     formulier, net als /api/webhook/test hieronder. Het sleutelveld is om
+     veiligheidsredenen na het opslaan altijd leeg (zie db.mijnAi) — laat je
+     het bij het testen ook leeg, dan testen we de sleutel die al bewaard
+     staat, in plaats van te doen alsof er nog niets is ingesteld. */
+  if(p === "/api/mijn-ai/test" && m === "POST"){
+    const body = await lees(req);
+    const opgeslagen = await db.aiVoorGebruiker(wie.naam);
+    const eindpunt = String(body.eindpunt || "").trim() || (opgeslagen && opgeslagen.eindpunt) || "";
+    const model    = String(body.model || "").trim()    || (opgeslagen && opgeslagen.model) || "";
+    const sleutel  = String(body.sleutel || "").trim()  || (opgeslagen && opgeslagen.sleutel) || "";
+    if(!eindpunt || !model || !sleutel)
+      throw new db.Fout("Vul eerst een eindpunt, model en sleutel in.", 400);
+    await chat.testSleutel({ eindpunt: eindpunt.replace(/\/+$/, ""), model, sleutel });
+    return stuur(res, 200, { ok: true });
+  }
+
+  /* --- chatten met de AI-assistent --- */
+  if(p === "/api/chat" && m === "POST"){
+    const ai = await db.aiVoorGebruiker(wie.naam);
+    if(!ai)
+      throw new db.Fout("Je hebt nog geen eigen AI-sleutel ingesteld. Ga naar Instellingen › Mijn account.", 400);
+    const { berichten } = await lees(req);
+    const i = await db.inst();
+    const uit = await chat.chat({ wie, ai, berichten, bedrijf: i.bedrijf || "Stakkx" });
+    return stuur(res, 200, uit);
+  }
+
+  /* Een boeking die de AI heeft voorgesteld, pas nu — na expliciete
+     bevestiging door de gebruiker in het scherm — echt uitvoeren. Loopt
+     verder exact hetzelfde pad als /api/boekingen. */
+  if(p === "/api/chat/boeken" && m === "POST"){
+    const body = await lees(req);
+    const artikel = await v1VindArtikel(body.skuOfId);
+    if(!artikel) throw new db.Fout("Dit artikel bestaat niet (meer).", 404);
+    const naarLocatie = body.type === "verplaatsing"
+      ? { magazijn: body.naarMagazijn, stelling: body.naarStelling, vak: body.naarVak }
+      : undefined;
+    const uit = await db.boek({
+      artikelId: artikel.id, type: body.type, aantal: body.aantal,
+      notitie: body.notitie, naarLocatie, door: wie.naam
+    });
+    await meld();
+    webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
+  }
+
+  /* Zelfde verhaal, maar dan voor een artikelwijziging (naam, prijzen,
+     minimum, ...) die de AI heeft voorgesteld. Deze route staat expres niet
+     in BOEKER_MAG_SCHRIJVEN: een boeker kan een artikel ook via het gewone
+     scherm niet bewerken, dus wordt dit hier automatisch geweigerd (403) —
+     ook als een grillig taalmodel de tool toch zou aanroepen. wijzigArtikel
+     verwacht het hele artikel (geen gedeeltelijke update), dus vullen we de
+     huidige waarden aan met alleen de velden die de AI heeft voorgesteld. */
+  if(p === "/api/chat/artikel" && m === "POST"){
+    const body = await lees(req);
+    const artikel = await v1VindArtikel(body.skuOfId);
+    if(!artikel) throw new db.Fout("Dit artikel bestaat niet (meer).", 404);
+    const wijziging = body.wijziging && typeof body.wijziging === "object" ? body.wijziging : {};
+    const a = await db.wijzigArtikel(artikel.id, Object.assign({}, artikel, wijziging));
+    await meld();
+    return stuur(res, 200, { artikel: a, versie: await db.versie() });
   }
 
   /* --- lezen --- */
   if(p === "/api/state" && m === "GET"){
-    const st = db.state();
+    const st = await db.state();
     if(!db.magPrijzen(wie.rol)){
       st.artikelen = st.artikelen.map(zonderPrijzen);
       st.kassaTop = [];                 // de kassa bestaat niet voor een boeker
@@ -473,15 +550,15 @@ async function route(req, res, url){
     }
     return stuur(res, 200, st);
   }
-  if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: db.versie() });
+  if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: await db.versie() });
   if(p === "/api/events" && m === "GET")  return stream(req, res);
 
   if(p === "/api/volgende-sku" && m === "GET")
-    return stuur(res, 200, { sku: db.volgendeSku(url.searchParams.get("prefix")) });
+    return stuur(res, 200, { sku: await db.volgendeSku(url.searchParams.get("prefix")) });
 
   if(p === "/api/mutaties" && m === "GET"){
     const v = url.searchParams;
-    return stuur(res, 200, db.zoekMutaties({
+    return stuur(res, 200, await db.zoekMutaties({
       zoek:     v.get("zoek"),
       type:     v.get("type"),
       door:     v.get("door"),
@@ -493,16 +570,16 @@ async function route(req, res, url){
   }
 
   if(p === "/api/waardeverloop" && m === "GET")
-    return stuur(res, 200, db.waardeVerloop(url.searchParams.get("maanden")));
+    return stuur(res, 200, await db.waardeVerloop(url.searchParams.get("maanden")));
 
   if(/^\/api\/artikelen\/[^/]+\/verbruik$/.test(p) && m === "GET")
-    return stuur(res, 200, db.verbruik(deel(3), url.searchParams.get("maanden")));
+    return stuur(res, 200, await db.verbruik(deel(3), url.searchParams.get("maanden")));
 
   if(p === "/api/gebruikers/tellingen" && m === "GET")
-    return stuur(res, 200, db.mutatiesPerGebruiker());
+    return stuur(res, 200, await db.mutatiesPerGebruiker());
 
   if(p.startsWith("/api/foto/") && m === "GET"){
-    const f = db.foto(deel(3));
+    const f = await db.foto(deel(3));
     if(!f) return stuur(res, 404, { fout: "Geen foto." });
     const etag = `"f${f.versie}"`;
     if(req.headers["if-none-match"] === etag){ res.writeHead(304); return res.end(); }
@@ -515,7 +592,7 @@ async function route(req, res, url){
 
   if(p === "/api/bestellijst.csv" && m === "GET"){
     const naam = `bestellijst-${new Date().toISOString().slice(0,10)}.csv`;
-    const body = Buffer.from(bestellijst.naarCsv(db.bestellijst()), "utf8");
+    const body = Buffer.from(bestellijst.naarCsv(await db.bestellijst()), "utf8");
     res.writeHead(200, {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${naam}"`,
@@ -525,13 +602,13 @@ async function route(req, res, url){
   }
 
   if(p === "/api/bestellijst/nu" && m === "POST"){
-    const uit = bestellijst.schrijf(DATA, "handmatig");
+    const uit = await bestellijst.schrijf(DATA, "handmatig");
     return stuur(res, 200, { bestand: uit.bestand, regels: uit.regels, map: bestellijst.map(DATA) });
   }
 
   if(p === "/api/backup.json" && m === "GET"){
     const naam = `stakkx-backup-${new Date().toISOString().slice(0,10)}.json`;
-    const body = Buffer.from(JSON.stringify(db.backupJson(), null, 2));
+    const body = Buffer.from(JSON.stringify(await db.backupJson(), null, 2));
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="${naam}"`,
@@ -542,103 +619,103 @@ async function route(req, res, url){
 
   /* --- schrijven --- */
   if(/^\/api\/artikelen\/[^/]+\/mutaties$/.test(p) && m === "GET")
-    return stuur(res, 200, db.mutatiesVanArtikel(deel(3), url.searchParams.get("limiet")));
+    return stuur(res, 200, await db.mutatiesVanArtikel(deel(3), url.searchParams.get("limiet")));
 
   if(p === "/api/artikelen" && m === "POST"){
     const v = await lees(req);
     /* Wie het doet bepaalt de server aan de hand van de sessie. Anders zou
        iemand een andere naam kunnen meesturen en klopt de historie niet. */
-    const uit = db.nieuwArtikel(v, wie.naam);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.nieuwArtikel(v, wie.naam);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "PUT"){
-    const a = db.wijzigArtikel(deel(3), await lees(req));
-    meld();
-    return stuur(res, 200, { artikel: a, versie: db.versie() });
+    const a = await db.wijzigArtikel(deel(3), await lees(req));
+    await meld();
+    return stuur(res, 200, { artikel: a, versie: await db.versie() });
   }
 
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE"){
-    const n = db.verwijderArtikelen([deel(3)]);
-    meld();
-    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+    const n = await db.verwijderArtikelen([deel(3)]);
+    await meld();
+    return stuur(res, 200, { verwijderd: n, versie: await db.versie() });
   }
 
   if(p === "/api/artikelen/verwijder" && m === "POST"){
     const { ids } = await lees(req);
-    const n = db.verwijderArtikelen(ids);
-    meld();
-    return stuur(res, 200, { verwijderd: n, versie: db.versie() });
+    const n = await db.verwijderArtikelen(ids);
+    await meld();
+    return stuur(res, 200, { verwijderd: n, versie: await db.versie() });
   }
 
   if(p === "/api/artikelen/bulk" && m === "POST"){
     const { ids, wijziging } = await lees(req);
-    const uit = db.bulkWijzig(ids, wijziging);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.bulkWijzig(ids, wijziging);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/leveranciers" && m === "POST"){
-    const l = db.nieuweLeverancier(await lees(req));
-    meld();
-    return stuur(res, 200, { leverancier: l, leveranciers: db.leveranciers(), versie: db.versie() });
+    const l = await db.nieuweLeverancier(await lees(req));
+    await meld();
+    return stuur(res, 200, { leverancier: l, leveranciers: await db.leveranciers(), versie: await db.versie() });
   }
 
   if(/^\/api\/leveranciers\/[^/]+$/.test(p) && m === "PUT"){
-    const l = db.wijzigLeverancier(deel(3), await lees(req));
-    meld();
-    return stuur(res, 200, { leverancier: l, leveranciers: db.leveranciers(), versie: db.versie() });
+    const l = await db.wijzigLeverancier(deel(3), await lees(req));
+    await meld();
+    return stuur(res, 200, { leverancier: l, leveranciers: await db.leveranciers(), versie: await db.versie() });
   }
 
   if(/^\/api\/leveranciers\/[^/]+$/.test(p) && m === "DELETE"){
-    const lijst = db.verwijderLeverancier(deel(3));
-    meld();
-    return stuur(res, 200, { leveranciers: lijst, versie: db.versie() });
+    const lijst = await db.verwijderLeverancier(deel(3));
+    await meld();
+    return stuur(res, 200, { leveranciers: lijst, versie: await db.versie() });
   }
 
   if(p === "/api/bedrijven" && m === "POST"){
-    const b = db.nieuwBedrijf(await lees(req));
-    meld();
-    return stuur(res, 200, { bedrijf: b, bedrijven: db.bedrijven(), versie: db.versie() });
+    const b = await db.nieuwBedrijf(await lees(req));
+    await meld();
+    return stuur(res, 200, { bedrijf: b, bedrijven: await db.bedrijven(), versie: await db.versie() });
   }
 
   if(/^\/api\/bedrijven\/[^/]+$/.test(p) && m === "PUT"){
-    const b = db.wijzigBedrijf(deel(3), await lees(req));
-    meld();
-    return stuur(res, 200, { bedrijf: b, bedrijven: db.bedrijven(), versie: db.versie() });
+    const b = await db.wijzigBedrijf(deel(3), await lees(req));
+    await meld();
+    return stuur(res, 200, { bedrijf: b, bedrijven: await db.bedrijven(), versie: await db.versie() });
   }
 
   if(/^\/api\/bedrijven\/[^/]+$/.test(p) && m === "DELETE"){
-    const lijst = db.verwijderBedrijf(deel(3));
-    meld();
-    return stuur(res, 200, { bedrijven: lijst, versie: db.versie() });
+    const lijst = await db.verwijderBedrijf(deel(3));
+    await meld();
+    return stuur(res, 200, { bedrijven: lijst, versie: await db.versie() });
   }
 
   /* Archiveren mag iedereen die is ingelogd: het is geen verlies van gegevens,
      alleen opruimen. Terugzetten kan altijd. */
   if(p === "/api/artikelen/archiveren" && m === "POST"){
     const { ids, aan } = await lees(req);
-    const uit = db.zetArchief(ids, aan !== false);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.zetArchief(ids, aan !== false);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(/^\/api\/artikelen\/[^/]+\/besteld$/.test(p) && (m === "POST" || m === "DELETE")){
     const body = m === "POST" ? await lees(req) : {};
-    const a = db.zetBesteld(deel(3), m === "POST", Object.assign(body, { door: wie.naam }));
-    meld();
-    return stuur(res, 200, { artikel: a, versie: db.versie() });
+    const a = await db.zetBesteld(deel(3), m === "POST", Object.assign(body, { door: wie.naam }));
+    await meld();
+    return stuur(res, 200, { artikel: a, versie: await db.versie() });
   }
 
   if(p === "/api/boekingen" && m === "POST"){
-    const uit = db.boek(Object.assign(await lees(req), { door: wie.naam }));
-    meld();
+    const uit = await db.boek(Object.assign(await lees(req), { door: wie.naam }));
+    await meld();
     /* Zakt het artikel hierdoor onder het minimum, dan gaat er een berichtje
        naar de webhook. Bewust niet afwachten: de boeking is al gelukt en de
        gebruiker hoeft niet te wachten op een server ergens anders. */
     webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   /* --- kassa ---
@@ -650,35 +727,35 @@ async function route(req, res, url){
     const bereik = { van: v.get("van"), tot: v.get("tot") };
     const openstaand = v.get("openstaand") === "1";
     return stuur(res, 200, {
-      verkopen: db.verkopen(Object.assign({ limiet: v.get("limiet"), openstaand }, bereik)),
-      totalen:  db.verkoopTotalen(bereik)
+      verkopen: await db.verkopen(Object.assign({ limiet: v.get("limiet"), openstaand }, bereik)),
+      totalen:  await db.verkoopTotalen(bereik)
     });
   }
 
   if(p === "/api/verkopen" && m === "POST"){
-    const uit = db.nieuweVerkoop(Object.assign(await lees(req), { door: wie.naam }));
-    meld();
+    const uit = await db.nieuweVerkoop(Object.assign(await lees(req), { door: wie.naam }));
+    await meld();
     /* Een verkoop kan het laatste stuk van de plank halen; dan hoort de
        melding net zo goed te vertrekken als bij een gewone uitboeking. */
     for(const mut of uit.mutaties || []){
-      const a = mut.artikelId ? db.artikel(mut.artikelId) : null;
+      const a = mut.artikelId ? await db.artikel(mut.artikelId) : null;
       if(a) webhook.bijBoeking(a, mut).catch(() => {});
     }
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(/^\/api\/verkopen\/[^/]+\/retour$/.test(p) && m === "POST"){
     const { notitie } = await lees(req);
-    const uit = db.retourneerVerkoop(deel(3), { door: wie.naam, notitie });
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.retourneerVerkoop(deel(3), { door: wie.naam, notitie });
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   /* Een bon die op rekening ging (weer) op betaald zetten. */
   if(/^\/api\/verkopen\/[^/]+\/betaald$/.test(p) && (m === "POST" || m === "DELETE")){
-    const uit = db.zetVerkoopBetaald(deel(3), m === "POST", wie.naam);
-    meld();
-    return stuur(res, 200, { verkoop: uit, versie: db.versie() });
+    const uit = await db.zetVerkoopBetaald(deel(3), m === "POST", wie.naam);
+    await meld();
+    return stuur(res, 200, { verkoop: uit, versie: await db.versie() });
   }
 
   /* Het webhook-adres uitproberen vanuit de instellingen. Het adres uit het
@@ -694,30 +771,30 @@ async function route(req, res, url){
      tegengestelde regel, zodat de historie blijft kloppen met de voorraad. */
   if(/^\/api\/mutaties\/[^/]+\/terugdraaien$/.test(p) && m === "POST"){
     const { notitie } = await lees(req);
-    const uit = db.draaiTerug(deel(3), { door: wie.naam, notitie });
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.draaiTerug(deel(3), { door: wie.naam, notitie });
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/gebruikers" && m === "POST"){
     const { naam, pincode, rol, zonderPincode } = await lees(req);
-    const lijst = db.voegGebruikerToe(naam, pincode, rol, zonderPincode);
-    meld();
-    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+    const lijst = await db.voegGebruikerToe(naam, pincode, rol, zonderPincode);
+    await meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
 
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "PUT"){
     const { naam } = await lees(req);
-    const uit = db.hernoemGebruiker(deel(3), naam);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.hernoemGebruiker(deel(3), naam);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(/^\/api\/gebruikers\/[^/]+\/rol$/.test(p) && m === "PUT"){
     const { rol } = await lees(req);
-    const lijst = db.zetRol(deel(3), rol);
-    meld();
-    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+    const lijst = await db.zetRol(deel(3), rol);
+    await meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
 
   /* Beheerder zet een pincode voor een collega. Zonder pincode in het verzoek
@@ -727,76 +804,76 @@ async function route(req, res, url){
     const { pincode } = await lees(req);
     const naam = deel(3);
     let code = null;
-    if(pincode){ db.zetPincode(naam, pincode, { tijdelijk: true }); code = String(pincode); }
-    else code = db.resetPincode(naam);
-    meld();
-    return stuur(res, 200, { gebruikers: db.gebruikers(), pincode: code, versie: db.versie() });
+    if(pincode){ await db.zetPincode(naam, pincode, { tijdelijk: true }); code = String(pincode); }
+    else code = await db.resetPincode(naam);
+    await meld();
+    return stuur(res, 200, { gebruikers: await db.gebruikers(), pincode: code, versie: await db.versie() });
   }
 
   /* Beheerder zet aan of uit dat iemand zonder pincode mag inloggen. Uitzetten
      geeft er, net als hierboven, een verse tijdelijke pincode bij terug. */
   if(/^\/api\/gebruikers\/[^/]+\/zonder-pincode$/.test(p) && m === "PUT"){
     const { zonderPincode } = await lees(req);
-    const uit = db.zetZonderPincode(deel(3), zonderPincode);
-    meld();
-    return stuur(res, 200, { gebruikers: uit.gebruikers, pincode: uit.pincode, versie: db.versie() });
+    const uit = await db.zetZonderPincode(deel(3), zonderPincode);
+    await meld();
+    return stuur(res, 200, { gebruikers: uit.gebruikers, pincode: uit.pincode, versie: await db.versie() });
   }
 
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "DELETE"){
-    const lijst = db.verwijderGebruiker(deel(3));
-    meld();
-    return stuur(res, 200, { gebruikers: lijst, versie: db.versie() });
+    const lijst = await db.verwijderGebruiker(deel(3));
+    await meld();
+    return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
 
   /* --- API-sleutels voor derde partijen (beheer, niet de sleutel zelf gebruiken) --- */
   if(p === "/api/api-sleutels" && m === "GET")
-    return stuur(res, 200, { sleutels: db.apiSleutels() });
+    return stuur(res, 200, { sleutels: await db.apiSleutels() });
 
   if(p === "/api/api-sleutels" && m === "POST"){
     const { naam, schrijven } = await lees(req);
-    const uit = db.nieuweApiSleutel(naam, schrijven, wie.naam);
+    const uit = await db.nieuweApiSleutel(naam, schrijven, wie.naam);
     /* De ruwe sleutel komt hier één keer mee terug — de app moet hem nu tonen,
        want opnieuw opvragen kan niet meer. */
-    return stuur(res, 200, { sleutel: uit.sleutel, record: uit.record, sleutels: db.apiSleutels() });
+    return stuur(res, 200, { sleutel: uit.sleutel, record: uit.record, sleutels: await db.apiSleutels() });
   }
 
   if(/^\/api\/api-sleutels\/[^/]+$/.test(p) && m === "DELETE")
-    return stuur(res, 200, { sleutels: db.verwijderApiSleutel(deel(3)) });
+    return stuur(res, 200, { sleutels: await db.verwijderApiSleutel(deel(3)) });
 
   if(p === "/api/volgnr" && m === "POST"){
     const { volgend } = await lees(req);
-    const uit = db.zetVolgendNummer(volgend);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.zetVolgendNummer(volgend);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/inst" && m === "PUT"){
-    const i = db.zetInst(await lees(req));
-    meld();
-    return stuur(res, 200, { inst: i, versie: db.versie() });
+    const i = await db.zetInst(await lees(req));
+    await meld();
+    return stuur(res, 200, { inst: i, versie: await db.versie() });
   }
 
   if(p === "/api/import/backup" && m === "POST"){
     const body = await lees(req);
     backup.maak(DBFILE, DATA, "voor-import");   // eerst de huidige stand veiligstellen
-    const uit = db.importeerBackup(body);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.importeerBackup(body);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/import/rijen" && m === "POST"){
     const { rijen } = await lees(req);
-    const uit = db.importeerRijen(rijen);
-    meld();
-    return stuur(res, 200, Object.assign(uit, { versie: db.versie() }));
+    const uit = await db.importeerRijen(rijen);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/wissen" && m === "POST"){
     const { wat } = await lees(req);
     backup.maak(DBFILE, DATA, "voor-wissen");
-    db.wis(wat);
-    meld();
-    return stuur(res, 200, { ok: true, versie: db.versie() });
+    await db.wis(wat);
+    await meld();
+    return stuur(res, 200, { ok: true, versie: await db.versie() });
   }
 
   if(p === "/api/backup/nu" && m === "POST"){
@@ -819,8 +896,8 @@ function lanAdres(){
   return "localhost";
 }
 
-function start(poort){
-  db.open(DBFILE);
+async function start(poort){
+  await db.open(DBFILE);
   backup.plan(DBFILE, DATA);
   bestellijst.plan(DATA);
 
@@ -841,9 +918,9 @@ function start(poort){
     throw e;
   });
 
-  server.listen(poort, "0.0.0.0", () => {
+  server.listen(poort, "0.0.0.0", async () => {
     const ip = lanAdres();
-    const i = db.inst();
+    const i = await db.inst();
     console.log("");
     console.log("  " + (i.bedrijf || "Stakkx") + " draait.");
     console.log("");
@@ -853,7 +930,7 @@ function start(poort){
     console.log("  Gegevens  : " + DBFILE);
     console.log("  Back-ups  : " + path.join(DATA, "backups"));
     console.log("");
-    const tp = db.tijdelijkePincodes();
+    const tp = await db.tijdelijkePincodes();
     const namen = Object.keys(tp);
     if(namen.length){
       console.log("  LET OP — deze medewerkers moeten nog een eigen pincode kiezen:");
@@ -869,7 +946,7 @@ function start(poort){
     console.log("\n  Afsluiten — laatste back-up maken...");
     try{ backup.maak(DBFILE, DATA, "afsluiten"); }catch(e){}
     for(const res of luisteraars){ try{ res.end(); }catch(e){} }
-    server.close(() => { db.sluit(); process.exit(0); });
+    server.close(async () => { await db.sluit(); process.exit(0); });
     setTimeout(() => process.exit(0), 1500).unref();
   };
   process.on("SIGINT", stop);
@@ -878,6 +955,8 @@ function start(poort){
   return server;
 }
 
-if(require.main === module) start(POORT);
+if(require.main === module){
+  start(POORT).catch(e => { console.error(e); process.exit(1); });
+}
 
 module.exports = { start, route, meld };

@@ -42,8 +42,8 @@ function naarCsv(rijen){
 
 /* Het bestand van vandaag maken. Geeft het pad terug, of null als er niets
    te bestellen valt. */
-function schrijf(data, reden){
-  const rijen = db.bestellijst();
+async function schrijf(data, reden){
+  const rijen = await db.bestellijst();
   const m = map(data);
   const naam = `bestellijst_${vandaag()}${reden ? "_" + reden : ""}.csv`;
   const doel = path.join(m, naam);
@@ -89,15 +89,15 @@ let webhookDag = "";
    werkt ook als de computer tussendoor uit heeft gestaan: is de tijd
    voorbij en is het bestand van vandaag er nog niet, dan komt het er alsnog. */
 function plan(data){
-  const t = setInterval(() => {
+  const t = setInterval(async () => {
     let i;
-    try{ i = db.inst(); }catch(e){ return; }
+    try{ i = await db.inst(); }catch(e){ return; }
 
     if(i.bestelExport){
       try{
         const m = map(data);
         if(!vandaagAlGedaan(m) && hetIsTijd(i)){
-          const uit = schrijf(data, "dagelijks");
+          const uit = await schrijf(data, "dagelijks");
           console.log(`  Bestellijst weggeschreven: ${path.basename(uit.bestand)} (${uit.regels} artikelen)`);
         }
       }catch(e){
@@ -108,7 +108,8 @@ function plan(data){
     if(i.webhook && webhookDag !== vandaag() && hetIsTijd(i)){
       webhookDag = vandaag();
       try{
-        webhook.dagelijks(db.bestellijst()).catch(() => {});
+        const rijen = await db.bestellijst();
+        webhook.dagelijks(rijen).catch(() => {});
       }catch(e){
         console.error("  Let op: de dagelijkse webhook-melding lukte niet — " + e.message);
       }

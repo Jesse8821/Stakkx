@@ -38,7 +38,7 @@ async function test(naam, fn){
 }
 function eis(v, m){ if(!v) throw new Error(m || "verwachting klopt niet"); }
 
-const s = server.start(0);
+const s = await server.start(0);
 await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
@@ -246,6 +246,6 @@ fouten.forEach(([n, e]) => console.log(`  ✗ ${n}\n     ${e.message}`));
 
 await browser.close();
 s.close();
-db.sluit();
+await db.sluit();
 fs.rmSync(map, { recursive:true, force:true });
 process.exit(fout ? 1 : 0);

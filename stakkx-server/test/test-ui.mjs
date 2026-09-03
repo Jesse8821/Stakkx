@@ -79,7 +79,7 @@ async function naarInst(p, sectie){
   await p.click(`.inst-btn[data-inst="${sectie}"]`);
 }
 
-const s = server.start(0);
+const s = await server.start(0);
 await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
@@ -313,7 +313,7 @@ await test("twee mensen tegelijk boeken: geen enkele boeking gaat verloren", asy
   await pagina.waitForFunction(() => db.artikelen[0].aantal === 75, null, { timeout: 8000 });
   /* Rechtstreeks in de database kijken: dat is de echte stand, los van wat
      welk scherm dan ook laat zien. */
-  const opServer = db.artikelen();
+  const opServer = await db.artikelen();
   eis(opServer[0].aantal === 75, "server staat op 75, kreeg " + opServer[0].aantal);
 });
 
@@ -993,7 +993,7 @@ await test("het besteladvies op het scherm is hetzelfde als dat van de server", 
   await pagina.waitForSelector("#tbodyBestel tr");
   const opScherm = await pagina.evaluate(() =>
     bestelLijst().map(r => ({ sku: r.a.sku, bestellen: r.bestellen })).sort((x,y) => x.sku.localeCompare(y.sku)));
-  const opServer = db.bestellijst()
+  const opServer = (await db.bestellijst())
     .map(r => ({ sku: r.sku, bestellen: r.bestellen })).sort((x,y) => x.sku.localeCompare(y.sku));
   eis(opScherm.length === opServer.length,
       `evenveel regels (scherm ${opScherm.length}, server ${opServer.length})`);
@@ -1144,7 +1144,7 @@ await test("vanuit het artikelscherm doorklikken naar de locatie", async () => {
 });
 
 await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async () => {
-  db.voegGebruikerToe("Bram", "4321", "boeker");
+  await db.voegGebruikerToe("Bram", "4321", "boeker");
   const p = await (await browser.newContext()).newPage();
   p.setDefaultTimeout(8000);
   const fouten = [];
@@ -1285,7 +1285,7 @@ await test("de taal blijft bij de gebruiker, niet bij de computer", async () => 
       "na herladen staat het scherm nog in het Engels");
 
   /* een collega op dezelfde computer houdt zijn eigen taal */
-  db.voegGebruikerToe("Anke", "5678", "medewerker");
+  await db.voegGebruikerToe("Anke", "5678", "medewerker");
   const p2 = await (await browser.newContext()).newPage();
   p2.setDefaultTimeout(8000);
   await p2.goto(URL);
@@ -1297,8 +1297,8 @@ await test("de taal blijft bij de gebruiker, niet bij de computer", async () => 
   await p2.context().close();
 
   /* en de server bewaart het echt bij de naam */
-  eis(db.gebruiker("Jesse").taal === "en", "de taal van Jesse staat in de database");
-  eis(db.gebruiker("Anke").taal === "", "die van Anke is nog niet gekozen");
+  eis((await db.gebruiker("Jesse")).taal === "en", "de taal van Jesse staat in de database");
+  eis((await db.gebruiker("Anke")).taal === "", "die van Anke is nog niet gekozen");
   await kiesTaal(pagina, "nl");
 });
 
@@ -1368,6 +1368,6 @@ fouten.forEach(([n, e]) => console.log(`  ✗ ${n}\n     ${e.message}`));
 
 await browser.close();
 s.close();
-db.sluit();
+await db.sluit();
 fs.rmSync(map, { recursive:true, force:true });
 process.exit(fout ? 1 : 0);

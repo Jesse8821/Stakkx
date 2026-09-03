@@ -16,6 +16,13 @@ try{
 const path   = require("node:path");
 const fs     = require("node:fs");
 const crypto = require("node:crypto");
+const sqliteSchema = require("./opslag/sqlite-schema.js");
+const { wrapSqlite } = require("./opslag/sqlite-driver.js");
+/* opslag/postgres-schema.js bevat zelf geen "pg"-aanroepen (alleen gewone
+   SQL via de driver), dus mag hier gewoon boven aan staan — in
+   tegenstelling tot opslag/postgres-driver.js, die pas lazy binnen open()
+   hierboven wordt gerequired. */
+const postgresSchema = require("./opslag/postgres-schema.js");
 
 const STD_INST = {
   bedrijf: "Stakkx",
@@ -40,7 +47,13 @@ const STD_INST = {
   bonBetaaldLabel: "Betaald met",
   bonOntvangenLabel: "Ontvangen",
   bonWisselgeldLabel: "Wisselgeld",
-  bonAangeslagenLabel: "Aangeslagen door",
+  bonAangeslagenLabel: "Aangeslagen door {naam}",
+  bonLogo: "",             // eigen logo bovenaan de bon (data-URI), leeg = geen logo
+  bonToonAangeslagen: true,
+  bonToonBtw: true,
+  bonToonNummer: true,
+  bonLettergrootte: "normaal",   // klein | normaal | groot
+  bonBreedte: "80",              // 58 | 80 (mm, papierbreedte)
   /* Eigen gegevens voor op de factuur bij een zakelijke aankoop. */
   bedrijfAdres: "",
   bedrijfKvk: "",
@@ -53,17 +66,50 @@ const MUT_VENSTER = 2000;
 
 let db = null;
 
+/* Welke backend er nu actief is ("sqlite" of "postgres"). Bepaalt waar de
+   schema()/migreer()/kolommen()/kolomErbij()/tabelBestaat()/schemaVersie()-
+   dispatchers hieronder naartoe wijzen, en wordt buiten dit bestand alleen
+   uitgelezen via actieveDriver() (nooit de postgres-instellingen zelf —
+   die staan sowieso niet in dit bestand). */
+let backendType = "sqlite";
+
 /* ---------------- Openen en schema ---------------- */
 
-function open(bestand){
-  fs.mkdirSync(path.dirname(bestand), { recursive: true });
-  db = new DatabaseSync(bestand);
-  db.exec("PRAGMA journal_mode = WAL");     // meerdere lezers naast één schrijver
-  db.exec("PRAGMA foreign_keys = ON");
-  db.exec("PRAGMA busy_timeout = 5000");
-  schema();
+/* config is ofwel een kaal stringpad (oud gedrag, "sqlite" met dat bestand)
+   ofwel een object { type: "sqlite", bestand } / { type: "postgres", host,
+   port, database, user, password, ssl }. opslag/postgres-driver.js wordt
+   bewust pas hier, lazy, gerequired — een SQLite-only opstart laadt dat
+   bestand (en dus ook nooit het "pg"-pakket) helemaal niet. */
+async function open(config){
+  const cfg = typeof config === "string" ? { type: "sqlite", bestand: config } : (config || {});
+  const type = cfg.type || "sqlite";
+  if(type === "sqlite"){
+    const bestand = cfg.bestand;
+    fs.mkdirSync(path.dirname(bestand), { recursive: true });
+    const ruw = new DatabaseSync(bestand);
+    ruw.exec("PRAGMA journal_mode = WAL");     // meerdere lezers naast één schrijver
+    ruw.exec("PRAGMA foreign_keys = ON");
+    ruw.exec("PRAGMA busy_timeout = 5000");
+    db = wrapSqlite(ruw);
+    backendType = "sqlite";
+  }else if(type === "postgres"){
+    const { openPostgres } = require("./opslag/postgres-driver.js");
+    db = await openPostgres({
+      host: cfg.host, port: cfg.port, database: cfg.database,
+      user: cfg.user, password: cfg.password, ssl: cfg.ssl
+    });
+    backendType = "postgres";
+  }else{
+    throw new Error("Onbekend databasetype: " + type);
+  }
+  await schema();
   return db;
 }
+
+/* Welke backend er nu actief is — geen geheimen (geen wachtwoord/host), dit
+   is bedoeld voor een banner in de UI ("Actief: PostgreSQL") en voor
+   backup.js om straks op VACUUM-INTO-vs-pg_dump te kunnen kiezen. */
+function actieveDriver(){ return { type: backendType }; }
 
 /* ---------------- Waarom één plek per artikel? ----------------
    Een artikel heeft hier precies één locatie (magazijn / stelling / vak) en
@@ -89,401 +135,58 @@ function open(bestand){
    die tijd weegt de eenvoud zwaarder: één artikel, één aantal, geen twijfel
    over waar de voorraad staat. */
 
-function schema(){
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS artikelen (
-      id           TEXT PRIMARY KEY,
-      sku          TEXT NOT NULL,
-      naam         TEXT NOT NULL DEFAULT '',
-      barcode      TEXT NOT NULL DEFAULT '',
-      magazijn     TEXT NOT NULL DEFAULT '',
-      stelling     TEXT NOT NULL DEFAULT '',
-      vak          TEXT NOT NULL DEFAULT '',
-      aantal       INTEGER NOT NULL DEFAULT 0,
-      "min"        INTEGER NOT NULL DEFAULT 0,
-      eenheid      TEXT NOT NULL DEFAULT 'stuks',
-      leverancier  TEXT NOT NULL DEFAULT '',
-      bestelaantal INTEGER NOT NULL DEFAULT 0,
-      inkoop       REAL,
-      verkoop      REAL,
-      btw          INTEGER NOT NULL DEFAULT 21,
-      aangemaakt   TEXT NOT NULL DEFAULT '',
-      besteld_tijd    TEXT,
-      besteld_door    TEXT,
-      besteld_notitie TEXT,
-      foto_versie  INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS ux_art_sku ON artikelen(lower(sku));
-    CREATE INDEX IF NOT EXISTS ix_art_barcode   ON artikelen(barcode);
-    CREATE INDEX IF NOT EXISTS ix_art_magazijn  ON artikelen(magazijn);
+/* Schema, migraties en de PRAGMA-hulpjes eromheen staan (voor SQLite) in
+   opslag/sqlite-schema.js — hier alleen nog dunne dispatchers naar dat
+   bestand, zodat db.js zelf niet meer hoeft te weten hóe een backend zijn
+   schema bijhoudt. gevenTijdelijkePincodes() moet in dít bestand blijven
+   staan (ook een eigen, publieke export, zie verderop) en wordt daarom als
+   callback doorgegeven aan de migratiestap die hem nodig heeft (v3). */
+/* Welk schema-bestand (sqlite-schema.js of postgres-schema.js) bij de nu
+   actieve backend hoort — beide bieden exact dezelfde vorm (zie opslag/
+   postgres-schema.js's kopcommentaar), dus dit is de enige plek die hoeft
+   te weten dát er twee zijn. */
+function actiefSchema(){ return backendType === "postgres" ? postgresSchema : sqliteSchema; }
 
-    CREATE TABLE IF NOT EXISTS fotos (
-      artikel_id TEXT PRIMARY KEY REFERENCES artikelen(id) ON DELETE CASCADE,
-      mime       TEXT NOT NULL DEFAULT 'image/jpeg',
-      data       BLOB NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS mutaties (
-      id         TEXT PRIMARY KEY,
-      artikel_id TEXT,
-      sku        TEXT NOT NULL DEFAULT '',
-      naam       TEXT NOT NULL DEFAULT '',
-      type       TEXT NOT NULL DEFAULT 'in',
-      aantal     INTEGER NOT NULL DEFAULT 0,
-      van        INTEGER NOT NULL DEFAULT 0,
-      naar       INTEGER NOT NULL DEFAULT 0,
-      door       TEXT NOT NULL DEFAULT '',
-      notitie    TEXT NOT NULL DEFAULT '',
-      tijd       TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS ix_mut_tijd ON mutaties(tijd DESC);
-    CREATE INDEX IF NOT EXISTS ix_mut_art  ON mutaties(artikel_id);
-    CREATE INDEX IF NOT EXISTS ix_mut_door ON mutaties(door);
-
-    CREATE TABLE IF NOT EXISTS gebruikers (
-      naam TEXT PRIMARY KEY
-    );
-
-    CREATE TABLE IF NOT EXISTS meta (
-      sleutel TEXT PRIMARY KEY,
-      waarde  TEXT NOT NULL
-    );
-  `);
-  if(meta("versie") === null) zetMeta("versie", "1");
-  if(meta("volgnr") === null) zetMeta("volgnr", "1");
-  if(meta("inst")   === null) zetMeta("inst", JSON.stringify(STD_INST));
-  /* Een database die nog geen schemaversie kent, is de allereerste opzet.
-     Ook een gloednieuwe database begint op 1 en loopt daarna alle migraties
-     langs, zodat een verse installatie er precies zo uitziet als een
-     bijgewerkte. */
-  if(meta("schemaversie") === null) zetMeta("schemaversie", "1");
-  migreer();
+async function schema(){
+  return actiefSchema().schema(db, STD_INST, { gevenTijdelijkePincodes });
+}
+async function migreer(stil){
+  return actiefSchema().migreer(db, stil, { gevenTijdelijkePincodes });
+}
+async function kolommen(tabel){
+  return actiefSchema().kolommen(db, tabel);
+}
+async function kolomErbij(tabel, naam, definitie){
+  return actiefSchema().kolomErbij(db, tabel, naam, definitie);
+}
+async function tabelBestaat(naam){
+  return actiefSchema().tabelBestaat(db, naam);
+}
+/* Beide schema-bestanden zijn met de hand op gelijke v/naam gehouden (zie
+   hun kopcommentaar), dus is er hoogstens één zinnig "hoogste versienummer"
+   — SCHEMA_VERSIE blijft daarom een simpele constante, niet iets dat met de
+   actieve backend meewisselt. */
+const SCHEMA_VERSIE = sqliteSchema.SCHEMA_VERSIE;
+async function schemaVersie(){
+  return actiefSchema().schemaVersie(db);
 }
 
-/* ---------------- Migraties ----------------
-   Verandert het datamodel, dan komt er hieronder een stap bij met een hoger
-   nummer. Elke stap draait één keer, in een eigen transactie: gaat er iets
-   mis, dan blijft de database staan zoals hij was. Zo kan een bestaande
-   installatie altijd bijwerken zonder dat er gegevens verloren gaan. */
-
-function kolommen(tabel){
-  return db.prepare(`PRAGMA table_info(${tabel})`).all().map(r => r.name);
-}
-/* Kolom erbij zetten als hij er nog niet is (een tweede keer draaien mag). */
-function kolomErbij(tabel, naam, definitie){
-  if(kolommen(tabel).includes(naam)) return false;
-  db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${definitie}`);
-  return true;
-}
-function tabelBestaat(naam){
-  return !!db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(naam);
-}
-
-const MIGRATIES = [
-  {
-    v: 2,
-    naam: "sneller zoeken in de historie van één artikel",
-    doe(){
-      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_art_tijd ON mutaties(artikel_id, tijd DESC)");
-    }
-  },
-  {
-    v: 3,
-    naam: "inloggen met een pincode",
-    doe(){
-      kolomErbij("gebruikers", "pincode",    "pincode TEXT NOT NULL DEFAULT ''");
-      kolomErbij("gebruikers", "rol",        "rol TEXT NOT NULL DEFAULT 'medewerker'");
-      kolomErbij("gebruikers", "tijdelijk",  "tijdelijk INTEGER NOT NULL DEFAULT 0");
-      kolomErbij("gebruikers", "aangemaakt", "aangemaakt TEXT NOT NULL DEFAULT ''");
-      kolomErbij("gebruikers", "mislukt",    "mislukt INTEGER NOT NULL DEFAULT 0");
-      kolomErbij("gebruikers", "wacht_tot",  "wacht_tot TEXT");
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS sessies (
-          token     TEXT PRIMARY KEY,
-          gebruiker TEXT NOT NULL,
-          gemaakt   TEXT NOT NULL,
-          gezien    TEXT NOT NULL,
-          verloopt  TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS ix_ses_geb ON sessies(gebruiker);
-      `);
-      /* Iedereen die er al was, krijgt een tijdelijke pincode. Die staat op het
-         inlogscherm en in het serververster, zodat niemand buitengesloten raakt.
-         Bij de eerste keer inloggen moet hij gewijzigd worden. */
-      gevenTijdelijkePincodes();
-      /* Zonder beheerder kan niemand meer bij de instellingen. Jesse is de
-         eigenaar; bestaat die naam niet, dan wordt de eerste gebruiker het. */
-      const namen = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").all().map(r => r.naam);
-      const albeheerder = db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
-      if(!albeheerder && namen.length){
-        const baas = namen.find(n => n.toLowerCase() === "jesse") || namen[0];
-        db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(baas);
-      }
-    }
-  },
-  {
-    v: 4,
-    naam: "mutaties krijgen een nummer en kunnen teruggedraaid worden",
-    doe(){
-      kolomErbij("mutaties", "nr",                "nr INTEGER");
-      kolomErbij("mutaties", "terugdraaiing_van",  "terugdraaiing_van TEXT");
-      kolomErbij("mutaties", "teruggedraaid_door", "teruggedraaid_door TEXT");
-      /* Bestaande regels krijgen op volgorde van tijd een nummer, zodat de
-         historie ook met terugwerkende kracht te benoemen is: "mutatie #12". */
-      const rijen = db.prepare("SELECT id FROM mutaties ORDER BY tijd ASC, rowid ASC").all();
-      const zet = db.prepare("UPDATE mutaties SET nr = ? WHERE id = ?");
-      rijen.forEach((r, i) => zet.run(i + 1, r.id));
-      zetMeta("mutnr", rijen.length);
-      db.exec("CREATE INDEX IF NOT EXISTS ix_mut_nr ON mutaties(nr)");
-    }
-  },
-  {
-    v: 5,
-    naam: "artikelen kunnen gearchiveerd worden",
-    doe(){
-      kolomErbij("artikelen", "gearchiveerd",      "gearchiveerd INTEGER NOT NULL DEFAULT 0");
-      kolomErbij("artikelen", "gearchiveerd_tijd", "gearchiveerd_tijd TEXT");
-      db.exec("CREATE INDEX IF NOT EXISTS ix_art_archief ON artikelen(gearchiveerd)");
-    }
-  },
-  {
-    v: 6,
-    naam: "leveranciers worden een eigen lijst",
-    doe(){
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS leveranciers (
-          id          TEXT PRIMARY KEY,
-          naam        TEXT NOT NULL,
-          contact     TEXT NOT NULL DEFAULT '',
-          email       TEXT NOT NULL DEFAULT '',
-          telefoon    TEXT NOT NULL DEFAULT '',
-          klantnummer TEXT NOT NULL DEFAULT '',
-          levertijd   INTEGER NOT NULL DEFAULT 0,
-          notitie     TEXT NOT NULL DEFAULT '',
-          aangemaakt  TEXT NOT NULL DEFAULT ''
-        );
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_lev_naam ON leveranciers(lower(trim(naam)));
-      `);
-      kolomErbij("artikelen", "leverancier_id", "leverancier_id TEXT");
-      db.exec("CREATE INDEX IF NOT EXISTS ix_art_lev ON artikelen(leverancier_id)");
-
-      /* De losse tekstvelden omzetten naar echte leveranciers. "Verpakking BV",
-         "verpakking bv" en " Verpakking  BV " zijn dezelfde partij, dus die
-         voegen we samen. De meest gebruikte schrijfwijze wint. */
-      const rijen = db.prepare(
-        "SELECT trim(leverancier) naam, count(*) n FROM artikelen " +
-        "WHERE trim(leverancier) <> '' GROUP BY trim(leverancier)").all();
-      const groepen = new Map();
-      for(const r of rijen){
-        const sleutel = r.naam.toLowerCase().replace(/\s+/g, " ").trim();
-        const g = groepen.get(sleutel) || { varianten: [], totaal: 0 };
-        g.varianten.push({ naam: r.naam, n: r.n });
-        g.totaal += r.n;
-        groepen.set(sleutel, g);
-      }
-      const verslag = [];
-      const inLev = db.prepare(
-        "INSERT INTO leveranciers(id,naam,aangemaakt) VALUES(?,?,?)");
-      const koppel = db.prepare(
-        "UPDATE artikelen SET leverancier_id = ?, leverancier = ? WHERE lower(replace(trim(leverancier),'  ',' ')) = ? OR trim(leverancier) = ?");
-      for(const [sleutel, g] of groepen){
-        g.varianten.sort((a,b) => b.n - a.n || a.naam.localeCompare(b.naam,"nl"));
-        const naam = g.varianten[0].naam;
-        const id = uid();
-        inLev.run(id, naam, nu());
-        /* alle schrijfwijzen aan deze leverancier hangen */
-        for(const v of g.varianten){
-          db.prepare("UPDATE artikelen SET leverancier_id = ?, leverancier = ? WHERE trim(leverancier) = ?")
-            .run(id, naam, v.naam);
-        }
-        if(g.varianten.length > 1){
-          verslag.push({ naam, artikelen: g.totaal, varianten: g.varianten.map(v => v.naam) });
-        }
-      }
-      /* Wat is samengevoegd bewaren we, zodat de app het één keer kan laten
-         zien in plaats van het stilletjes te doen. */
-      if(verslag.length) zetMeta("leveranciersSamengevoegd", JSON.stringify(verslag));
-    }
-  },
-  {
-    v: 7,
-    naam: "verplaatsen tussen locaties en aantal per verpakking",
-    doe(){
-      kolomErbij("mutaties", "van_locatie",  "van_locatie TEXT");
-      kolomErbij("mutaties", "naar_locatie", "naar_locatie TEXT");
-      kolomErbij("artikelen", "verpakking",  "verpakking INTEGER NOT NULL DEFAULT 0");
-    }
-  },
-  {
-    v: 8,
-    naam: "een vrij notitieveld bij het artikel",
-    doe(){
-      /* Ruimte voor wat niet in een vakje past: hoe je het bestelt, waar het
-         voor gebruikt wordt, welke maat de vervanger heeft. Los van de
-         "besteld"-notitie, want die hoort bij één bestelling. */
-      kolomErbij("artikelen", "notitie", "notitie TEXT NOT NULL DEFAULT ''");
-    }
-  },
-  {
-    v: 9,
-    naam: "iedere gebruiker zijn eigen taal",
-    doe(){
-      /* De taal hoort bij de persoon, niet bij de computer: in een magazijn
-         staat één scherm waar meerdere mensen achter elkaar op inloggen.
-         Leeg betekent "nog niet gekozen" en valt terug op het Nederlands —
-         zo verandert er niets voor wie er al mee werkte. */
-      kolomErbij("gebruikers", "taal", "taal TEXT NOT NULL DEFAULT ''");
-    }
-  },
-  {
-    v: 10,
-    naam: "kassa: bonnen en bonregels",
-    doe(){
-      /* De bon bewaart de prijzen van het moment van verkopen. Verandert de
-         verkoopprijs van een artikel morgen, dan blijft de bon van vandaag
-         kloppen — en de dagomzet dus ook. */
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS verkopen (
-          id          TEXT PRIMARY KEY,
-          nr          INTEGER NOT NULL DEFAULT 0,
-          tijd        TEXT NOT NULL DEFAULT '',
-          door        TEXT NOT NULL DEFAULT '',
-          betaalwijze TEXT NOT NULL DEFAULT 'contant',
-          subtotaal   REAL NOT NULL DEFAULT 0,   -- exclusief btw, na korting
-          btw         REAL NOT NULL DEFAULT 0,   -- btw-bedrag, na korting
-          korting     REAL NOT NULL DEFAULT 0,   -- inclusief btw
-          totaal      REAL NOT NULL DEFAULT 0,   -- wat er betaald is (incl. btw)
-          gegeven     REAL,                      -- contant meegekregen
-          wisselgeld  REAL,
-          klant       TEXT NOT NULL DEFAULT '',
-          notitie     TEXT NOT NULL DEFAULT '',
-          soort       TEXT NOT NULL DEFAULT 'verkoop',   -- verkoop of retour
-          retour_van  TEXT                       -- bij een retour: de oorspronkelijke bon
-        );
-        CREATE INDEX IF NOT EXISTS ix_verk_tijd   ON verkopen(tijd DESC);
-        CREATE INDEX IF NOT EXISTS ix_verk_retour ON verkopen(retour_van);
-
-        CREATE TABLE IF NOT EXISTS verkoopregels (
-          id         TEXT PRIMARY KEY,
-          verkoop_id TEXT NOT NULL REFERENCES verkopen(id) ON DELETE CASCADE,
-          artikel_id TEXT,
-          sku        TEXT NOT NULL DEFAULT '',
-          naam       TEXT NOT NULL DEFAULT '',
-          aantal     INTEGER NOT NULL DEFAULT 0,
-          eenheid    TEXT NOT NULL DEFAULT '',
-          prijs      REAL NOT NULL DEFAULT 0,    -- stuksprijs exclusief btw
-          btw        INTEGER NOT NULL DEFAULT 21,
-          regel      REAL NOT NULL DEFAULT 0     -- aantal x prijs, exclusief btw
-        );
-        CREATE INDEX IF NOT EXISTS ix_verkregel_bon ON verkoopregels(verkoop_id);
-        CREATE INDEX IF NOT EXISTS ix_verkregel_art ON verkoopregels(artikel_id);
-      `);
-      if(meta("verkoopnr") === null) zetMeta("verkoopnr", "0");
-    }
-  },
-  {
-    v: 11,
-    naam: "bedrijven en zakelijke aankopen (ook op rekening)",
-    doe(){
-      /* Zelfde opzet als leveranciers: een los adresboek, geen tekstveld. */
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS bedrijven (
-          id             TEXT PRIMARY KEY,
-          naam           TEXT NOT NULL,
-          contactpersoon TEXT NOT NULL DEFAULT '',
-          email          TEXT NOT NULL DEFAULT '',
-          telefoon       TEXT NOT NULL DEFAULT '',
-          adres          TEXT NOT NULL DEFAULT '',
-          kvkNummer      TEXT NOT NULL DEFAULT '',
-          btwNummer      TEXT NOT NULL DEFAULT '',
-          notitie        TEXT NOT NULL DEFAULT '',
-          aangemaakt     TEXT NOT NULL DEFAULT ''
-        );
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_bedr_naam ON bedrijven(lower(trim(naam)));
-      `);
-
-      /* Een zakelijke bon bewaart een momentopname van het bedrijf — verandert
-         het adres van het bedrijf morgen, dan blijft de factuur van vandaag
-         kloppen, net als bij de prijzen op een gewone bon. Daarnaast houdt
-         "betaald" bij of een bon die op rekening ging al is voldaan; een
-         bestaande bon is altijd al betaald (die is immers contant of pin). */
-      kolomErbij("verkopen", "bedrijf_id",     "bedrijf_id TEXT");
-      kolomErbij("verkopen", "bedrijf_naam",   "bedrijf_naam TEXT NOT NULL DEFAULT ''");
-      kolomErbij("verkopen", "bedrijf_adres",  "bedrijf_adres TEXT NOT NULL DEFAULT ''");
-      kolomErbij("verkopen", "bedrijf_kvk",    "bedrijf_kvk TEXT NOT NULL DEFAULT ''");
-      kolomErbij("verkopen", "bedrijf_btw",    "bedrijf_btw TEXT NOT NULL DEFAULT ''");
-      kolomErbij("verkopen", "betaald",        "betaald INTEGER NOT NULL DEFAULT 1");
-      kolomErbij("verkopen", "betaald_tijd",   "betaald_tijd TEXT");
-      kolomErbij("verkopen", "betaald_door",   "betaald_door TEXT");
-      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_bedrijf ON verkopen(bedrijf_id)");
-      db.exec("CREATE INDEX IF NOT EXISTS ix_verk_openstaand ON verkopen(betaalwijze, betaald)");
-    }
-  },
-  {
-    v: 12,
-    naam: "inloggen zonder pincode (per gebruiker)",
-    doe(){
-      /* Een beheerder kan dit per collega aanzetten: die logt dan in door
-         gewoon zijn naam aan te klikken, zonder pincode. Handig voor een
-         gedeeld toestel op de vloer; het blijft per persoon een bewuste keuze. */
-      kolomErbij("gebruikers", "zonder_pincode", "zonder_pincode INTEGER NOT NULL DEFAULT 0");
-    }
-  },
-  {
-    v: 13,
-    naam: "API-sleutels voor derde partijen",
-    doe(){
-      /* Een derde partij (webshop, boekhouding, ...) krijgt geen naam en
-         pincode, maar één lange sleutel. Alleen de hash staat in de database
-         — precies zoals bij een pincode kan niemand, ook een beheerder niet,
-         een uitgegeven sleutel achteraf nog aflezen. */
-      db.exec(`
-        CREATE TABLE IF NOT EXISTS api_sleutels (
-          id              TEXT PRIMARY KEY,
-          naam            TEXT NOT NULL,
-          sleutel_hash    TEXT NOT NULL,
-          voorvoegsel     TEXT NOT NULL DEFAULT '',
-          schrijven       INTEGER NOT NULL DEFAULT 0,
-          aangemaakt      TEXT NOT NULL DEFAULT '',
-          aangemaakt_door TEXT NOT NULL DEFAULT '',
-          laatst_gebruikt TEXT
-        );
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_apisleutel_hash ON api_sleutels(sleutel_hash);
-      `);
-    }
-  }
-];
-
-/* Hoogste versienummer dat deze uitvoering van Stakkx kent. */
-const SCHEMA_VERSIE = MIGRATIES.reduce((h, m) => Math.max(h, m.v), 1);
-
-function schemaVersie(){ return Number(meta("schemaversie")) || 1; }
-
-function migreer(stil){
-  let huidig = schemaVersie();
-  if(huidig > SCHEMA_VERSIE)
-    throw new Error(
-      `De gegevens zijn gemaakt met een nieuwere versie van Stakkx (databaseversie ${huidig}, ` +
-      `dit programma kent ${SCHEMA_VERSIE}). Werk Stakkx bij op deze computer.`);
-  const gedaan = [];
-  for(const m of MIGRATIES){
-    if(m.v <= huidig) continue;
-    transactie(() => {
-      m.doe();
-      zetMeta("schemaversie", m.v);
-    });
-    huidig = m.v;
-    gedaan.push(m);
-    if(!stil) console.log(`  Database bijgewerkt naar versie ${m.v} — ${m.naam}`);
-  }
-  return gedaan;
-}
-
-function sluit(){ if(db){ db.close(); db = null; } }
+/* sluit() doet bij SQLite vandaag nog synchroon werk, maar blijft async: een
+   toekomstige Postgres-driver moet zijn verbinding wel degelijk afwachten
+   (pg.Client#end() is een promise). handle() blijft bewust synchroon — het
+   geeft alleen de al-bestaande driver terug, zonder zelf iets te doen, en
+   dat verandert ook bij Postgres niet. */
+async function sluit(){ if(db){ db.close(); db = null; } }
 function handle(){ return db; }
 
 /* ---------------- Kleine hulpjes ---------------- */
 
+/* meta/zetMeta doen rechtstreeks SQL en blijven daarom bewust synchroon: ze
+   worden overal — soms tientallen keren per functie — gebruikt, en SQLite
+   zelf is toch al volledig synchroon. Ze zijn geen eigen export, dus dit is
+   een interne implementatiedetail; wat telt is dat élke exported functie die
+   ze gebruikt zelf async is en op de juiste plek await gebruikt voor haar
+   éigen databasewerk. */
 function meta(sleutel){
   const r = db.prepare("SELECT waarde FROM meta WHERE sleutel = ?").get(sleutel);
   return r ? r.waarde : null;
@@ -496,22 +199,25 @@ function zetMeta(sleutel, waarde){
 
 /* Teller die bij elke wijziging omhoog gaat. Andere computers zien daaraan
    dat er iets veranderd is en halen de nieuwe gegevens op. */
-function versie(){ return Number(meta("versie")) || 1; }
+async function versie(){ return Number(meta("versie")) || 1; }
 function bumpVersie(){
-  const v = versie() + 1;
+  const v = (Number(meta("versie")) || 1) + 1;
   zetMeta("versie", v);
   return v;
 }
 
-/* Alles-of-niets. Bij een fout wordt niets weggeschreven. */
-function transactie(fn){
-  db.exec("BEGIN IMMEDIATE");
+/* Alles-of-niets. Bij een fout wordt niets weggeschreven. db.begin()/commit()/
+   rollback() komen van de driver (zie opslag/driver.js) in plaats van
+   letterlijke SQL-strings, zodat een Postgres-driver hier straks zijn eigen
+   "BEGIN" (zonder IMMEDIATE) kan leveren. */
+async function transactie(fn){
+  db.begin();
   try{
-    const uit = fn();
-    db.exec("COMMIT");
+    const uit = await fn();
+    db.commit();
     return uit;
   }catch(e){
-    try{ db.exec("ROLLBACK"); }catch(_){}
+    try{ db.rollback(); }catch(_){}
     throw e;
   }
 }
@@ -619,10 +325,10 @@ function rijNaarArtikel(r){
   return a;
 }
 
-function artikelen(){
+async function artikelen(){
   return db.prepare(`SELECT ${ART_KOLOMMEN} FROM artikelen`).all().map(rijNaarArtikel);
 }
-function artikel(id){
+async function artikel(id){
   const r = db.prepare(`SELECT ${ART_KOLOMMEN} FROM artikelen WHERE id = ?`).get(id);
   return r ? rijNaarArtikel(r) : null;
 }
@@ -639,8 +345,8 @@ function barcodeVrij(bc, behalveId){
 }
 
 /* Eerstvolgende artikelnummer dat nog niet bestaat. */
-function volgendeSku(prefixOverride){
-  const i = inst();
+async function volgendeSku(prefixOverride){
+  const i = await inst();
   const pre = tekst(prefixOverride !== undefined && prefixOverride !== null && prefixOverride !== ""
     ? prefixOverride : i.skuPrefix) || STD_INST.skuPrefix;
   const start = Math.max(1, Number(i.skuStart) || STD_INST.skuStart);
@@ -655,15 +361,15 @@ function volgendeSku(prefixOverride){
    want een enkele rare cel mag geen heel bestand tegenhouden. */
 /* De teller met de hand goedzetten. De beheerder geeft het nummer op dat het
    volgende artikel moet krijgen; wij rekenen dat terug naar de teller. */
-function zetVolgendNummer(nummer){
+async function zetVolgendNummer(nummer){
   const n = geheelStrikt(nummer, "volgend", "Het volgende nummer");
   if(n < 1) throw new Fout("Het volgende nummer moet 1 of hoger zijn.", 400, "volgend");
-  const start = Math.max(1, Number(inst().skuStart) || STD_INST.skuStart);
+  const start = Math.max(1, Number((await inst()).skuStart) || STD_INST.skuStart);
   const volg = Math.max(1, n - start + 1);
-  return transactie(() => {
+  return transactie(async () => {
     zetMeta("volgnr", volg);
     bumpVersie();
-    return { volgnr: volg, sku: volgendeSku() };
+    return { volgnr: volg, sku: await volgendeSku() };
   });
 }
 
@@ -739,14 +445,14 @@ function zetFoto(id, foto){
   db.prepare("UPDATE artikelen SET foto_versie = foto_versie + 1 WHERE id = ?").run(id);
 }
 
-function foto(id){
+async function foto(id){
   const r = db.prepare("SELECT f.mime, f.data, a.foto_versie FROM fotos f " +
                        "JOIN artikelen a ON a.id = f.artikel_id WHERE f.artikel_id = ?").get(id);
   return r ? { mime: r.mime, data: Buffer.from(r.data), versie: r.foto_versie } : null;
 }
 
-function nieuwArtikel(v, door){
-  return transactie(() => {
+async function nieuwArtikel(v, door){
+  return transactie(async () => {
     const w = velden(v, true);
     controleer(w, null);
     const id = uid();
@@ -767,12 +473,12 @@ function nieuwArtikel(v, door){
         aantal, van: 0, naar: aantal, door: tekst(door) || "—", notitie: "Beginvoorraad" });
     }
     bumpVersie();
-    return { artikel: artikel(id), mutatie };
+    return { artikel: await artikel(id), mutatie };
   });
 }
 
-function wijzigArtikel(id, v){
-  return transactie(() => {
+async function wijzigArtikel(id, v){
+  return transactie(async () => {
     const bestaat = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(id);
     if(!bestaat) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     const w = velden(v, true);
@@ -785,34 +491,35 @@ function wijzigArtikel(id, v){
            lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw, id);
     zetFoto(id, v.foto);
     bumpVersie();
-    return artikel(id);
+    return await artikel(id);
   });
 }
 
 /* Archiveren: het artikel verdwijnt uit de voorraadlijst, de bestellijst en
    de tellers, maar de historie blijft compleet. Terugzetten kan altijd. */
-function zetArchief(ids, aan){
+async function zetArchief(ids, aan){
   const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
   if(!lijst.length) return { aangepast: 0, artikelen: [] };
-  return transactie(() => {
+  return transactie(async () => {
     const st = db.prepare("UPDATE artikelen SET gearchiveerd = ?, gearchiveerd_tijd = ? WHERE id = ?");
     let n = 0;
     for(const id of lijst){
-      st.run(aan ? 1 : 0, aan ? nu() : null, id);
-      n += db.prepare("SELECT changes() c").get().c;
+      n += st.run(aan ? 1 : 0, aan ? nu() : null, id).changes;
     }
     bumpVersie();
-    return { aangepast: n, artikelen: lijst.map(id => artikel(id)).filter(Boolean) };
+    const artikelen = [];
+    for(const id of lijst){ const a = await artikel(id); if(a) artikelen.push(a); }
+    return { aangepast: n, artikelen };
   });
 }
 
 /* Echt verwijderen mag alleen als er geen historie aan hangt — anders zou de
    historie naar een artikel wijzen dat niemand meer kan opzoeken. Archiveren
    is in alle andere gevallen de bedoelde weg. */
-function verwijderArtikelen(ids){
+async function verwijderArtikelen(ids){
   const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
   if(!lijst.length) return 0;
-  return transactie(() => {
+  return transactie(async () => {
     const tel = db.prepare("SELECT count(*) n FROM mutaties WHERE artikel_id = ?");
     const naamVan = db.prepare("SELECT naam, sku FROM artikelen WHERE id = ?");
     for(const id of lijst){
@@ -826,7 +533,7 @@ function verwijderArtikelen(ids){
     }
     const st = db.prepare("DELETE FROM artikelen WHERE id = ?");
     let n = 0;
-    for(const id of lijst){ st.run(id); n += db.prepare("SELECT changes() c").get().c; }
+    for(const id of lijst){ n += st.run(id).changes; }
     bumpVersie();
     return n;
   });
@@ -848,14 +555,14 @@ function rijNaarLeverancier(r){
   };
 }
 
-function leveranciers(){
+async function leveranciers(){
   return db.prepare(
     `SELECT l.*, (SELECT count(*) FROM artikelen a
                   WHERE a.leverancier_id = l.id AND a.gearchiveerd = 0) n
      FROM leveranciers l ORDER BY lower(l.naam)`).all().map(rijNaarLeverancier);
 }
 
-function leverancier(id){
+async function leverancier(id){
   const r = db.prepare("SELECT * FROM leveranciers WHERE id = ?").get(tekst(id));
   return r ? rijNaarLeverancier(r) : null;
 }
@@ -880,21 +587,21 @@ function leverancierVelden(v, huidigeId){
   };
 }
 
-function nieuweLeverancier(v){
-  return transactie(() => {
+async function nieuweLeverancier(v){
+  return transactie(async () => {
     const w = leverancierVelden(v, null);
     const id = uid();
     db.prepare(`INSERT INTO leveranciers(id,naam,contact,email,telefoon,klantnummer,levertijd,notitie,aangemaakt)
                 VALUES(?,?,?,?,?,?,?,?,?)`)
       .run(id, w.naam, w.contact, w.email, w.telefoon, w.klantnummer, w.levertijd, w.notitie, nu());
     bumpVersie();
-    return leverancier(id);
+    return await leverancier(id);
   });
 }
 
-function wijzigLeverancier(id, v){
-  return transactie(() => {
-    const bestaat = leverancier(id);
+async function wijzigLeverancier(id, v){
+  return transactie(async () => {
+    const bestaat = await leverancier(id);
     if(!bestaat) throw new Fout("Deze leverancier bestaat niet (meer).", 404);
     const w = leverancierVelden(v, bestaat.id);
     db.prepare(`UPDATE leveranciers SET naam=?, contact=?, email=?, telefoon=?, klantnummer=?,
@@ -903,23 +610,23 @@ function wijzigLeverancier(id, v){
     /* de naam staat ook bij de artikelen, voor de CSV en oude back-ups */
     db.prepare("UPDATE artikelen SET leverancier = ? WHERE leverancier_id = ?").run(w.naam, bestaat.id);
     bumpVersie();
-    return leverancier(bestaat.id);
+    return await leverancier(bestaat.id);
   });
 }
 
 /* Verwijderen kan alleen als er geen artikelen aan hangen — anders zou je
    stilletjes de leverancier van een artikel kwijtraken. */
-function verwijderLeverancier(id){
-  return transactie(() => {
-    const l = leverancier(id);
-    if(!l) return leveranciers();
+async function verwijderLeverancier(id){
+  return transactie(async () => {
+    const l = await leverancier(id);
+    if(!l) return await leveranciers();
     const n = db.prepare("SELECT count(*) n FROM artikelen WHERE leverancier_id = ?").get(l.id).n;
     if(n > 0)
       throw new Fout(`Er ${n === 1 ? "hangt 1 artikel" : `hangen ${n} artikelen`} aan ${l.naam}. ` +
                      `Zet die eerst op een andere leverancier.`, 409);
     db.prepare("DELETE FROM leveranciers WHERE id = ?").run(l.id);
     bumpVersie();
-    return leveranciers();
+    return await leveranciers();
   });
 }
 
@@ -957,13 +664,13 @@ function rijNaarBedrijf(r){
   };
 }
 
-function bedrijven(){
+async function bedrijven(){
   return db.prepare(
     `SELECT b.*, (SELECT count(*) FROM verkopen v WHERE v.bedrijf_id = b.id) n
      FROM bedrijven b ORDER BY lower(b.naam)`).all().map(rijNaarBedrijf);
 }
 
-function bedrijf(id){
+async function bedrijf(id){
   const r = db.prepare("SELECT * FROM bedrijven WHERE id = ?").get(tekst(id));
   return r ? rijNaarBedrijf(r) : null;
 }
@@ -989,44 +696,44 @@ function bedrijfVelden(v, huidigeId){
   };
 }
 
-function nieuwBedrijf(v){
-  return transactie(() => {
+async function nieuwBedrijf(v){
+  return transactie(async () => {
     const w = bedrijfVelden(v, null);
     const id = uid();
     db.prepare(`INSERT INTO bedrijven(id,naam,contactpersoon,email,telefoon,adres,kvkNummer,btwNummer,notitie,aangemaakt)
                 VALUES(?,?,?,?,?,?,?,?,?,?)`)
       .run(id, w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, nu());
     bumpVersie();
-    return bedrijf(id);
+    return await bedrijf(id);
   });
 }
 
-function wijzigBedrijf(id, v){
-  return transactie(() => {
-    const bestaat = bedrijf(id);
+async function wijzigBedrijf(id, v){
+  return transactie(async () => {
+    const bestaat = await bedrijf(id);
     if(!bestaat) throw new Fout("Dit bedrijf bestaat niet (meer).", 404);
     const w = bedrijfVelden(v, bestaat.id);
     db.prepare(`UPDATE bedrijven SET naam=?, contactpersoon=?, email=?, telefoon=?, adres=?,
                 kvkNummer=?, btwNummer=?, notitie=? WHERE id=?`)
       .run(w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, bestaat.id);
     bumpVersie();
-    return bedrijf(bestaat.id);
+    return await bedrijf(bestaat.id);
   });
 }
 
 /* Verwijderen kan alleen als er geen verkopen aan het bedrijf hangen —
    anders zou je stilletjes de koppeling van een factuur kwijtraken. */
-function verwijderBedrijf(id){
-  return transactie(() => {
-    const b = bedrijf(id);
-    if(!b) return bedrijven();
+async function verwijderBedrijf(id){
+  return transactie(async () => {
+    const b = await bedrijf(id);
+    if(!b) return await bedrijven();
     const n = db.prepare("SELECT count(*) n FROM verkopen WHERE bedrijf_id = ?").get(b.id).n;
     if(n > 0)
       throw new Fout(`Er ${n === 1 ? "hangt 1 verkoop" : `hangen ${n} verkopen`} aan ${b.naam}. ` +
                      `Dat bedrijf kan niet meer weg.`, 409);
     db.prepare("DELETE FROM bedrijven WHERE id = ?").run(b.id);
     bumpVersie();
-    return bedrijven();
+    return await bedrijven();
   });
 }
 
@@ -1034,11 +741,11 @@ function verwijderBedrijf(id){
    Alleen de velden die echt meegestuurd worden veranderen; de rest blijft
    staan. Zo overschrijft "leverancier toewijzen" niet per ongeluk de
    locatie van vijftig artikelen. */
-function bulkWijzig(ids, wijziging){
+async function bulkWijzig(ids, wijziging){
   const lijst = (Array.isArray(ids) ? ids : [ids]).map(tekst).filter(Boolean);
   if(!lijst.length) return { aangepast: 0, artikelen: [] };
   const w = wijziging && typeof wijziging === "object" ? wijziging : {};
-  return transactie(() => {
+  return transactie(async () => {
     const zetten = [], waarden = [];
     if(w.magazijn !== undefined || w.stelling !== undefined || w.vak !== undefined){
       zetten.push('magazijn = ?', 'stelling = ?', 'vak = ?');
@@ -1064,11 +771,12 @@ function bulkWijzig(ids, wijziging){
     const st = db.prepare(`UPDATE artikelen SET ${zetten.join(", ")} WHERE id = ?`);
     let n = 0;
     for(const id of lijst){
-      st.run(...waarden, id);
-      n += db.prepare("SELECT changes() c").get().c;
+      n += st.run(...waarden, id).changes;
     }
     bumpVersie();
-    return { aangepast: n, artikelen: lijst.map(id => artikel(id)).filter(Boolean) };
+    const artikelen = [];
+    for(const id of lijst){ const a = await artikel(id); if(a) artikelen.push(a); }
+    return { aangepast: n, artikelen };
   });
 }
 
@@ -1079,10 +787,10 @@ function bulkWijzig(ids, wijziging){
 
 const BOEK_TYPES = ["in","uit","correctie","verplaatsing"];
 
-function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naarLocatie }){
+async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naarLocatie }){
   const t = BOEK_TYPES.includes(type) ? type : "in";
 
-  return transactie(() => {
+  return transactie(async () => {
     const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd, verpakking, ' +
                          'magazijn, stelling, vak FROM artikelen WHERE id = ?').get(artikelId);
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
@@ -1109,7 +817,7 @@ function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naarLocati
         vanLocatie: oud, naarLocatie: nieuw
       });
       bumpVersie();
-      return { artikel: artikel(artikelId), mutatie };
+      return { artikel: await artikel(artikelId), mutatie };
     }
 
     /* --- in, uit of correctie --- */
@@ -1145,19 +853,19 @@ function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naarLocati
       notitie: uitleg ? (eigen ? `${uitleg} — ${eigen}` : uitleg) : eigen
     });
     bumpVersie();
-    return { artikel: artikel(artikelId), mutatie };
+    return { artikel: await artikel(artikelId), mutatie };
   });
 }
 
 /* Eén stuk erbij of eraf, zonder formulier. Zelfde weg, dus ook veilig. */
-function boekEen(artikelId, type, door){
+async function boekEen(artikelId, type, door){
   return boek({ artikelId, type, aantal: 1, door, notitie: "Snel geboekt" });
 }
 
 /* ---------------- Besteld-tag ---------------- */
 
-function zetBesteld(id, aan, gegevens){
-  return transactie(() => {
+async function zetBesteld(id, aan, gegevens){
+  return transactie(async () => {
     const r = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(id);
     if(!r) throw new Fout("Dit artikel bestaat niet meer.", 404);
     if(aan){
@@ -1168,7 +876,7 @@ function zetBesteld(id, aan, gegevens){
         .run(id);
     }
     bumpVersie();
-    return artikel(id);
+    return await artikel(id);
   });
 }
 
@@ -1209,17 +917,21 @@ function rijNaarMutatie(r){
            vanLocatie: r.van_locatie || "", naarLocatie: r.naar_locatie || "" };
 }
 
-function mutaties(limiet, offset){
+async function mutaties(limiet, offset){
   const l = Math.min(Math.max(geheel(limiet) || MUT_VENSTER, 1), 100000);
   const o = Math.max(0, geheel(offset));
-  return db.prepare("SELECT * FROM mutaties ORDER BY tijd DESC, rowid DESC LIMIT ? OFFSET ?")
+  /* "id" (niet "rowid") als tweede sorteersleutel: rowid is SQLite-only en
+     bestaat niet in Postgres. id begint met Date.now().toString(36), dus
+     sorteert bij een gelijke tijd nog steeds vrijwel op invoegvolgorde — op
+     beide backends identiek, want id is een gewone, geïndexeerde kolom. */
+  return db.prepare("SELECT * FROM mutaties ORDER BY tijd DESC, id DESC LIMIT ? OFFSET ?")
            .all(l, o).map(rijNaarMutatie);
 }
 /* Alleen de mutaties van één artikel — voor het detailscherm. */
-function mutatiesVanArtikel(artikelId, limiet){
+async function mutatiesVanArtikel(artikelId, limiet){
   const l = Math.min(Math.max(geheel(limiet) || 12, 1), 1000);
   return {
-    mutaties: db.prepare("SELECT * FROM mutaties WHERE artikel_id = ? ORDER BY tijd DESC, rowid DESC LIMIT ?")
+    mutaties: db.prepare("SELECT * FROM mutaties WHERE artikel_id = ? ORDER BY tijd DESC, id DESC LIMIT ?")
                 .all(artikelId, l).map(rijNaarMutatie),
     totaal: db.prepare("SELECT count(*) n FROM mutaties WHERE artikel_id = ?").get(artikelId).n
   };
@@ -1234,7 +946,7 @@ const MUT_SORTEER = {
   type: "type", door: "lower(trim(door))", delta: "(naar - van)"
 };
 
-function zoekMutaties({ zoek, type, door, sorteer, aflopend, limiet, offset } = {}){
+async function zoekMutaties({ zoek, type, door, sorteer, aflopend, limiet, offset } = {}){
   const waar = [], waarden = [];
   if(BOEK_TYPES.includes(type)){ waar.push("type = ?"); waarden.push(type); }
   const wie = tekst(door).trim();
@@ -1254,13 +966,13 @@ function zoekMutaties({ zoek, type, door, sorteer, aflopend, limiet, offset } = 
   const l = Math.min(Math.max(geheel(limiet) || 400, 1), 100000);
   const o = Math.max(0, geheel(offset));
   const rijen = db.prepare(
-    `SELECT * FROM mutaties ${where} ORDER BY ${kolom} ${richting}, rowid ${richting} LIMIT ? OFFSET ?`
+    `SELECT * FROM mutaties ${where} ORDER BY ${kolom} ${richting}, id ${richting} LIMIT ? OFFSET ?`
   ).all(...waarden, l, o).map(rijNaarMutatie);
   const gefilterd = db.prepare(`SELECT count(*) n FROM mutaties ${where}`).get(...waarden).n;
-  return { mutaties: rijen, gefilterd, totaal: mutatiesTotaal() };
+  return { mutaties: rijen, gefilterd, totaal: await mutatiesTotaal() };
 }
 
-function mutatiesTotaal(){
+async function mutatiesTotaal(){
   return db.prepare("SELECT count(*) n FROM mutaties").get().n;
 }
 
@@ -1269,13 +981,13 @@ function mutatiesTotaal(){
    meer met de voorraad. In plaats daarvan komt er een tegengestelde regel
    bij. Allebei blijven ze staan en ze verwijzen naar elkaar. */
 
-function mutatie(id){
+async function mutatie(id){
   const r = db.prepare("SELECT * FROM mutaties WHERE id = ?").get(tekst(id));
   return r ? rijNaarMutatie(r) : null;
 }
 
-function draaiTerug(id, { door, notitie } = {}){
-  return transactie(() => {
+async function draaiTerug(id, { door, notitie } = {}){
+  return transactie(async () => {
     const r = db.prepare("SELECT * FROM mutaties WHERE id = ?").get(tekst(id));
     if(!r) throw new Fout("Deze mutatie bestaat niet (meer).", 404);
     if(r.teruggedraaid_door) throw new Fout("Deze mutatie is al teruggedraaid.", 409);
@@ -1305,7 +1017,7 @@ function draaiTerug(id, { door, notitie } = {}){
       });
       db.prepare("UPDATE mutaties SET teruggedraaid_door = ? WHERE id = ?").run(nieuwV.id, r.id);
       bumpVersie();
-      return { artikel: artikel(a.id), mutatie: nieuwV, origineel: mutatie(r.id) };
+      return { artikel: await artikel(a.id), mutatie: nieuwV, origineel: await mutatie(r.id) };
     }
 
     /* We halen precies het verschil van de oorspronkelijke boeking er weer af
@@ -1331,14 +1043,14 @@ function draaiTerug(id, { door, notitie } = {}){
     });
     db.prepare("UPDATE mutaties SET teruggedraaid_door = ? WHERE id = ?").run(nieuw.id, r.id);
     bumpVersie();
-    return { artikel: artikel(a.id), mutatie: nieuw, origineel: mutatie(r.id) };
+    return { artikel: await artikel(a.id), mutatie: nieuw, origineel: await mutatie(r.id) };
   });
 }
 
 /* Hoeveel gaat er per dag van elk artikel af? Eén vraag aan de database voor
    alle artikelen tegelijk, gemeten over de laatste 90 dagen. Daarmee kan het
    scherm laten zien hoeveel dagen je nog vooruit kunt. */
-function verbruikPerDag(dagen){
+async function verbruikPerDag(dagen){
   const d = Math.min(Math.max(geheel(dagen) || 90, 7), 730);
   const grens = new Date(Date.now() - d * 24 * 3600 * 1000).toISOString();
   const uit = {};
@@ -1355,10 +1067,10 @@ function verbruikPerDag(dagen){
    Wat staat er onder of op het minimum? Dezelfde berekening als op het
    scherm, maar dan op de server — zodat een dagelijks bestand en een vaste
    link precies hetzelfde laten zien. */
-function bestellijst(){
-  const arts = artikelen().filter(a => !a.gearchiveerd);
-  const levs = new Map(leveranciers().map(l => [l.id, l]));
-  const perDag = verbruikPerDag(90);
+async function bestellijst(){
+  const arts = (await artikelen()).filter(a => !a.gearchiveerd);
+  const levs = new Map((await leveranciers()).map(l => [l.id, l]));
+  const perDag = await verbruikPerDag(90);
   return arts
     .filter(a => {
       const n = Number(a.aantal) || 0, m = Number(a.min) || 0;
@@ -1417,7 +1129,7 @@ function bestellijst(){
 
 function dagSleutel(iso){ return String(iso).slice(0, 10); }
 
-function waardeVerloop(maanden){
+async function waardeVerloop(maanden){
   const m = Math.min(Math.max(geheel(maanden) || 6, 1), 24);
   const nuMs = Date.now();
   const startMs = nuMs - m * 30.44 * 24 * 3600 * 1000;
@@ -1436,7 +1148,7 @@ function waardeVerloop(maanden){
      dus die valt vanzelf weg (van en naar zijn gelijk). */
   const muts = db.prepare(
     "SELECT artikel_id, van, naar, tijd FROM mutaties WHERE artikel_id IS NOT NULL " +
-    "AND tijd >= ? ORDER BY tijd DESC, rowid DESC").all(new Date(startMs).toISOString());
+    "AND tijd >= ? ORDER BY tijd DESC, id DESC").all(new Date(startMs).toISOString());
 
   const dagen = Math.ceil((nuMs - startMs) / (24 * 3600 * 1000));
   const stap = Math.max(1, Math.ceil(dagen / 90));      // hoogstens ~90 punten
@@ -1462,7 +1174,7 @@ function waardeVerloop(maanden){
 /* Verbruik van één artikel: hoeveel er per week (of per maand) is uitgeboekt,
    plus het gemiddelde per dag. Daarmee kan de app een minimumvoorraad
    voorstellen die op je eigen cijfers gebaseerd is. */
-function verbruik(artikelId, maanden){
+async function verbruik(artikelId, maanden){
   const m = Math.min(Math.max(geheel(maanden) || 6, 1), 24);
   const start = new Date(Date.now() - m * 30.44 * 24 * 3600 * 1000);
   const a = db.prepare('SELECT id, aangemaakt, "min", eenheid, leverancier_id FROM artikelen WHERE id = ?')
@@ -1624,7 +1336,7 @@ function regelsBij(ids){
   for(let i = 0; i < ids.length; i += 500){
     const deel = ids.slice(i, i + 500);
     const gaten = deel.map(() => "?").join(",");
-    db.prepare(`SELECT * FROM verkoopregels WHERE verkoop_id IN (${gaten}) ORDER BY rowid`)
+    db.prepare(`SELECT * FROM verkoopregels WHERE verkoop_id IN (${gaten}) ORDER BY id`)
       .all(...deel)
       .forEach(r => {
         if(!kaart.has(r.verkoop_id)) kaart.set(r.verkoop_id, []);
@@ -1644,7 +1356,7 @@ function verkoopVoorwaarden(van, tot){
   return { waar: waar.length ? "WHERE " + waar.join(" AND ") : "", waarden };
 }
 
-function verkopen({ van, tot, limiet, openstaand } = {}){
+async function verkopen({ van, tot, limiet, openstaand } = {}){
   const l = Math.min(Math.max(geheel(limiet) || 500, 1), 100000);
   /* Een onbetaalde factuur van vorige week hoort niet te verdwijnen zodra je
      "vandaag" kiest — dus negeert deze weergave de datumgrenzen bewust. */
@@ -1653,12 +1365,12 @@ function verkopen({ van, tot, limiet, openstaand } = {}){
     : verkoopVoorwaarden(van, tot);
   const rijen = db.prepare(
     `SELECT v.*, EXISTS(SELECT 1 FROM verkopen r WHERE r.retour_van = v.id) geretourneerd
-     FROM verkopen v ${waar} ORDER BY v.tijd DESC, v.rowid DESC LIMIT ?`).all(...waarden, l);
+     FROM verkopen v ${waar} ORDER BY v.tijd DESC, v.id DESC LIMIT ?`).all(...waarden, l);
   const kaart = regelsBij(rijen.map(r => r.id));
   return rijen.map(r => rijNaarVerkoop(r, kaart.get(r.id) || []));
 }
 
-function verkoop(id){
+async function verkoop(id){
   const r = db.prepare(
     `SELECT v.*, EXISTS(SELECT 1 FROM verkopen x WHERE x.retour_van = v.id) geretourneerd
      FROM verkopen v WHERE v.id = ?`).get(tekst(id));
@@ -1668,7 +1380,7 @@ function verkoop(id){
 
 /* De cijfers van een dag (of een andere periode). Bewust een eigen vraag en
    niet optellen in het scherm: de lijst is afgekapt, deze telling niet. */
-function verkoopTotalen({ van, tot } = {}){
+async function verkoopTotalen({ van, tot } = {}){
   const { waar, waarden } = verkoopVoorwaarden(van, tot);
   const t = db.prepare(
     `SELECT count(*) bonnen,
@@ -1719,7 +1431,7 @@ function verdeelKorting(brutoInclCent, brutoBtwCent, korting){
   };
 }
 
-function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId, notitie, door } = {}){
+async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId, notitie, door } = {}){
   const lijst = Array.isArray(regels) ? regels : [];
   if(!lijst.length) throw new Fout("Er staat niets op de bon.", 400);
   if(lijst.length > 300) throw new Fout("Een bon kan hoogstens 300 regels hebben.", 400);
@@ -1735,13 +1447,13 @@ function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId
   const bedrijfIdIn = tekst(bedrijfId).trim();
   let bedrijfGekozen = null;
   if(bedrijfIdIn){
-    bedrijfGekozen = bedrijf(bedrijfIdIn);
+    bedrijfGekozen = await bedrijf(bedrijfIdIn);
     if(!bedrijfGekozen) throw new Fout("Dat bedrijf bestaat niet (meer).", 400, "bedrijf");
   }
   if(wijze === "op_rekening" && !bedrijfGekozen)
     throw new Fout("Op rekening kopen kan alleen met een bedrijf gekoppeld aan de bon.", 400, "bedrijf");
 
-  return transactie(() => {
+  return transactie(async () => {
     /* Eerst alles narekenen en pas daarna wegschrijven: struikelt regel vier,
        dan zijn de eerste drie ook niet afgeboekt. */
     const klaar = [];
@@ -1815,14 +1527,14 @@ function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId
     bumpVersie();
     /* De mutaties gaan mee terug zodat de server kan zien of er iets door het
        minimum heen zakte, en het scherm de historie kan bijwerken. */
-    return { verkoop: verkoop(id), mutaties };
+    return { verkoop: await verkoop(id), mutaties };
   });
 }
 
 /* Een bon terugdraaien. Er komt een retourbon bij die de spullen weer
    inboekt; de oorspronkelijke bon blijft staan, net als bij een mutatie. */
-function retourneerVerkoop(id, { door, notitie } = {}){
-  return transactie(() => {
+async function retourneerVerkoop(id, { door, notitie } = {}){
+  return transactie(async () => {
     const bron = db.prepare("SELECT * FROM verkopen WHERE id = ?").get(tekst(id));
     if(!bron) throw new Fout("Deze bon bestaat niet meer.", 404);
     if(bron.soort === "retour")
@@ -1830,7 +1542,7 @@ function retourneerVerkoop(id, { door, notitie } = {}){
     const al = db.prepare("SELECT id FROM verkopen WHERE retour_van = ?").get(bron.id);
     if(al) throw new Fout("Deze bon is al geretourneerd.", 409);
 
-    const regels = db.prepare("SELECT * FROM verkoopregels WHERE verkoop_id = ? ORDER BY rowid").all(bron.id);
+    const regels = db.prepare("SELECT * FROM verkoopregels WHERE verkoop_id = ? ORDER BY id").all(bron.id);
     if(!regels.length) throw new Fout("Deze bon heeft geen regels.", 409);
 
     const id2 = uid(), nr = volgendVerkoopNr(), tijd = nu();
@@ -1859,15 +1571,15 @@ function retourneerVerkoop(id, { door, notitie } = {}){
       if(a) boekVoorBon(a, "in", r.aantal, wie, `Kassa — retour bon ${bron.nr}`);
     }
     bumpVersie();
-    return { verkoop: verkoop(id2), origineel: verkoop(bron.id) };
+    return { verkoop: await verkoop(id2), origineel: await verkoop(bron.id) };
   });
 }
 
 /* Een "op rekening"-bon later afvinken als betaald, of terugzetten als dat
    per ongeluk gebeurde. Alleen bij op_rekening: contant/pin is al bij het
    afrekenen betaald, daar valt niets aan te vinken. */
-function zetVerkoopBetaald(id, betaald, door){
-  return transactie(() => {
+async function zetVerkoopBetaald(id, betaald, door){
+  return transactie(async () => {
     const v = db.prepare("SELECT id, betaalwijze FROM verkopen WHERE id = ?").get(tekst(id));
     if(!v) throw new Fout("Deze bon bestaat niet (meer).", 404);
     if(v.betaalwijze !== "op_rekening")
@@ -1880,7 +1592,7 @@ function zetVerkoopBetaald(id, betaald, door){
         .run(v.id);
     }
     bumpVersie();
-    return verkoop(v.id);
+    return await verkoop(v.id);
   });
 }
 
@@ -1930,32 +1642,32 @@ function nieuwePincode(){
 
 /* Tijdelijke pincodes komen in meta te staan zodat het inlogscherm ze kan
    tonen. Zodra iemand zijn pincode wijzigt, verdwijnt hij daar weer uit. */
-function tijdelijkePincodes(){
+async function tijdelijkePincodes(){
   try{
     const o = JSON.parse(meta("tijdelijkePincodes") || "{}");
     return o && typeof o === "object" ? o : {};
   }catch(e){ return {}; }
 }
-function zetTijdelijkePincode(naam, pincode){
-  const o = tijdelijkePincodes();
+async function zetTijdelijkePincode(naam, pincode){
+  const o = await tijdelijkePincodes();
   if(pincode) o[naam] = pincode; else delete o[naam];
   zetMeta("tijdelijkePincodes", JSON.stringify(o));
 }
-function vergeetTijdelijkePincode(naam){ zetTijdelijkePincode(naam, null); }
+async function vergeetTijdelijkePincode(naam){ await zetTijdelijkePincode(naam, null); }
 
 /* Iedereen zonder pincode er eentje geven (bij het bijwerken en na het
    terugzetten van een oude back-up). */
-function gevenTijdelijkePincodes(){
+async function gevenTijdelijkePincodes(){
   /* Deze functie bestond al vóór de kolom "zonder_pincode" (migratie 12) en
      wordt door de oudere migratie 3 aangeroepen, dus vóórdat die kolom er
      staat. Vandaar de controle: zonder de kolom is niemand "zonder pincode". */
-  const heeftKolom = kolommen("gebruikers").includes("zonder_pincode");
+  const heeftKolom = (await kolommen("gebruikers")).includes("zonder_pincode");
   const zonder = db.prepare(
     heeftKolom
       ? "SELECT naam FROM gebruikers WHERE (pincode = '' OR pincode IS NULL) AND zonder_pincode = 0"
       : "SELECT naam FROM gebruikers WHERE pincode = '' OR pincode IS NULL"
   ).all();
-  const o = tijdelijkePincodes();
+  const o = await tijdelijkePincodes();
   for(const r of zonder){
     const pin = nieuwePincode();
     db.prepare("UPDATE gebruikers SET pincode = ?, tijdelijk = 1 WHERE naam = ?")
@@ -2007,20 +1719,20 @@ function rijNaarGebruiker(r){
 }
 
 /* De lijst met namen zoals de app hem gebruikt. */
-function gebruikers(){
+async function gebruikers(){
   return db.prepare("SELECT naam, rol, tijdelijk, taal, zonder_pincode FROM gebruikers").all()
            .map(rijNaarGebruiker)
            .sort((a,b) => a.naam.localeCompare(b.naam,"nl"));
 }
-function gebruiker(naam){
+async function gebruiker(naam){
   const r = db.prepare("SELECT * FROM gebruikers WHERE lower(naam) = lower(?)").get(tekst(naam));
   return r || null;
 }
-function aantalBeheerders(){
+async function aantalBeheerders(){
   return db.prepare("SELECT count(*) n FROM gebruikers WHERE rol = 'beheerder'").get().n;
 }
 
-function voegGebruikerToe(naam, pincode, rol, zonderPincode){
+async function voegGebruikerToe(naam, pincode, rol, zonderPincode){
   const n = tekst(naam).trim();
   if(!n) throw new Fout("Vul een naam in.", 400, "naam");
   if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
@@ -2029,85 +1741,158 @@ function voegGebruikerToe(naam, pincode, rol, zonderPincode){
      niets te staan, want gecontroleerd wordt hij toch nooit. */
   const p = zp ? "" : controleerPincode(pincode);
   const r = rolVan(rol);
-  return transactie(() => {
+  return transactie(async () => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?)").get(n);
     if(bestaat) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
     db.prepare("INSERT INTO gebruikers(naam,pincode,rol,tijdelijk,aangemaakt,zonder_pincode) VALUES(?,?,?,0,?,?)")
       .run(n, zp ? "" : hashPincode(p), r, nu(), zp ? 1 : 0);
     bumpVersie();
-    return gebruikers();
+    return await gebruikers();
   });
 }
 
-function hernoemGebruiker(oud, nieuw){
+async function hernoemGebruiker(oud, nieuw){
   const n = tekst(nieuw).trim();
   if(!n) throw new Fout("De naam mag niet leeg zijn.", 400, "naam");
   if(n.length > 40) throw new Fout("Die naam is wel erg lang — houd het onder de 40 tekens.", 400, "naam");
-  return transactie(() => {
+  return transactie(async () => {
     const bestaat = db.prepare("SELECT naam FROM gebruikers WHERE naam = ?").get(oud);
     if(!bestaat) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
     const dubbel = db.prepare("SELECT naam FROM gebruikers WHERE lower(naam) = lower(?) AND naam <> ?").get(n, oud);
     if(dubbel) throw new Fout(`${n} staat al in de lijst.`, 409, "naam");
     db.prepare("UPDATE gebruikers SET naam = ? WHERE naam = ?").run(n, oud);
     // historie meenemen zodat oude mutaties bij dezelfde persoon blijven horen
-    db.prepare("UPDATE mutaties SET door = ? WHERE trim(door) = ?").run(n, oud);
-    const aangepast = db.prepare("SELECT changes() c").get().c;
+    const aangepast = db.prepare("UPDATE mutaties SET door = ? WHERE trim(door) = ?").run(n, oud).changes;
     db.prepare("UPDATE artikelen SET besteld_door = ? WHERE besteld_door = ?").run(n, oud);
     db.prepare("UPDATE sessies SET gebruiker = ? WHERE gebruiker = ?").run(n, oud);
-    const tp = tijdelijkePincodes();
+    const tp = await tijdelijkePincodes();
     if(tp[oud]){ tp[n] = tp[oud]; delete tp[oud]; zetMeta("tijdelijkePincodes", JSON.stringify(tp)); }
     bumpVersie();
-    return { gebruikers: gebruikers(), aangepast };
+    return { gebruikers: await gebruikers(), aangepast };
   });
 }
 
 /* Rol wisselen. De laatste beheerder mag niet verdwijnen, anders komt er
    niemand meer bij de instellingen. */
-function zetRol(naam, rol){
+async function zetRol(naam, rol){
   const r = rolVan(rol);
-  return transactie(() => {
-    const g = gebruiker(naam);
+  return transactie(async () => {
+    const g = await gebruiker(naam);
     if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
-    if(g.rol === "beheerder" && r !== "beheerder" && aantalBeheerders() <= 1)
+    if(g.rol === "beheerder" && r !== "beheerder" && (await aantalBeheerders()) <= 1)
       throw new Fout("Er moet minstens één beheerder blijven.", 409);
     db.prepare("UPDATE gebruikers SET rol = ? WHERE naam = ?").run(r, g.naam);
     bumpVersie();
-    return gebruikers();
+    return await gebruikers();
   });
 }
 
 /* De taal van één persoon. Bewust géén bumpVersie(): de keuze raakt alleen
    het scherm van deze gebruiker, en alle andere schermen hoeven daar niet
    voor opnieuw te laden. */
-function zetEigenTaal(naam, taal){
+async function zetEigenTaal(naam, taal){
   const t = taalVan(taal);
-  const g = gebruiker(naam);
+  const g = await gebruiker(naam);
   if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
   db.prepare("UPDATE gebruikers SET taal = ? WHERE naam = ?").run(t, g.naam);
   return t;
 }
 
+/* ---------------- Eigen AI-assistent (bring-your-own-key) ----------------
+   Elke collega kan in Instellingen › Mijn account zijn eigen AI-API koppelen
+   aan de chatknop. Anders dan de pincode moet die sleutel omkeerbaar
+   blijven — de server stuurt hem bij elke chatvraag door naar de AI-dienst —
+   dus staat hij als platte tekst in de database. Hij verlaat de server
+   verder nooit ongemaskeerd: niet via een API-antwoord (alleen de laatste
+   tekens, zie mijnAi) en bewust ook niet via een back-up (backupJson hierna
+   neemt hem niet mee). */
+
+/* Een eindpunt is bruikbaar als het http of https is — net als bij de
+   webhook (webhook.js) weten we niet wat voor pad erachter hoort. Een
+   trailing slash halen we eraf, zodat "https://api.openai.com/v1/" en
+   "https://api.openai.com/v1" hetzelfde adres worden. */
+function geldigAiEindpunt(url){
+  const s = tekst(url).trim();
+  if(!s || s.length > 500) return "";
+  try{
+    const u = new URL(s);
+    return (u.protocol === "http:" || u.protocol === "https:") ? s.replace(/\/+$/, "") : "";
+  }catch(e){ return ""; }
+}
+
+async function mijnAi(naam){
+  const g = await gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  const sleutel = tekst(g.ai_sleutel);
+  return {
+    eindpunt: tekst(g.ai_eindpunt),
+    model: tekst(g.ai_model),
+    heeftSleutel: sleutel.length > 0,
+    sleutelEinde: sleutel ? sleutel.slice(-4) : ""
+  };
+}
+
+/* sleutel leeg/weggelaten = bestaande sleutel blijft staan (zo kun je
+   eindpunt of model bijwerken zonder de sleutel opnieuw in te typen). */
+async function zetMijnAi(naam, { eindpunt, model, sleutel } = {}){
+  const g = await gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  const e = geldigAiEindpunt(eindpunt);
+  if(!e) throw new Fout("Vul een geldig API-eindpunt in (moet beginnen met http:// of https://).", 400, "eindpunt");
+  const m = tekstStrikt(model, "model", "het model", 100, true);
+  const s = tekst(sleutel).trim();
+  if(s.length > 500) throw new Fout("Die sleutel is wel erg lang.", 400, "sleutel");
+  if(s){
+    db.prepare("UPDATE gebruikers SET ai_eindpunt = ?, ai_model = ?, ai_sleutel = ? WHERE naam = ?")
+      .run(e, m, s, g.naam);
+  }else{
+    db.prepare("UPDATE gebruikers SET ai_eindpunt = ?, ai_model = ? WHERE naam = ?")
+      .run(e, m, g.naam);
+  }
+  return await mijnAi(g.naam);
+}
+
+async function wisMijnAi(naam){
+  const g = await gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  db.prepare("UPDATE gebruikers SET ai_eindpunt = '', ai_model = '', ai_sleutel = '' WHERE naam = ?").run(g.naam);
+  return await mijnAi(g.naam);
+}
+
+/* Intern — alleen voor de chat-route in server.js. Geeft de ruwe sleutel
+   terug en hoort dus nooit rechtstreeks in een API-antwoord terecht te
+   komen. Geeft null als er nog niets (compleets) is ingesteld. */
+async function aiVoorGebruiker(naam){
+  const g = await gebruiker(naam);
+  if(!g) return null;
+  const eindpunt = tekst(g.ai_eindpunt);
+  const sleutel = tekst(g.ai_sleutel);
+  const model = tekst(g.ai_model);
+  if(!eindpunt || !sleutel || !model) return null;
+  return { eindpunt, model, sleutel };
+}
+
 /* Pincode zetten. tijdelijk = true betekent: bij de eerste keer inloggen
    moet hij gewijzigd worden. */
-function zetPincode(naam, pincode, { tijdelijk = false } = {}){
+async function zetPincode(naam, pincode, { tijdelijk = false } = {}){
   const p = controleerPincode(pincode);
-  return transactie(() => {
-    const g = gebruiker(naam);
+  return transactie(async () => {
+    const g = await gebruiker(naam);
     if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
     db.prepare("UPDATE gebruikers SET pincode = ?, tijdelijk = ?, mislukt = 0, wacht_tot = NULL WHERE naam = ?")
       .run(hashPincode(p), tijdelijk ? 1 : 0, g.naam);
-    if(tijdelijk) zetTijdelijkePincode(g.naam, p);
-    else vergeetTijdelijkePincode(g.naam);
+    if(tijdelijk) await zetTijdelijkePincode(g.naam, p);
+    else await vergeetTijdelijkePincode(g.naam);
     bumpVersie();
-    return gebruikers();
+    return await gebruikers();
   });
 }
 
 /* Iemand een nieuwe tijdelijke pincode geven (beheerder helpt een collega
    die de zijne kwijt is). De code komt terug zodat hij te lezen is. */
-function resetPincode(naam){
+async function resetPincode(naam){
   const pin = nieuwePincode();
-  zetPincode(naam, pin, { tijdelijk: true });
+  await zetPincode(naam, pin, { tijdelijk: true });
   return pin;
 }
 
@@ -2116,39 +1901,39 @@ function resetPincode(naam){
    nieuwe tijdelijke pincode terug, want er stond nooit een bruikbare klaar.
    Het uitzetten leunt op zetPincode(), die zelf al een transactie opent —
    daarom hier geen tweede transactie eromheen (SQLite kent geen geneste). */
-function zetZonderPincode(naam, aan){
-  const g = gebruiker(naam);
+async function zetZonderPincode(naam, aan){
+  const g = await gebruiker(naam);
   if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
   if(!aan){
     db.prepare("UPDATE gebruikers SET zonder_pincode = 0 WHERE naam = ?").run(g.naam);
     const pin = nieuwePincode();
-    zetPincode(g.naam, pin, { tijdelijk: true });
-    return { gebruikers: gebruikers(), pincode: pin };
+    await zetPincode(g.naam, pin, { tijdelijk: true });
+    return { gebruikers: await gebruikers(), pincode: pin };
   }
-  return transactie(() => {
+  return transactie(async () => {
     db.prepare(`UPDATE gebruikers SET zonder_pincode = 1, pincode = '', tijdelijk = 0,
                 mislukt = 0, wacht_tot = NULL WHERE naam = ?`).run(g.naam);
-    vergeetTijdelijkePincode(g.naam);
+    await vergeetTijdelijkePincode(g.naam);
     bumpVersie();
-    return { gebruikers: gebruikers(), pincode: null };
+    return { gebruikers: await gebruikers(), pincode: null };
   });
 }
 
-function verwijderGebruiker(naam){
-  return transactie(() => {
-    const g = gebruiker(naam);
-    if(!g) return gebruikers();
-    if(g.rol === "beheerder" && aantalBeheerders() <= 1)
+async function verwijderGebruiker(naam){
+  return transactie(async () => {
+    const g = await gebruiker(naam);
+    if(!g) return await gebruikers();
+    if(g.rol === "beheerder" && (await aantalBeheerders()) <= 1)
       throw new Fout("Dit is de laatste beheerder — maak eerst iemand anders beheerder.", 409);
     db.prepare("DELETE FROM gebruikers WHERE naam = ?").run(g.naam);
     db.prepare("DELETE FROM sessies WHERE gebruiker = ?").run(g.naam);
-    vergeetTijdelijkePincode(g.naam);
+    await vergeetTijdelijkePincode(g.naam);
     bumpVersie();
-    return gebruikers();
+    return await gebruikers();
   });
 }
 
-function mutatiesPerGebruiker(){
+async function mutatiesPerGebruiker(){
   const uit = {};
   db.prepare("SELECT trim(door) d, count(*) n FROM mutaties GROUP BY trim(door)")
     .all().forEach(r => { uit[r.d] = r.n; });
@@ -2164,34 +1949,35 @@ function mutatiesPerGebruiker(){
 const MAX_MISLUKT = 5;          // zoveel misgeklikte pincodes achter elkaar
 const WACHT_MIN   = 1;          // en dan een minuut wachten
 
-function sessieUren(){
-  const u = Number(inst().sessieUren);
+async function sessieUren(){
+  const u = Number((await inst()).sessieUren);
   return Number.isFinite(u) && u > 0 ? Math.min(u, 24 * 30) : STD_INST.sessieUren;
 }
 function overUren(uren){
   return new Date(Date.now() + uren * 3600 * 1000).toISOString();
 }
 
-function ruimSessiesOp(){
+async function ruimSessiesOp(){
   db.prepare("DELETE FROM sessies WHERE verloopt < ?").run(nu());
 }
 
 /* De sessie aanmaken zodra iemand — met of zonder pincode — bewezen heeft
    wie hij is. */
 function afronden(g){
-  return transactie(() => {
+  return transactie(async () => {
     db.prepare("UPDATE gebruikers SET mislukt = 0, wacht_tot = NULL WHERE naam = ?").run(g.naam);
-    ruimSessiesOp();
+    await ruimSessiesOp();
     const token = crypto.randomBytes(24).toString("base64url");
     const t = nu();
+    const uren = await sessieUren();
     db.prepare("INSERT INTO sessies(token,gebruiker,gemaakt,gezien,verloopt) VALUES(?,?,?,?,?)")
-      .run(token, g.naam, t, t, overUren(sessieUren()));
-    return { token, gebruiker: rijNaarGebruiker(g), uren: sessieUren() };
+      .run(token, g.naam, t, t, overUren(uren));
+    return { token, gebruiker: rijNaarGebruiker(g), uren };
   });
 }
 
-function inloggen(naam, pincode){
-  const g = gebruiker(naam);
+async function inloggen(naam, pincode){
+  const g = await gebruiker(naam);
   const straf = () => { throw new Fout("Die pincode klopt niet.", 401, "pincode"); };
   if(!g){
     /* Even lang wachten als bij een bestaande naam, zodat niet te merken is
@@ -2202,7 +1988,7 @@ function inloggen(naam, pincode){
   /* Deze collega logt in zonder pincode — een beheerder heeft dat voor hem
      aangezet. Wat er ook is meegestuurd, wordt genegeerd; er is ook niets
      om te verifiëren, dus de "te vaak mis geklikt"-straf slaat hier niet op. */
-  if(g.zonder_pincode) return afronden(g);
+  if(g.zonder_pincode) return await afronden(g);
   if(g.wacht_tot && g.wacht_tot > nu()){
     const sec = Math.max(1, Math.ceil((new Date(g.wacht_tot) - new Date()) / 1000));
     throw new Fout(`Te vaak mis geklikt. Probeer het over ${sec} seconden nog eens.`, 429, "pincode");
@@ -2215,11 +2001,11 @@ function inloggen(naam, pincode){
     if(wacht) throw new Fout(`Te vaak mis geklikt. Probeer het over ${WACHT_MIN * 60} seconden nog eens.`, 429, "pincode");
     straf();
   }
-  return afronden(g);
+  return await afronden(g);
 }
 
 /* Hoort deze sleutel bij een geldige sessie? Zo ja, schuift het vervalmoment op. */
-function sessie(token){
+async function sessie(token){
   const t = tekst(token);
   if(!t) return null;
   const r = db.prepare("SELECT * FROM sessies WHERE token = ?").get(t);
@@ -2228,33 +2014,33 @@ function sessie(token){
     db.prepare("DELETE FROM sessies WHERE token = ?").run(t);
     return null;
   }
-  const g = gebruiker(r.gebruiker);
+  const g = await gebruiker(r.gebruiker);
   if(!g){
     db.prepare("DELETE FROM sessies WHERE token = ?").run(t);
     return null;
   }
   db.prepare("UPDATE sessies SET gezien = ?, verloopt = ? WHERE token = ?")
-    .run(nu(), overUren(sessieUren()), t);
+    .run(nu(), overUren(await sessieUren()), t);
   return rijNaarGebruiker(g);
 }
 
-function uitloggen(token){
+async function uitloggen(token){
   db.prepare("DELETE FROM sessies WHERE token = ?").run(tekst(token));
   return true;
 }
 
 /* Eigen pincode wijzigen: de oude moet erbij, behalve als hij tijdelijk was
    (dan is die code net op het scherm getoond en dwingen we de wijziging af). */
-function wijzigEigenPincode(naam, oud, nieuw){
-  const g = gebruiker(naam);
+async function wijzigEigenPincode(naam, oud, nieuw){
+  const g = await gebruiker(naam);
   if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
   if(!g.tijdelijk && !pincodeKlopt(oud, g.pincode))
     throw new Fout("Je huidige pincode klopt niet.", 401, "oud");
   const p = controleerPincode(nieuw);
   if(pincodeKlopt(p, g.pincode) && !g.tijdelijk)
     throw new Fout("Kies een andere pincode dan je huidige.", 400, "nieuw");
-  zetPincode(g.naam, p, { tijdelijk: false });
-  return gebruikers();
+  await zetPincode(g.naam, p, { tijdelijk: false });
+  return await gebruikers();
 }
 
 /* ---------------- API-sleutels voor derde partijen ----------------
@@ -2279,12 +2065,12 @@ function rijNaarApiSleutel(r){
 
 /* De lijst voor het scherm: nooit de hash, en de ruwe sleutel is na het
    aanmaken sowieso nergens meer te vinden. */
-function apiSleutels(){
+async function apiSleutels(){
   return db.prepare(`SELECT ${API_KOLOMMEN} FROM api_sleutels ORDER BY aangemaakt DESC`).all()
     .map(rijNaarApiSleutel);
 }
 
-function nieuweApiSleutel(naam, schrijven, door){
+async function nieuweApiSleutel(naam, schrijven, door){
   const n = tekstStrikt(naam, "naam", "een naam voor de sleutel", 80, true);
   const ruw = "sk_" + crypto.randomBytes(24).toString("base64url");
   const id = uid();
@@ -2297,14 +2083,14 @@ function nieuweApiSleutel(naam, schrijven, door){
   return { sleutel: ruw, record: rijNaarApiSleutel(r) };
 }
 
-function verwijderApiSleutel(id){
+async function verwijderApiSleutel(id){
   db.prepare("DELETE FROM api_sleutels WHERE id = ?").run(tekst(id));
-  return apiSleutels();
+  return await apiSleutels();
 }
 
 /* Hoort deze sleutel bij een geldige, niet-ingetrokken API-toegang?
    Anders dan een sessie verloopt hij niet vanzelf — intrekken doet dat. */
-function apiWie(ruweSleutel){
+async function apiWie(ruweSleutel){
   const s = tekst(ruweSleutel).trim();
   if(!s) return null;
   const r = db.prepare("SELECT id, naam, schrijven FROM api_sleutels WHERE sleutel_hash = ?")
@@ -2316,10 +2102,16 @@ function apiWie(ruweSleutel){
 
 /* ---------------- Instellingen ---------------- */
 
-function inst(){
+async function inst(){
   let opgeslagen = {};
   try{ opgeslagen = JSON.parse(meta("inst") || "{}"); }catch(e){ opgeslagen = {}; }
-  return Object.assign({}, STD_INST, opgeslagen && typeof opgeslagen === "object" ? opgeslagen : {});
+  const w = Object.assign({}, STD_INST, opgeslagen && typeof opgeslagen === "object" ? opgeslagen : {});
+  /* Oudere installaties hebben "Aangeslagen door" (zonder {naam}) opgeslagen
+     liggen, van vóór dit label instelbaar werd — dat toonde nooit een naam.
+     Er was geen scherm om dit bewust op exact die tekst te zetten, dus dit
+     rechtzetten is veilig. */
+  if(w.bonAangeslagenLabel === "Aangeslagen door") w.bonAangeslagenLabel = STD_INST.bonAangeslagenLabel;
+  return w;
 }
 
 /* Een webhook-adres moet http of https zijn; leeg betekent uit. Liever hier
@@ -2336,8 +2128,21 @@ function webhookAdres(waarde){
   return s;
 }
 
-function zetInst(v){
-  const huidig = inst();
+/* Logo als data-URI (bijv. "data:image/png;base64,...."). Leeg mag altijd
+   (logo weghalen); anders moet het er een geldige afbeelding uitzien en
+   niet te groot zijn — dit komt in elke instellingen-ophaal-response mee. */
+function bonLogoData(v, huidig){
+  if(v === undefined) return huidig;
+  const s = tekst(v).trim();
+  if(!s) return "";
+  if(s.length > 700000) throw new Fout("Dat logo is te groot (max ca. 500 KB).", 400, "bonLogo");
+  if(!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/.test(s))
+    throw new Fout("Dat logo-bestand wordt niet herkend als afbeelding.", 400, "bonLogo");
+  return s;
+}
+
+async function zetInst(v){
+  const huidig = await inst();
   const w = {
     bedrijf:    tekst(v.bedrijf).trim()    || STD_INST.bedrijf,
     ondertitel: v.ondertitel === undefined ? huidig.ondertitel : tekst(v.ondertitel).trim(),
@@ -2363,39 +2168,45 @@ function zetInst(v){
     bonOntvangenLabel:  tekst(v.bonOntvangenLabel).trim().slice(0, 30) || STD_INST.bonOntvangenLabel,
     bonWisselgeldLabel: tekst(v.bonWisselgeldLabel).trim().slice(0, 30) || STD_INST.bonWisselgeldLabel,
     bonAangeslagenLabel:  tekst(v.bonAangeslagenLabel).trim().slice(0, 30) || STD_INST.bonAangeslagenLabel,
+    bonLogo:            bonLogoData(v.bonLogo, huidig.bonLogo || ""),
+    bonToonAangeslagen:  v.bonToonAangeslagen === undefined ? (huidig.bonToonAangeslagen !== false) : !!v.bonToonAangeslagen,
+    bonToonBtw:          v.bonToonBtw === undefined ? (huidig.bonToonBtw !== false) : !!v.bonToonBtw,
+    bonToonNummer:       v.bonToonNummer === undefined ? (huidig.bonToonNummer !== false) : !!v.bonToonNummer,
+    bonLettergrootte:    ["klein","normaal","groot"].includes(v.bonLettergrootte) ? v.bonLettergrootte : (huidig.bonLettergrootte || STD_INST.bonLettergrootte),
+    bonBreedte:          ["58","80"].includes(tekst(v.bonBreedte)) ? tekst(v.bonBreedte) : (huidig.bonBreedte || STD_INST.bonBreedte),
     bedrijfAdres: v.bedrijfAdres === undefined ? huidig.bedrijfAdres : tekst(v.bedrijfAdres).trim().slice(0, 200),
     bedrijfKvk:   v.bedrijfKvk   === undefined ? huidig.bedrijfKvk   : tekst(v.bedrijfKvk).trim().slice(0, 40),
     bedrijfBtw:   v.bedrijfBtw   === undefined ? huidig.bedrijfBtw   : tekst(v.bedrijfBtw).trim().slice(0, 40)
   };
-  return transactie(() => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
+  return transactie(async () => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }
 
 /* ---------------- Alles ophalen ---------------- */
 
-function state(){
+async function state(){
   return {
-    versie: versie(),
-    artikelen: artikelen(),
-    mutaties: mutaties(MUT_VENSTER, 0),
-    mutatiesTotaal: mutatiesTotaal(),
+    versie: await versie(),
+    artikelen: await artikelen(),
+    mutaties: await mutaties(MUT_VENSTER, 0),
+    mutatiesTotaal: await mutatiesTotaal(),
     mutatieVenster: MUT_VENSTER,
-    gebruikers: gebruikers(),
-    leveranciers: leveranciers(),
-    bedrijven: bedrijven(),
-    verbruikPerDag: verbruikPerDag(90),
+    gebruikers: await gebruikers(),
+    leveranciers: await leveranciers(),
+    bedrijven: await bedrijven(),
+    verbruikPerDag: await verbruikPerDag(90),
     leveranciersSamengevoegd: (() => {
       try{ return JSON.parse(meta("leveranciersSamengevoegd") || "[]"); }catch(e){ return []; }
     })(),
-    kassaTop: kassaTop(),
+    kassaTop: await kassaTop(),
     volgnr: Number(meta("volgnr")) || 1,
-    inst: inst(),
-    schemaversie: schemaVersie()
+    inst: await inst(),
+    schemaversie: await schemaVersie()
   };
 }
 
 /* Wat er de laatste maand het vaakst over de toonbank ging. De kassa zet die
    artikelen als tegel klaar, zodat de meeste verkopen één tik zijn. */
-function kassaTop(dagen){
+async function kassaTop(dagen){
   const d = Math.min(Math.max(geheel(dagen) || 30, 1), 365);
   const vanaf = new Date(Date.now() - d * 86400000).toISOString();
   return db.prepare(
@@ -2408,35 +2219,36 @@ function kassaTop(dagen){
 
 /* Volledige back-up, in hetzelfde formaat als de losse-bestandsversie,
    zodat oude en nieuwe back-ups uitwisselbaar blijven. */
-function backupJson({ metFotos = true } = {}){
-  const arts = artikelen().map(a => {
+async function backupJson({ metFotos = true } = {}){
+  const basis = await artikelen();
+  const arts = await Promise.all(basis.map(async a => {
     const kopie = Object.assign({}, a);
     if(metFotos && a.foto){
-      const f = foto(a.id);
+      const f = await foto(a.id);
       kopie.foto = f ? `data:${f.mime};base64,${f.data.toString("base64")}` : "";
     }else{
       kopie.foto = "";
     }
     return kopie;
-  });
+  }));
   return {
     formaat: "stakkx-backup",
     gemaakt: nu(),
     artikelen: arts,
-    mutaties: mutaties(1000000, 0),
+    mutaties: await mutaties(1000000, 0),
     /* Rol en (versleutelde) pincode gaan mee, anders staat iedereen na het
        terugzetten van een back-up buiten. */
     gebruikers: db.prepare("SELECT naam, rol, tijdelijk, pincode, taal, zonder_pincode FROM gebruikers").all()
                   .map(r => ({ naam: r.naam, rol: r.rol, tijdelijk: !!r.tijdelijk,
                                pincode: r.pincode, taal: taalVan(r.taal),
                                zonderPincode: !!r.zonder_pincode })),
-    leveranciers: leveranciers(),
-    bedrijven: bedrijven(),
+    leveranciers: await leveranciers(),
+    bedrijven: await bedrijven(),
     /* De bonnen gaan mee. Een back-up terugzetten mag geen dag omzet kosten. */
-    verkopen: verkopen({ limiet: 100000 }),
+    verkopen: await verkopen({ limiet: 100000 }),
     volgnr: Number(meta("volgnr")) || 1,
     verkoopnr: Number(meta("verkoopnr")) || 0,
-    inst: inst()
+    inst: await inst()
   };
 }
 
@@ -2444,9 +2256,9 @@ function backupJson({ metFotos = true } = {}){
 
 /* Back-up terugzetten: alles wat er staat gaat eruit, de back-up komt ervoor
    in de plaats. In één transactie, dus een half gelukte import bestaat niet. */
-function importeerBackup(p){
+async function importeerBackup(p){
   if(!p || !Array.isArray(p.artikelen)) throw new Fout("Dit bestand is geen Stakkx-back-up.");
-  return transactie(() => {
+  return transactie(async () => {
     /* Artikelen, foto's en historie gaan eruit en komen uit de back-up terug.
        De gebruikerslijst blijft staan: pincodes en rollen zijn geen
        magazijngegevens, en wie ze weggooit sluit iedereen buiten. Namen uit
@@ -2560,8 +2372,8 @@ function importeerBackup(p){
     namen.forEach(g => inG.run(g.naam, g.pincode || "", g.rol || "medewerker",
                                g.pincode ? (g.tijdelijk || 0) : 1, nu(), g.taal || "",
                                g.zonderPincode || 0));
-    gevenTijdelijkePincodes();
-    if(!aantalBeheerders()){
+    await gevenTijdelijkePincodes();
+    if(!(await aantalBeheerders())){
       const eerste = db.prepare("SELECT naam FROM gebruikers ORDER BY naam").get();
       if(eerste) db.prepare("UPDATE gebruikers SET rol = 'beheerder' WHERE naam = ?").run(eerste.naam);
     }
@@ -2607,14 +2419,14 @@ function importeerBackup(p){
     if(p.inst && typeof p.inst === "object")
       zetMeta("inst", JSON.stringify(Object.assign({}, STD_INST, p.inst)));
     bumpVersie();
-    return { artikelen: n, mutaties: mutatiesTotaal(), verkopen: bonLijst.length };
+    return { artikelen: n, mutaties: await mutatiesTotaal(), verkopen: bonLijst.length };
   });
 }
 
 /* CSV-import: bestaande SKU's worden bijgewerkt, nieuwe erbij. */
-function importeerRijen(rijen){
+async function importeerRijen(rijen){
   if(!Array.isArray(rijen)) throw new Fout("Geen rijen ontvangen.");
-  return transactie(() => {
+  return transactie(async () => {
     let nieuw = 0, bij = 0;
     for(const r of rijen){
       const w = velden(r);
@@ -2650,8 +2462,8 @@ function importeerRijen(rijen){
 
 /* ---------------- Wissen ---------------- */
 
-function wis(wat){
-  return transactie(() => {
+async function wis(wat){
+  return transactie(async () => {
     if(wat === "historie"){
       db.exec("DELETE FROM mutaties");
       zetMeta("mutnr", 0);
@@ -2676,7 +2488,7 @@ function wis(wat){
 }
 
 module.exports = {
-  open, sluit, handle, STD_INST, MUT_VENSTER, BOEK_TYPES, Fout,
+  open, sluit, handle, actieveDriver, STD_INST, MUT_VENSTER, BOEK_TYPES, Fout,
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,
@@ -2689,6 +2501,7 @@ module.exports = {
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,
   ROLLEN, ROL_LABEL, rolVan, magPrijzen,
   TALEN, TAAL_STANDAARD, taalVan, zetEigenTaal,
+  mijnAi, zetMijnAi, wisMijnAi, aiVoorGebruiker,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, zetZonderPincode, wijzigEigenPincode, aantalBeheerders,
   inloggen, uitloggen, sessie, sessieUren, ruimSessiesOp,

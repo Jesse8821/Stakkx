@@ -35,7 +35,7 @@ process.removeAllListeners("warning");
 const server = require("../server.js");
 const db = require("../db.js");
 
-const s = server.start(0);
+const s = await server.start(0);
 await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
@@ -50,13 +50,13 @@ async function test(naam, fn){
 function eis(v, m){ if(!v) throw new Error(m || "verwachting klopt niet"); }
 
 /* ---- gegevens klaarzetten die op elk scherm iets laten zien ---- */
-db.voegGebruikerToe("Jesse", "1234", "beheerder");
-db.voegGebruikerToe("Anke", "5678", "medewerker");
-const lev = db.nieuweLeverancier({ naam:"Verpakking BV", contact:"Marja de Wit",
+await db.voegGebruikerToe("Jesse", "1234", "beheerder");
+await db.voegGebruikerToe("Anke", "5678", "medewerker");
+const lev = await db.nieuweLeverancier({ naam:"Verpakking BV", contact:"Marja de Wit",
   email:"verkoop@verpakking.nl", telefoon:"010 123 45 67", klantnummer:"KL-8842", levertijd:5 });
-db.nieuweLeverancier({ naam:"Houthandel Jansen", contact:"Piet Jansen",
+await db.nieuweLeverancier({ naam:"Houthandel Jansen", contact:"Piet Jansen",
   email:"info@houthandel.nl", klantnummer:"HJ-114", levertijd:12 });
-const arts = [
+const artInvoer = [
   { sku:"SF-1001", naam:"Kartonnen doos 40x30x30", aantal:250, min:50, inkoop:"0,85", verkoop:"1,95",
     barcode:"8712345678906", magazijn:"A", stelling:"12", vak:"3", verpakking:25, leverancierId:lev.id },
   { sku:"SF-1002", naam:"Tape transparant 50mm", aantal:8, min:24, inkoop:"1,20", verkoop:"2,75",
@@ -64,11 +64,16 @@ const arts = [
     leverancierId:lev.id },
   { sku:"SF-1003", naam:"Pallet europallet", aantal:0, min:20, inkoop:"12,50", verkoop:"24,95",
     magazijn:"B", stelling:"1", vak:"1" }
-].map(v => db.nieuwArtikel(v, "Jesse").artikel);
+];
+/* op de rij af, niet via Promise.all: db.transactie() spant BEGIN...COMMIT
+   over een await heen, en een tweede BEGIN terwijl de eerste nog open staat
+   zou SQLite laten klagen. */
+const arts = [];
+for(const v of artInvoer) arts.push((await db.nieuwArtikel(v, "Jesse")).artikel);
 
 /* wat historie, zodat de grafieken en de historie gevuld zijn */
 const h = db.handle();
-db.transactie(() => {
+await db.transactie(() => {
   const ins = h.prepare("INSERT INTO mutaties(id,nr,artikel_id,sku,naam,type,aantal,van,naar,door,notitie,tijd) " +
                         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
   let nr = 100;
@@ -81,9 +86,9 @@ db.transactie(() => {
   }
   h.prepare("UPDATE meta SET waarde=? WHERE sleutel='mutnr'").run(String(nr));
 });
-db.boek({ artikelId: arts[0].id, type:"verplaatsing", door:"Jesse",
+await db.boek({ artikelId: arts[0].id, type:"verplaatsing", door:"Jesse",
           naarLocatie:{ magazijn:"A", stelling:"14", vak:"1" }, notitie:"rek verbouwd" });
-db.zetBesteld(arts[2].id, true, { door:"Jesse", notitie:"besteld bij Houthandel" });
+await db.zetBesteld(arts[2].id, true, { door:"Jesse", notitie:"besteld bij Houthandel" });
 
 const browser = await chromium.launch();
 
@@ -364,6 +369,6 @@ console.log(`  Plaatjes staan in test/schermen (${fs.readdirSync(schermen).lengt
 
 await browser.close();
 s.close();
-db.sluit();
+await db.sluit();
 fs.rmSync(map, { recursive:true, force:true });
 process.exit(fout ? 1 : 0);
