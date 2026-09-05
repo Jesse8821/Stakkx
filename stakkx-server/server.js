@@ -30,6 +30,11 @@ const DBFILE   = path.join(DATA, "stakkx.db");
 const POORT    = Number(process.env.PORT) || 3000;
 const MAX_BODY = 12 * 1024 * 1024;     // ruim genoeg voor een foto
 
+/* Merkje voor de notitie van een boeking die via de AI-assistent liep (zie
+   /api/chat/boeken hieronder). Het scherm herkent dit voorvoegsel en zet er
+   een badge bij in de historie — zie mutRij() in Stakkx.html. */
+const AI_MERK = "AI-assistent";
+
 /* ---------------- Hulp ---------------- */
 
 function stuur(res, code, data, kop){
@@ -506,7 +511,10 @@ async function route(req, res, url){
 
   /* Een boeking die de AI heeft voorgesteld, pas nu — na expliciete
      bevestiging door de gebruiker in het scherm — echt uitvoeren. Loopt
-     verder exact hetzelfde pad als /api/boekingen. */
+     verder exact hetzelfde pad als /api/boekingen, alleen krijgt de notitie
+     er het merkje "AI-assistent" bij (zelfde manier als de kassa dat doet
+     met "Kassa — bon 12"), zodat de historie laat zien dat dit via de
+     AI-assistent van wie.naam liep in plaats van het gewone boekscherm. */
   if(p === "/api/chat/boeken" && m === "POST"){
     const body = await lees(req);
     const artikel = await v1VindArtikel(body.skuOfId);
@@ -514,9 +522,11 @@ async function route(req, res, url){
     const naarLocatie = body.type === "verplaatsing"
       ? { magazijn: body.naarMagazijn, stelling: body.naarStelling, vak: body.naarVak }
       : undefined;
+    const eigenNotitie = String(body.notitie || "").trim();
     const uit = await db.boek({
       artikelId: artikel.id, type: body.type, aantal: body.aantal,
-      notitie: body.notitie, naarLocatie, door: wie.naam
+      notitie: eigenNotitie ? `${AI_MERK} — ${eigenNotitie}` : AI_MERK,
+      naarLocatie, door: wie.naam
     });
     await meld();
     webhook.bijBoeking(uit.artikel, uit.mutatie).catch(() => {});

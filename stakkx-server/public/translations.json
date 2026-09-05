@@ -72,6 +72,8 @@
       "terugNaarMenu": "Terug naar menu",
       "zoekenPlaceholder": "Zoek artikel…  ({sneltoets})",
       "zoekenLabel": "Zoek een artikel, waar je ook bent",
+      "zoekenInstellingenPlaceholder": "Zoek in instellingen…",
+      "zoekenInstellingenLabel": "Zoek een instellingenpagina",
       "instellingenPijl": "Instellingen ›",
       "nogTeBestellen": "artikelen die nog besteld moeten worden",
       "profielLabel": "{naam}, {rol} — open instellingen",
@@ -188,6 +190,7 @@
       "alleStatussen": "Alle statussen",
       "toonGearchiveerd": "Toon gearchiveerd",
       "archiefUitleg": "Gearchiveerde artikelen zijn uit het zicht gehaald, maar niet weg",
+      "sorteerLabel": "Sorteren",
       "selectieWissen": "Selectie wissen",
       "bulkLocatie": "Locatie wijzigen",
       "bulkMin": "Minimum instellen",
@@ -485,6 +488,8 @@
       "merkTeruggedraaidTitel": "Deze mutatie is teruggedraaid",
       "merkTerugdraaiing": "terugdraaiing",
       "merkTerugdraaiingTitel": "Deze regel maakt een eerdere mutatie ongedaan",
+      "merkAi": "AI-assistent",
+      "merkAiTitel": "Voorgesteld en bevestigd via de AI-assistent van {naam}",
       "verplKort": "verpl.",
       "alTeruggedraaid": "Deze mutatie is al teruggedraaid",
       "terugdraaiingNietTerug": "Een terugdraaiing kun je niet nog eens terugdraaien",
@@ -557,6 +562,9 @@
       "account": {
         "titel": "Mijn account",
         "sub": "Wie je bent en hoe je uitlogt"
+      },
+      "chat": {
+        "sub": "Praat met je eigen AI-assistent over je magazijn"
       },
       "gebruikers": {
         "titel": "Gebruikers",
@@ -1023,8 +1031,9 @@
       "knop": "Importeren"
     },
     "modus": {
-      "label": "Kies magazijn of kassa",
+      "label": "Kies magazijn, chat of kassa",
       "magazijn": "Magazijn",
+      "chat": "Chat",
       "kassa": "Kassa"
     },
     "kassa": {
@@ -1131,6 +1140,7 @@
     "chat": {
       "knopTitel": "AI-assistent",
       "titel": "AI-assistent",
+      "nieuwGesprek": "Nieuw gesprek",
       "geenSleutel": "Je hebt nog geen eigen AI-sleutel ingesteld.",
       "geenSleutelKnop": "Naar instellingen",
       "invoerPlaceholder": "Stel een vraag over je magazijn…",
@@ -1165,6 +1175,11 @@
       "instellingenUitleg": "Koppel je eigen AI-sleutel om met het chatknopje te kunnen praten over je magazijn. Alleen jij ziet en gebruikt deze sleutel — je collega's stellen hun eigen sleutel in.",
       "eindpunt": "API-eindpunt",
       "eindpuntHint": "Van je AI-aanbieder, bijv. OpenAI, OpenRouter of Groq.",
+      "ollamaKoppelen": "Verbind met Ollama (lokaal)",
+      "ollamaHint": "Draait er een lokaal taalmodel via Ollama op deze computer? Dan vult dit de velden hierboven meteen voor je in.",
+      "ollamaGevonden": "Ollama gevonden — {aantal} lokale modellen. Kies er hierboven één bij Model.",
+      "ollamaModellenHint": "Gevonden op deze Ollama-installatie:",
+      "ollamaNietGevonden": "Kon geen lokale modellen bij Ollama vinden. Staat Ollama aan op deze computer? Vul het model hierboven dan zelf in.",
       "model": "Model",
       "sleutel": "API-sleutel",
       "sleutelBehouden": "Laat leeg om de huidige sleutel te behouden",
@@ -1230,6 +1245,8 @@
       "instellingen": "Settings",
       "terugNaarMenu": "Back to menu",
       "zoekenPlaceholder": "Search item…  ({sneltoets})",
+      "zoekenInstellingenPlaceholder": "Search settings…",
+      "zoekenInstellingenLabel": "Search a settings page",
       "zoekenLabel": "Search for an item from anywhere",
       "instellingenPijl": "Settings ›",
       "nogTeBestellen": "items that still need ordering",
@@ -1347,6 +1364,7 @@
       "alleStatussen": "All statuses",
       "toonGearchiveerd": "Show archived",
       "archiefUitleg": "Archived items are out of sight, but not gone",
+      "sorteerLabel": "Sort",
       "selectieWissen": "Clear selection",
       "bulkLocatie": "Change location",
       "bulkMin": "Set minimum",
@@ -1644,6 +1662,8 @@
       "merkTeruggedraaidTitel": "This movement has been reversed",
       "merkTerugdraaiing": "reversal",
       "merkTerugdraaiingTitel": "This row undoes an earlier movement",
+      "merkAi": "AI assistant",
+      "merkAiTitel": "Proposed and confirmed via {naam}'s AI assistant",
       "verplKort": "moved",
       "alTeruggedraaid": "This movement has already been reversed",
       "terugdraaiingNietTerug": "A reversal cannot itself be reversed",
@@ -1716,6 +1736,9 @@
       "account": {
         "titel": "My account",
         "sub": "Who you are and how to sign out"
+      },
+      "chat": {
+        "sub": "Talk to your own AI assistant about your warehouse"
       },
       "gebruikers": {
         "titel": "Users",
@@ -2184,8 +2207,9 @@
       "knop": "Import"
     },
     "modus": {
-      "label": "Choose warehouse or till",
+      "label": "Choose warehouse, chat or till",
       "magazijn": "Warehouse",
+      "chat": "Chat",
       "kassa": "Till"
     },
     "kassa": {
@@ -2292,6 +2316,7 @@
     "chat": {
       "knopTitel": "AI assistant",
       "titel": "AI assistant",
+      "nieuwGesprek": "New chat",
       "geenSleutel": "You haven't set up your own AI key yet.",
       "geenSleutelKnop": "Go to settings",
       "invoerPlaceholder": "Ask a question about your warehouse…",
@@ -2326,6 +2351,11 @@
       "instellingenUitleg": "Connect your own AI key to talk to the chat button about your warehouse. Only you see and use this key — your colleagues set their own.",
       "eindpunt": "API endpoint",
       "eindpuntHint": "From your AI provider, e.g. OpenAI, OpenRouter or Groq.",
+      "ollamaKoppelen": "Connect to Ollama (local)",
+      "ollamaHint": "Running a local language model through Ollama on this computer? This fills in the fields above for you.",
+      "ollamaGevonden": "Found Ollama — {aantal} local models. Pick one above under Model.",
+      "ollamaModellenHint": "Found on this Ollama install:",
+      "ollamaNietGevonden": "Couldn't find any local models on Ollama. Is Ollama running on this computer? Fill in the model above yourself.",
       "model": "Model",
       "sleutel": "API key",
       "sleutelBehouden": "Leave blank to keep the current key",

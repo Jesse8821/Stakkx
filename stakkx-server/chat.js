@@ -240,36 +240,52 @@ async function voerToolUit(naam, argumenten, wie){
    Nederlandse melding, een ruime timeout omdat een taalmodel trager is dan
    een gewone webhook. */
 
+const AI_HERPOGINGEN = 2; // extra pogingen bij een tijdelijke 503 ("model overbelast") van de AI-dienst zelf
+
+function wacht(ms){ return new Promise(r => setTimeout(r, ms)); }
+
 async function vraagAi({ eindpunt, model, sleutel }, berichten, tools){
   const body = { model, messages: berichten };
   if(tools && tools.length){ body.tools = tools; body.tool_choice = "auto"; }
 
-  let r;
-  try{
-    r = await fetch(`${eindpunt}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8", "Authorization": `Bearer ${sleutel}` },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIJD_UIT)
-    });
-  }catch(e){
-    const m = e && e.name === "TimeoutError"
-      ? `geen antwoord binnen ${TIJD_UIT / 1000} seconden`
-      : (e && e.message) || String(e);
-    throw new db.Fout("Kon de AI-dienst niet bereiken: " + m, 502);
-  }
+  for(let poging = 0; ; poging++){
+    let r;
+    try{
+      r = await fetch(`${eindpunt}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8", "Authorization": `Bearer ${sleutel}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIJD_UIT)
+      });
+    }catch(e){
+      const m = e && e.name === "TimeoutError"
+        ? `geen antwoord binnen ${TIJD_UIT / 1000} seconden`
+        : (e && e.message) || String(e);
+      throw new db.Fout("Kon de AI-dienst niet bereiken: " + m, 502);
+    }
 
-  let data = null;
-  try{ data = await r.json(); }catch(e){ /* niet elk antwoord is json */ }
+    let data = null;
+    try{ data = await r.json(); }catch(e){ /* niet elk antwoord is json */ }
 
-  if(!r.ok){
-    const m = (data && data.error && data.error.message) || `${r.status} ${r.statusText || ""}`.trim();
-    throw new db.Fout("De AI-dienst antwoordde met een fout: " + m, 502);
+    if(!r.ok){
+      /* 503 betekent bij zowel OpenAI als Gemini vrijwel altijd "het model
+         is tijdelijk overbelast bij de dienst zelf" — niets mis met de
+         sleutel of het eindpunt, en het lost zich meestal binnen een paar
+         seconden vanzelf op. Daarom eerst stilletjes nog een paar keer
+         opnieuw proberen voordat we de gebruiker met een foutmelding
+         lastigvallen. */
+      if(r.status === 503 && poging < AI_HERPOGINGEN){
+        await wacht(750 * (poging + 1));
+        continue;
+      }
+      const m = (data && data.error && data.error.message) || `${r.status} ${r.statusText || ""}`.trim();
+      throw new db.Fout("De AI-dienst antwoordde met een fout: " + m, 502);
+    }
+    const keuze = data && Array.isArray(data.choices) && data.choices[0];
+    if(!keuze || !keuze.message)
+      throw new db.Fout("De AI-dienst gaf een antwoord terug dat de app niet begrijpt.", 502);
+    return keuze.message;
   }
-  const keuze = data && Array.isArray(data.choices) && data.choices[0];
-  if(!keuze || !keuze.message)
-    throw new db.Fout("De AI-dienst gaf een antwoord terug dat de app niet begrijpt.", 502);
-  return keuze.message;
 }
 
 /* Eén korte testvraag — voor de "Testen"-knop bij Instellingen › Mijn

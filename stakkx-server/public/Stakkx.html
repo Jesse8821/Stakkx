@@ -106,6 +106,14 @@
     border-right:1px solid var(--border);display:flex;flex-direction:column;
     position:sticky;top:0;height:100vh;
   }
+  /* position:sticky vormt altijd een eigen stapelcontext, dus een hoge
+     z-index op de zoekbalk zelf (zie .zoekwrap verderop) blijft opgesloten
+     in die van de zijbalk. Zodra de zoekresultaten open staan tillen we de
+     hele zijbalk erboven uit, anders verliest de lijst het van bv. een
+     toast (z-index 200) of de chatknop (150). Dit wint ook van de vaste
+     z-index:80 op de zijbalk op smalle schermen, want :has() weegt zwaarder
+     dan een kale klasse-selector. */
+  .sidebar:has(#navZoekLijst.open){z-index:401}
   .brand{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
   .brand h1{font-size:19px;font-weight:650;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
   .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
@@ -142,23 +150,29 @@
      stijl als de taalschakelaar: de gekozen kant krijgt het accentvlak, zodat
      je in één oogopslag ziet in welk deel van de app je werkt. Daaronder
      wisselt de hele menulijst mee. */
-  .moduswrap{padding:10px 8px 0}
+  .moduswrap{padding:10px 6px 0}
   .modus{
-    display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;
+    display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;padding:1px;
     background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);
   }
   .modusknop{
-    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;
-    padding:7px 4px;border:0;border-radius:var(--radius-xs);background:none;cursor:pointer;
-    color:var(--text-dim);font-family:inherit;font-size:12.5px;font-weight:640;line-height:1.4;
+    display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:0;
+    padding:7px 1px;border:0;border-radius:var(--radius-xs);background:none;cursor:pointer;
+    color:var(--text-dim);font-family:inherit;font-size:10.5px;font-weight:640;line-height:1.4;
     transition:background .13s,color .13s;
   }
   .modusknop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .modusknop .ic-s{width:15px;height:15px}
+  .modusknop .ic-s{width:12px;height:12px;flex-shrink:0}
   .modusknop:hover{color:var(--text)}
   .modusknop.actief{background:var(--accent-dim);color:var(--text)}
   /* ---------- Zoekbalk in de zijbalk ---------- */
-  .zoekwrap{padding:10px 8px 4px;position:relative}
+  /* de lijst is breder dan de smalle zijbalk (voor leesbare namen/EAN's) en
+     valt daardoor over het dashboard heen; #navZoekScrim (hieronder) dimt
+     de rest van de pagina zodat dat als bewuste overlay oogt in plaats van
+     een toevallige overlap. De zoekbalk moet dit ook winnen van toasts
+     (z-index 200) en de chatknop (150) — vandaar de hoge waarden, ruim
+     boven alles behalve de blokkerende schermen (inlog, startfout). */
+  .zoekwrap{padding:10px 8px 4px;position:relative;z-index:401}
   .zoekwrap .field{width:100%;padding:8px 10px;font-size:13.5px}
   #navZoekLijst{display:none}
   #navZoekLijst.open{
@@ -167,6 +181,12 @@
     background:var(--surface-2);border:1px solid var(--border);border-radius:9px;
     box-shadow:0 12px 30px rgba(0,0,0,.5);max-height:min(60vh,380px);overflow-y:auto;padding:4px;
   }
+  #navZoekScrim{
+    display:none;position:fixed;inset:0;background:rgba(6,10,14,.72);
+    backdrop-filter:blur(2px);z-index:400;
+  }
+  .zoekwrap:has(#navZoekLijst.open) ~ #navZoekScrim{display:block}
+  html[data-thema="licht"] #navZoekScrim{background:rgba(30,45,65,.35)}
   .zk .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .zk{
     display:block;width:100%;text-align:left;background:none;border:0;border-radius:7px;
@@ -188,6 +208,18 @@
   }
   .nav-btn.terug{color:var(--text);font-weight:600}
   .nav-btn.terug:hover{background:var(--surface-2)}
+  /* instellingenpagina's die niet bij de zoekterm passen */
+  .inst-btn.zk-verborgen{display:none}
+  #instZoekLeeg{padding:14px 11px;color:var(--text-dim);font-size:12.5px}
+  /* het veld waar je via de instellingen-zoekbalk naartoe bent gesprongen,
+     licht even op zodat je meteen ziet waarom deze pagina een treffer was.
+     De rand staat er (onzichtbaar) altijd, zodat hij straks kan vervagen
+     in plaats van in één keer te verdwijnen. */
+  .inst-sectie label, .inst-sectie .scheiding{
+    outline:2px solid transparent;outline-offset:4px;border-radius:6px;
+    transition:outline-color 1.3s ease;
+  }
+  .inst-sectie .zk-markering{outline-color:var(--accent)}
   /* alleen de gekozen instellingensectie tonen */
   .inst-sectie{display:none}
   .inst-sectie.on{display:block}
@@ -419,33 +451,25 @@
   .toast.ok{border-left-color:var(--ok)} .toast.err{border-left-color:var(--danger)} .toast.warn{border-left-color:var(--warn)}
   @keyframes slide{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 
-  /* ---------- AI-assistent: chatknop en -paneel ---------- */
-  /* Zodra de knop zichtbaar is (ingelogd) schuiven de toasts een stukje
-     omhoog, zodat ze niet achter de knop verdwijnen. */
-  #btnChat:not([hidden]) ~ #toasts{bottom:84px}
-  .chat-knop{
-    position:fixed;bottom:20px;right:20px;z-index:150;
-    width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;
-    background:var(--accent);color:var(--op-accent);
-    display:flex;align-items:center;justify-content:center;
-    box-shadow:var(--sch-2);transition:transform .12s,box-shadow .12s;
+  /* ---------- AI-assistent: chatpaneel ---------- */
+  /* De GPT-achtige chatpagina zelf, onder Instellingen › Chat: een kaart die
+     de beschikbare hoogte vult, met het gesprek erin scrollend en het
+     invoerveld onderaan vastgeplakt — in plaats van een los zwevend paneel. */
+  .chat-sectie{
+    padding:0!important;display:flex;flex-direction:column;overflow:hidden;
+    height:calc(100vh - 176px);min-height:440px;
   }
-  .chat-knop .ic{width:21px;height:21px}
-  .chat-knop:hover{transform:translateY(-1px);box-shadow:var(--sch-3)}
-  .chat-paneel{
-    position:fixed;bottom:78px;right:20px;z-index:150;
-    width:360px;max-width:calc(100vw - 32px);height:min(520px,calc(100vh - 110px));
-    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
-    box-shadow:var(--sch-3);display:flex;flex-direction:column;overflow:hidden;
-  }
-  .chat-kop{
-    padding:13px 16px;border-bottom:1px solid var(--border);
-    display:flex;align-items:center;justify-content:space-between;font-weight:640;font-size:14.5px;flex:0 0 auto;
+  .chat-sectie-kop{
+    padding:11px 16px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;
   }
   .chat-leeg{padding:20px 16px;text-align:center;color:var(--text-dim);font-size:13.5px}
   .chat-leeg p{margin-bottom:12px}
-  .chat-berichten{flex:1 1 auto;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-  .chat-bericht{max-width:85%;padding:8px 12px;border-radius:var(--radius-s);font-size:13.5px;line-height:1.5;white-space:pre-wrap}
+  .chat-berichten{
+    flex:1 1 auto;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:12px;
+  }
+  .chat-berichten, .chat-invoer{max-width:820px;width:100%;margin:0 auto;box-sizing:border-box}
+  .chat-bericht{max-width:75%;padding:9px 13px;border-radius:var(--radius-s);font-size:14px;line-height:1.55;white-space:pre-wrap}
   .chat-bericht.gebruiker{align-self:flex-end;background:var(--accent);color:var(--op-accent)}
   .chat-bericht.assistent{align-self:flex-start;background:var(--surface-2);color:var(--text)}
   .chat-bericht.systeem{align-self:center;background:transparent;color:var(--text-dim);font-size:12.5px;text-align:center;max-width:100%}
@@ -457,12 +481,11 @@
   .chat-voorstel .kop{font-weight:640;margin-bottom:4px}
   .chat-voorstel .knoppen{display:flex;gap:8px;margin-top:9px}
   .chat-typt{align-self:flex-start;color:var(--text-dim);font-size:12.5px;font-style:italic}
-  .chat-invoer{flex:0 0 auto;display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
+  .chat-invoer{flex:0 0 auto;display:flex;gap:8px;padding:14px 16px;border-top:1px solid var(--border)}
   .chat-invoer .field{flex:1 1 auto}
   .chat-invoer .btn{padding:0 13px}
   @media (max-width:520px){
-    .chat-paneel{right:12px;left:12px;width:auto;bottom:74px}
-    .chat-knop{right:16px;bottom:16px}
+    .chat-sectie{height:calc(100vh - 220px)}
   }
 
   /* ---------- Scanner ---------- */
@@ -651,6 +674,9 @@
   .pill.teruggedraaid{background:var(--warn-bg);color:var(--warn);font-size:10.5px}
   .pill.terugdraaiing{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);font-size:10.5px}
   tr.mut-terug td:not(:last-child){opacity:.72}
+
+  /* boeking voorgesteld en bevestigd via de AI-assistent */
+  .pill.ai{background:var(--accent-dim);color:var(--accent-tekst);border:1px solid var(--accent);font-size:10.5px}
 
   .type-tag{padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:650}
   .type-in{background:var(--ok-bg);color:var(--ok)}
@@ -1192,9 +1218,12 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
          daaronder wisselt de hele menulijst mee. Wie alleen mag boeken ziet
          geen prijzen en dus ook geen kassa — vandaar prijs-alleen. -->
     <div class="moduswrap prijs-alleen">
-      <div class="modus" role="group" aria-label="Kies magazijn of kassa" data-i18n-label="modus.label">
+      <div class="modus" role="group" aria-label="Kies magazijn, chat of kassa" data-i18n-label="modus.label">
         <button class="modusknop actief" data-modus="magazijn" aria-pressed="true">
           <svg class="ic-s" aria-hidden="true"><use href="#i-doos"/></svg><span data-i18n="modus.magazijn">Magazijn</span>
+        </button>
+        <button class="modusknop" data-modus="chat" aria-pressed="false">
+          <svg class="ic-s" aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="modus.chat">Chat</span>
         </button>
         <button class="modusknop" data-modus="kassa" aria-pressed="false">
           <svg class="ic-s" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="modus.kassa">Kassa</span>
@@ -1213,6 +1242,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
              data-i18n-plh="nav.zoekenPlaceholder" data-i18n-label="nav.zoekenLabel">
       <div id="navZoekLijst"></div>
     </div>
+    <div id="navZoekScrim"></div>
     <nav id="navHoofd">
       <button class="nav-btn active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-dashboard"/></svg><span data-i18n="nav.dashboard">Dashboard</span></button>
       <button class="nav-btn" data-page="voorraad"><svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg><span data-i18n="nav.voorraad">Voorraad</span></button>
@@ -1231,6 +1261,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
     <nav id="navInst" class="verborgen">
       <button class="nav-btn terug" id="btnInstTerug"><svg class="ic" aria-hidden="true"><use href="#i-terug"/></svg><span data-i18n="nav.terugNaarMenu">Terug naar menu</span></button>
       <div class="nav-kop" data-i18n="nav.instellingen">Instellingen</div>
+      <div id="instZoekLeeg" hidden></div>
       <button class="nav-btn inst-btn active" data-inst="account"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="instellingen.account">Mijn account</span></button>
       <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.personalisatie">Personalisatie</span></button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
@@ -1337,6 +1368,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <option value="low" data-i18n="status.laag">Laag</option>
           <option value="out" data-i18n="status.nietOpVoorraad">Niet op voorraad</option>
         </select>
+        <select class="field" id="sorteerVoorraad" aria-label="Sorteren" data-i18n-label="voorraad.sorteerLabel"></select>
         <label class="vinkje" title="Gearchiveerde artikelen zijn uit het zicht gehaald, maar niet weg" data-i18n-titel="voorraad.archiefUitleg">
           <input type="checkbox" id="toonArchief"> <span data-i18n="voorraad.toonGearchiveerd">Toon gearchiveerd</span>
         </label>
@@ -1614,6 +1646,32 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       </div>
     </section>
 
+    <!-- ============ CHAT ============ -->
+    <section class="page" id="page-chat">
+      <div class="page-head">
+        <div><h2 data-i18n="modus.chat">Chat</h2><div class="sub" data-i18n="instSecties.chat.sub">Praat met je eigen AI-assistent over je magazijn</div></div>
+      </div>
+      <div class="card chat-sectie">
+        <div class="chat-sectie-kop">
+          <button class="btn" id="btnChatNieuw" type="button">
+            <svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg>
+            <span data-i18n="chat.nieuwGesprek">Nieuw gesprek</span>
+          </button>
+        </div>
+        <div id="chatLeeg" class="chat-leeg" hidden>
+          <p data-i18n="chat.geenSleutel">Je hebt nog geen eigen AI-sleutel ingesteld.</p>
+          <button class="btn primary" id="btnChatNaarInst" type="button" data-i18n="chat.geenSleutelKnop">Naar instellingen</button>
+        </div>
+        <div id="chatBerichten" class="chat-berichten"></div>
+        <form id="chatForm" class="chat-invoer" autocomplete="off">
+          <input class="field" id="chatInvoerVeld" type="text" maxlength="1000" data-i18n-plh="chat.invoerPlaceholder" placeholder="Stel een vraag over je magazijn…">
+          <button class="btn primary" id="btnChatVerzend" type="submit" data-i18n-label="chat.verzenden" aria-label="Verzenden">
+            <svg class="ic-s" aria-hidden="true"><use href="#i-verzend"/></svg>
+          </button>
+        </form>
+      </div>
+    </section>
+
     <!-- ============ INSTELLINGEN ============ -->
     <section class="page" id="page-instellingen">
       <div class="page-head">
@@ -1643,6 +1701,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           Koppel je eigen AI-sleutel om met het chatknopje te kunnen praten over je magazijn. Alleen jij ziet en
           gebruikt deze sleutel — je collega's stellen hun eigen sleutel in.
         </p>
+        <div style="max-width:640px;margin-bottom:14px">
+          <button type="button" class="btn" id="btnAiOllama" data-i18n="chat.ollamaKoppelen">Verbind met Ollama (lokaal)</button>
+          <div class="hint" data-i18n="chat.ollamaHint">Draait er een lokaal taalmodel via Ollama op deze computer? Dan vult dit de velden hierboven meteen voor je in.</div>
+        </div>
         <div class="grid2" style="max-width:640px">
           <div class="inp">
             <label for="setAiEindpunt" data-i18n="chat.eindpunt">API-eindpunt</label>
@@ -1651,7 +1713,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           </div>
           <div class="inp">
             <label for="setAiModel" data-i18n="chat.model">Model</label>
-            <input class="field mono" id="setAiModel" placeholder="gpt-4o-mini" maxlength="100">
+            <input class="field mono" id="setAiModel" placeholder="gpt-4o-mini" maxlength="100" list="aiModelSuggesties">
+            <datalist id="aiModelSuggesties"></datalist>
+            <div class="hint" id="ollamaModellenHint" hidden data-i18n="chat.ollamaModellenHint">Gevonden op deze Ollama-installatie:</div>
+            <select class="field mono" id="setAiModelKeuze" hidden style="margin-top:6px" aria-label="Kies een gevonden Ollama-model" data-i18n-label="chat.ollamaModellenHint"></select>
           </div>
         </div>
         <div class="inp" style="max-width:640px">
@@ -2788,32 +2853,6 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   </div>
 </div>
 
-<!-- Klein, onopvallend chatknopje rechtsonder — pas zichtbaar zodra iemand
-     ingelogd is. Praat met de eigen AI-sleutel van de gebruiker, zie
-     Instellingen › Mijn account. -->
-<button id="btnChat" class="chat-knop" type="button" hidden data-i18n-titel="chat.knopTitel" title="AI-assistent">
-  <svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>
-</button>
-<div id="chatPaneel" class="chat-paneel" hidden role="dialog" aria-modal="false" aria-label="AI-assistent">
-  <div class="chat-kop">
-    <span data-i18n="chat.titel">AI-assistent</span>
-    <button id="btnChatSluit" class="x" type="button" data-i18n-label="algemeen.sluiten" aria-label="Sluiten">
-      <svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg>
-    </button>
-  </div>
-  <div id="chatLeeg" class="chat-leeg" hidden>
-    <p data-i18n="chat.geenSleutel">Je hebt nog geen eigen AI-sleutel ingesteld.</p>
-    <button class="btn primary" id="btnChatNaarInst" type="button" data-i18n="chat.geenSleutelKnop">Naar instellingen</button>
-  </div>
-  <div id="chatBerichten" class="chat-berichten"></div>
-  <form id="chatForm" class="chat-invoer" autocomplete="off">
-    <input class="field" id="chatInvoerVeld" type="text" maxlength="1000" data-i18n-plh="chat.invoerPlaceholder" placeholder="Stel een vraag over je magazijn…">
-    <button class="btn primary" id="btnChatVerzend" type="submit" data-i18n-label="chat.verzenden" aria-label="Verzenden">
-      <svg class="ic-s" aria-hidden="true"><use href="#i-verzend"/></svg>
-    </button>
-  </form>
-</div>
-
 <div id="toasts"></div>
 
 <script>
@@ -3197,6 +3236,12 @@ function bewaardeSneltoets(){
 
 let zoekSneltoets = bewaardeSneltoets();
 
+/* Staat de zoekbalk in de instellingen-zoekstand? Hier al aangemaakt (in
+   plaats van bij de rest van de instellingenzoek-code verderop), want
+   pasZoekSneltoetsToe() hieronder leest hem al tijdens het opstarten, via
+   taalInit() -> pasTaalToe(). */
+let zoekModusInst = false;
+
 function formatteerSneltoets(c){
   const delen = [];
   if(c.mod) delen.push("Ctrl");
@@ -3208,10 +3253,12 @@ function formatteerSneltoets(c){
 
 /* Zoekt de plaatshouder ({sneltoets}) in de placeholder-tekst en het
    voorbeeldvakje in Personalisatie bij, zowel na een taalwissel als na
-   het instellen van een nieuwe sneltoets. */
+   het instellen van een nieuwe sneltoets. Staat de balk in de
+   instellingen-zoekstand (zie zetZoekModusInst), dan blijft die eigen
+   plaatshouder staan — die heeft niets met de sneltoets te maken. */
 function pasZoekSneltoetsToe(){
   const veld = $("#navZoek");
-  if(veld) veld.setAttribute("placeholder",
+  if(veld && !zoekModusInst) veld.setAttribute("placeholder",
     vertaal("nav.zoekenPlaceholder", { sneltoets: formatteerSneltoets(zoekSneltoets) }));
   const weerg = $("#sneltoetsWeergave");
   if(weerg) weerg.textContent = formatteerSneltoets(zoekSneltoets);
@@ -3313,6 +3360,15 @@ function pasTaalToe(waar){
   /* De generieke [data-i18n-plh]-vervanging hierboven zet net de kale
      ({sneltoets})-tekst in de placeholder; hier vullen we hem echt in. */
   pasZoekSneltoetsToe();
+  /* Staat de balk in de instellingen-zoekstand, dan heeft de generieke
+     vervanging hierboven de gewone artikel-plaatshouder teruggezet — die
+     hoort hier overschreven te worden, en de gefilterde lijst opnieuw
+     doorzocht met de nieuwe taal (namen van pagina's zijn vertaald). */
+  if(typeof zoekModusInst !== "undefined" && zoekModusInst){
+    $("#navZoek").setAttribute("placeholder", vertaal("nav.zoekenInstellingenPlaceholder"));
+    $("#navZoek").setAttribute("aria-label", vertaal("nav.zoekenInstellingenLabel"));
+    instZoekFilter($("#navZoek").value);
+  }
 
   /* De verbindingstekst wordt door de app zelf opnieuw geschreven; even
      bijwerken zodat hij niet in de oude taal blijft staan. */
@@ -3333,6 +3389,7 @@ function tekenAllesOpnieuw(){
   if(typeof pasRolToe === "function" && ikBenHet) pasRolToe();
   if(typeof vulInstFormulier === "function") vulInstFormulier();
   if(typeof vulLocFilter === "function") vulLocFilter();
+  if(typeof vulSorteerFilter === "function") vulSorteerFilter();
   /* Staat het inlogscherm nog open, dan hoort ook dát mee te gaan. Zit je al
      bij het cijferblok, dan laten we dat staan en werken we alleen de tekst
      eromheen bij — anders zou je halverwege terug moeten beginnen. */
@@ -3642,17 +3699,22 @@ function ga(pagina){
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + pagina));
   window.scrollTo(0,0);
 
-  // zijbalk wisselt tussen magazijnmenu, kassamenu en instellingenmenu
+  // zijbalk wisselt tussen magazijnmenu, kassamenu en instellingenmenu — de
+  // chatpagina heeft geen eigen menu, die laat de zijbalk gewoon leeg
   const bijInst = pagina === "instellingen";
   const bijKassa = KASSA_PAGINAS.includes(pagina);
+  const bijChat = pagina === "chat";
   if(bijKassa) laatsteKassaPagina = pagina;
-  else if(!bijInst) laatsteMagazijnPagina = pagina;
-  $("#navHoofd").classList.toggle("verborgen", bijInst || bijKassa);
+  else if(!bijInst && !bijChat) laatsteMagazijnPagina = pagina;
+  $("#navHoofd").classList.toggle("verborgen", bijInst || bijKassa || bijChat);
   $("#navKassa").classList.toggle("verborgen", bijInst || !bijKassa);
   $("#navInst").classList.toggle("verborgen", !bijInst);
   /* Bij de instellingen laten we de schakelaar staan zoals hij stond: je komt
      daar straks terug in het deel waar je vandaan kwam. */
-  if(!bijInst) zetModusKnoppen(bijKassa ? "kassa" : "magazijn");
+  if(!bijInst) zetModusKnoppen(bijKassa ? "kassa" : bijChat ? "chat" : "magazijn");
+  /* De zoekbalk zoekt in de instellingen naar instellingen-pagina's in
+     plaats van naar artikelen — zie zetZoekModusInst hieronder. */
+  zetZoekModusInst(bijInst);
 
   if(pagina === "voorraad")    tekenVoorraad();
   if(pagina === "boeken")      vulBoekSelect();
@@ -3661,6 +3723,7 @@ function ga(pagina){
   if(pagina === "dashboard")   tekenDash();
   if(pagina === "kassa"){       tekenKassa(); focusStraks("#kasZoek"); }
   if(pagina === "verkopen")     haalVerkopen();
+  if(pagina === "chat")        chatOpen();
   document.body.classList.toggle("page-instellingen-open", bijInst);
   if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenBedrijven(); tekenWisSub();
                vulInstFormulier(); vulAiFormulier(); tekenAccount(); toonInstSectie(instSectie);
@@ -3678,10 +3741,18 @@ function toonInstSectie(naam){
 }
 
 $$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
-$$(".modusknop").forEach(b => b.addEventListener("click", () =>
-  ga(b.dataset.modus === "kassa" ? laatsteKassaPagina : laatsteMagazijnPagina)));
+$$(".modusknop").forEach(b => b.addEventListener("click", () => {
+  const modus = b.dataset.modus;
+  ga(modus === "kassa" ? laatsteKassaPagina : modus === "chat" ? "chat" : laatsteMagazijnPagina);
+}));
 $("#btnProfiel").addEventListener("click", () => ga("instellingen"));
-$$(".inst-btn").forEach(b => b.addEventListener("click", () => toonInstSectie(b.dataset.inst)));
+$$(".inst-btn").forEach(b => b.addEventListener("click", () => {
+  const gezocht = (zoekModusInst && $("#navZoek").value.trim()) || "";
+  toonInstSectie(b.dataset.inst);
+  /* Na het kiezen van een sectie mag het menu weer de volledige lijst
+     tonen — anders lijkt het of de andere pagina's verdwenen zijn. */
+  if(gezocht){ $("#navZoek").value = ""; instZoekFilter(""); markeerInstTreffer(b.dataset.inst, gezocht); }
+}));
 $("#btnInstTerug").addEventListener("click", () => ga(vorigePagina || "dashboard"));
 $$("[data-goto]").forEach(b => b.addEventListener("click", () => {
   const p = b.dataset.goto;
@@ -3767,8 +3838,100 @@ function zkMarkeer(){
   if(el && el.scrollIntoView) el.scrollIntoView({ block:"nearest" });
 }
 
-$("#navZoek").addEventListener("input", () => { zkSel = -1; tekenZk(); });
+/* ---------------- Zoekbalk: instellingen doorzoeken ----------------
+   Sta je in Instellingen, dan doorzoekt dezelfde balk niet de artikelen
+   maar het linkermenu ernaast — naam én omschrijving van elke
+   instellingenpagina — en filtert de lijst terwijl je typt. Dat wisselt
+   automatisch mee met ga("instellingen") via zetZoekModusInst().
+   (zoekModusInst zelf staat hierboven bij zoekSneltoets, want
+   pasZoekSneltoetsToe() leest hem al tijdens het opstarten.) */
+
+function instZoekKnoppen(){
+  return $$("#navInst .inst-btn").filter(b => b.style.display !== "none");
+}
+
+/* Alle doorzoekbare tekst van één instellingenpagina: de naam en
+   omschrijving uit het menu, plus elk veldlabel en tussenkopje dat écht op
+   die pagina staat (<label> en .scheiding). Zo vindt "accentkleur" de
+   pagina Personalisatie, ook al staat dat woord niet in de menu-tekst zelf.
+   Rechtstreeks uit de (verborgen) pagina gelezen, dus hij volgt vanzelf de
+   gekozen taal — geen aparte trefwoordenlijst om bij te houden. */
+function instZoekTekst(naam){
+  const delen = [
+    vertaal("instellingen." + naam),
+    vertaal("instSecties." + naam + ".titel"),
+    vertaal("instSecties." + naam + ".sub")
+  ];
+  const sectie = document.querySelector('.inst-sectie[data-inst="' + naam + '"]');
+  if(sectie) sectie.querySelectorAll("label, .scheiding").forEach(el => delen.push(el.textContent));
+  return delen.join(" ").toLowerCase();
+}
+
+function instZoekFilter(q){
+  const t = q.trim().toLowerCase();
+  let zichtbaar = 0;
+  instZoekKnoppen().forEach(b => {
+    const treft = !t || instZoekTekst(b.dataset.inst).includes(t);
+    b.classList.toggle("zk-verborgen", !treft);
+    if(treft) zichtbaar++;
+  });
+  const leeg = $("#instZoekLeeg");
+  if(leeg){
+    const toon = !!t && zichtbaar === 0;
+    leeg.hidden = !toon;
+    if(toon) leeg.textContent = vertaal("zoeken.nietsGevondenVoor", { term: q.trim() });
+  }
+}
+
+/* Sprong je via de instellingen-zoekbalk naar een pagina, dan mag je ook
+   meteen zien wélk veld op die pagina de reden was — bijvoorbeeld
+   "accentkleur" die niet in de menu-tekst van Personalisatie staat.
+   Zoekt hetzelfde veldlabel nog eens op en licht het even op. */
+function markeerInstTreffer(naam, q){
+  const t = q.trim().toLowerCase();
+  if(!t) return;
+  const sectie = document.querySelector('.inst-sectie[data-inst="' + naam + '"]');
+  if(!sectie) return;
+  const el = Array.from(sectie.querySelectorAll("label, .scheiding"))
+    .find(e => e.textContent.toLowerCase().includes(t));
+  if(!el || !el.scrollIntoView) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("zk-markering");
+  setTimeout(() => el.classList.remove("zk-markering"), 1600);
+}
+
+/* Wisselt de balk tussen artikelzoeken en instellingenzoeken. Wordt
+   aangeroepen door ga(), niet rechtstreeks vanuit een klik. */
+function zetZoekModusInst(aan){
+  if(zoekModusInst === aan) return;
+  zoekModusInst = aan;
+  zkSluit();
+  $("#navZoek").value = "";
+  instZoekFilter("");
+  if(aan){
+    $("#navZoek").setAttribute("placeholder", vertaal("nav.zoekenInstellingenPlaceholder"));
+    $("#navZoek").setAttribute("aria-label", vertaal("nav.zoekenInstellingenLabel"));
+  }else{
+    $("#navZoek").setAttribute("aria-label", vertaal("nav.zoekenLabel"));
+    pasZoekSneltoetsToe();
+  }
+}
+
+$("#navZoek").addEventListener("input", () => {
+  if(zoekModusInst){ instZoekFilter($("#navZoek").value); return; }
+  zkSel = -1; tekenZk();
+});
 $("#navZoek").addEventListener("keydown", e => {
+  if(zoekModusInst){
+    if(e.key === "Enter"){
+      e.preventDefault();
+      const eerste = instZoekKnoppen().find(b => !b.classList.contains("zk-verborgen"));
+      if(eerste) eerste.click();
+    }else if(e.key === "Escape"){
+      $("#navZoek").value = ""; instZoekFilter(""); $("#navZoek").blur();
+    }
+    return;
+  }
   if(e.key === "ArrowDown" && zkTreffers.length){
     e.preventDefault(); zkSel = (zkSel + 1) % zkTreffers.length; zkMarkeer();
   }else if(e.key === "ArrowUp" && zkTreffers.length){
@@ -3783,7 +3946,10 @@ $("#navZoek").addEventListener("keydown", e => {
 document.addEventListener("mousedown", e => {
   if(!e.target.closest(".zoekwrap")) $("#navZoekLijst").classList.remove("open");
 });
-$("#navZoek").addEventListener("focus", () => { if($("#navZoek").value.trim()) tekenZk(); });
+$("#navZoek").addEventListener("focus", () => {
+  if(zoekModusInst) return;
+  if($("#navZoek").value.trim()) tekenZk();
+});
 
 /* Sneltoetsen: de bewaarde zoeksneltoets (standaard Ctrl+K/Cmd+K, aan te
    passen bij Instellingen › Personalisatie) en / brengen je overal vandaan
@@ -4234,59 +4400,127 @@ $("#btnPrijsOvernemen").addEventListener("click", () => {
   }
 });
 
-/* --- Barcode lookup via externe APIs --- */
+/* --- Barcode lookup via externe APIs ---
+   We proberen meerdere gratis, sleutelloze bronnen na elkaar, van specifiek
+   naar algemeen. Hoe meer bronnen, hoe groter de kans dat een product
+   gevonden wordt. Open Food/Beauty/Pet Food/Products Facts zijn zuster-
+   projecten van dezelfde stichting met identieke API-vorm, dus die lopen
+   via één helper. */
+const OPEN_FACTS_BRONNEN = [
+  { host: "world.openfoodfacts.org",    bron: "Open Food Facts" },
+  { host: "world.openbeautyfacts.org",  bron: "Open Beauty Facts" },
+  { host: "world.openpetfoodfacts.org", bron: "Open Pet Food Facts" },
+  { host: "world.openproductsfacts.org",bron: "Open Products Facts" },
+];
+
+async function ophalenViaOpenFacts(host, bron, code) {
+  try {
+    const resp = await fetch(`https://${host}/api/v2/product/${encodeURIComponent(code)}.json`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.status === 1 && data.product) {
+        const p = data.product;
+        return {
+          naam: p.product_name || p.product_name_nl || "",
+          merk: p.brands || "",
+          beschrijving: p.generic_name || "",
+          categorie: p.categories || "",
+          foto: p.image_url || p.image_front_url || "",
+          bron
+        };
+      }
+    }
+  } catch(e) {
+    console.log(`${bron} lookup mislukt:`, e);
+  }
+  return null;
+}
+
 async function ophalenBarcodeInfo(barcode) {
   if (!barcode || barcode.trim().length < 8) return null;
 
   const code = barcode.trim();
   let info = null;
 
-  // Probeer UpcItemDb eerst
-  try {
-    const resp = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`);
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.items && data.items.length > 0) {
-        const item = data.items[0];
-        info = {
-          naam: item.title || item.brand || "",
-          merk: item.brand || "",
-          beschrijving: item.description || "",
-          categorie: item.category || "",
-          foto: item.images && item.images.length > 0 ? item.images[0] : "",
-          ean: item.ean || "",
-          bron: "UpcItemDb"
-        };
-      }
-    }
-  } catch(e) {
-    console.log("UpcItemDb lookup mislukt:", e);
+  // Probeer eerst de Open Facts-familie (voeding, cosmetica, dierenvoeding, algemeen)
+  for (const { host, bron } of OPEN_FACTS_BRONNEN) {
+    info = await ophalenViaOpenFacts(host, bron, code);
+    if (info) break;
   }
 
-  // Probeer Open Food Facts als UpcItemDb geen resultaat gaf
+  // Daarna USDA FoodData Central (vooral Amerikaanse merkvoeding, op UPC/GTIN)
   if (!info) {
     try {
-      const resp = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);
+      const resp = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(code)}&dataType=Branded&pageSize=5&api_key=DEMO_KEY`);
       if (resp.ok) {
         const data = await resp.json();
-        if (data.status === 1 && data.product) {
-          const p = data.product;
+        const kaal = code.replace(/^0+/, "");
+        const gevonden = (data.foods || []).find(f => String(f.gtinUpc || "").replace(/^0+/, "") === kaal);
+        if (gevonden) {
           info = {
-            naam: p.product_name || p.product_name_nl || "",
-            merk: p.brands || "",
-            beschrijving: p.generic_name || "",
-            categorie: p.categories || "",
-            foto: p.image_url || p.image_front_url || "",
-            bron: "Open Food Facts"
+            naam: gevonden.description || "",
+            merk: gevonden.brandOwner || gevonden.brandName || "",
+            beschrijving: gevonden.ingredients ? `Ingrediënten: ${gevonden.ingredients}` : "",
+            categorie: gevonden.foodCategory || "Food",
+            foto: "",
+            bron: "USDA FoodData Central"
           };
         }
       }
     } catch(e) {
-      console.log("Open Food Facts lookup mislukt:", e);
+      console.log("USDA FoodData Central lookup mislukt:", e);
     }
   }
 
-  // Probeer Open Library voor boeken (ISBN)
+  // Daarna UpcItemDb als algemene vangnet-bron
+  if (!info) {
+    try {
+      const resp = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(code)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.items && data.items.length > 0) {
+          const item = data.items[0];
+          info = {
+            naam: item.title || item.brand || "",
+            merk: item.brand || "",
+            beschrijving: item.description || "",
+            categorie: item.category || "",
+            foto: item.images && item.images.length > 0 ? item.images[0] : "",
+            ean: item.ean || "",
+            bron: "UpcItemDb"
+          };
+        }
+      }
+    } catch(e) {
+      console.log("UpcItemDb lookup mislukt:", e);
+    }
+  }
+
+  // Probeer Google Books voor boeken (ISBN) — meestal betere dekking dan Open Library
+  if (!info && (code.length === 10 || code.length === 13)) {
+    try {
+      const resp = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(code)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        const item = data.items && data.items[0];
+        const v = item && item.volumeInfo;
+        if (v && v.title) {
+          info = {
+            naam: v.title,
+            merk: v.publisher || "",
+            beschrijving: v.authors ? `Auteur(s): ${v.authors.join(", ")}` : "",
+            categorie: v.categories ? v.categories.join(", ") : "Boek",
+            foto: v.imageLinks ? (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail || "").replace(/^http:/, "https:") : "",
+            bron: "Google Books"
+          };
+        }
+      }
+    } catch(e) {
+      console.log("Google Books lookup mislukt:", e);
+    }
+  }
+
+  // Probeer Open Library voor boeken (ISBN), als vangnet als Google Books niks vond
   if (!info && (code.length === 10 || code.length === 13)) {
     try {
       const resp = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(code)}&format=json&jscmd=data`);
@@ -4321,12 +4555,12 @@ function bepaalBtwTarief(categorie, bron) {
   const cat = categorie.toLowerCase();
 
   // 9% BTW voor voedsel
-  if (bron === "Open Food Facts") return 9;
+  if (bron === "Open Food Facts" || bron === "USDA FoodData Central") return 9;
   if (cat.includes("food") || cat.includes("drink") || cat.includes("beverage") ||
       cat.includes("snack") || cat.includes("grocery")) return 9;
 
   // 9% BTW voor boeken
-  if (bron === "Open Library" || cat.includes("book") || cat.includes("boek")) return 9;
+  if (bron === "Open Library" || bron === "Google Books" || cat.includes("book") || cat.includes("boek")) return 9;
 
   // 9% BTW voor medicijnen
   if (cat.includes("health") || cat.includes("medicine") || cat.includes("pharmacy")) return 9;
@@ -4934,6 +5168,8 @@ function tekenVoorraad(){
   tekenVrdBalk();
 
   tekenSorteerKoppen("#tblVoorraad", sortKey, sortAsc);
+  const sorteerSel = $("#sorteerVoorraad");
+  if(sorteerSel) sorteerSel.value = `${sortKey}|${sortAsc ? 1 : 0}`;
 
   const w = totaleWaarde();
   const actief = actieveArtikelen();
@@ -5102,6 +5338,12 @@ $$("#tblVoorraad thead th[data-sort]").forEach(th => {
 });
 ["#zoek","#filtLoc","#filtStat","#toonArchief"].forEach(s =>
   $(s).addEventListener("input", () => { vrdLimiet = VRD_STAP; tekenVoorraad(); }));
+$("#sorteerVoorraad").addEventListener("change", () => {
+  const [k, asc] = $("#sorteerVoorraad").value.split("|");
+  sortKey = k; sortAsc = asc === "1";
+  bewaarSortering();
+  tekenVoorraad();
+});
 $("#btnNieuw").addEventListener("click", () => openArtikel(null));
 
 function vulLocFilter(){
@@ -5110,6 +5352,37 @@ function vulLocFilter(){
   $("#filtLoc").innerHTML = `<option value="">${esc(vertaal("voorraad.alleLocaties"))}</option>` +
     mags.map(m => `<option value="${esc(m)}">${esc(lbl("lbMagazijn"))} ${esc(m)}</option>`).join("");
   if(mags.includes(huidig)) $("#filtLoc").value = huidig;
+}
+
+/* De dropdown boven de tabel doet precies hetzelfde als op een kolomkop
+   klikken (zelfde sortKey/sortAsc) — handig op een telefoon, waar de kolomkoppen
+   te smal zijn om makkelijk te raken. Prijskolommen komen er alleen in voor wie
+   prijzen mag zien, net als bij de tabel zelf. */
+const SORT_KOLOMMEN = [
+  { key:"sku",     label:"tabel.sku" },
+  { key:"naam",    label:"tabel.naam" },
+  { key:"locatie", label:"tabel.locatie" },
+  { key:"aantal",  label:"tabel.voorraad" },
+  { key:"min",     label:"tabel.min" },
+  { key:"inkoop",  label:"tabel.inkoop", prijs:true },
+  { key:"waarde",  label:"tabel.waarde", prijs:true },
+  { key:"status",  label:"tabel.status" }
+];
+
+function vulSorteerFilter(){
+  const sel = $("#sorteerVoorraad");
+  if(!sel) return;
+  const metPrijs = magPrijzenZien();
+  sel.innerHTML = SORT_KOLOMMEN
+    .filter(k => metPrijs || !k.prijs)
+    .flatMap(k => {
+      const naam = esc(vertaal(k.label));
+      return [
+        `<option value="${k.key}|1">${naam} — ${esc(vertaal("tabel.oplopend"))}</option>`,
+        `<option value="${k.key}|0">${naam} — ${esc(vertaal("tabel.aflopend"))}</option>`
+      ];
+    }).join("");
+  sel.value = `${sortKey}|${sortAsc ? 1 : 0}`;
 }
 
 /* ---------------- Boeken ---------------- */
@@ -5410,6 +5683,18 @@ $("#btnBoek").addEventListener("click", async () => {
   alles(); vulBoekSelect(bij.id); tekenBoekPreview();
 });
 
+/* Boekingen die via de AI-assistent zijn voorgesteld en bevestigd, krijgen
+   op de server een vast voorvoegsel in de notitie mee (zie AI_MERK in
+   server.js) — hier herkennen we dat voorvoegsel weer, zodat de historie
+   er een badge bij "Door" van maakt in plaats van de rauwe tekst te tonen. */
+const AI_MERK = "AI-assistent";
+function aiMutatie(m){
+  const n = String(m.notitie || "");
+  if(n === AI_MERK) return { ai: true, notitie: "" };
+  if(n.startsWith(AI_MERK + " — ")) return { ai: true, notitie: n.slice(AI_MERK.length + 3) };
+  return { ai: false, notitie: n };
+}
+
 function mutRij(m, kolommen){
   const tag = m.type === "in" ? "type-in" : m.type === "uit" ? "type-uit"
             : m.type === "verplaatsing" ? "type-verp" : "type-cor";
@@ -5425,6 +5710,10 @@ function mutRij(m, kolommen){
     : m.terugdraaiingVan
       ? ` <span class="pill terugdraaiing" title="${esc(vertaal("historie.merkTerugdraaiingTitel"))}">${esc(vertaal("historie.merkTerugdraaiing"))}</span>`
       : "";
+  const { ai, notitie } = aiMutatie(m);
+  const aiMerk = ai
+    ? ` <span class="pill ai" title="${esc(vertaal("historie.merkAiTitel", { naam: m.door }))}">${esc(vertaal("historie.merkAi"))}</span>`
+    : "";
   const c = {
     nr:      `<td class="num mono" style="color:var(--text-dim)">${m.nr ? "#" + m.nr : "—"}</td>`,
     wanneer: `<td style="color:var(--text-dim);font-size:13px;white-space:nowrap">${datum(m.tijd)}</td>`,
@@ -5436,12 +5725,12 @@ function mutRij(m, kolommen){
       : `<td class="num"><span class="delta ${dc}">${teken}${d}</span></td>`,
     van:     `<td class="num" style="color:var(--text-dim)">${m.van}</td>`,
     naar:    `<td class="num"><strong>${m.naar}</strong></td>`,
-    door:    `<td style="color:var(--text-dim)">${esc(m.door)}</td>`,
+    door:    `<td style="color:var(--text-dim)">${esc(m.door)}${aiMerk}</td>`,
     notitie: m.type === "verplaatsing"
       ? `<td style="font-size:13px"><span class="loc-pijl"><span class="loc">${esc(m.vanLocatie||"—")}</span> →
          <span class="loc">${esc(m.naarLocatie||"—")}</span></span>${
-         m.notitie ? `<div style="color:var(--text-dim);margin-top:3px">${esc(m.notitie)}</div>` : ""}</td>`
-      : `<td style="color:var(--text-dim);font-size:13px">${esc(m.notitie||"—")}</td>`
+         notitie ? `<div style="color:var(--text-dim);margin-top:3px">${esc(notitie)}</div>` : ""}</td>`
+      : `<td style="color:var(--text-dim);font-size:13px">${esc(notitie||"—")}</td>`
   };
   return `<tr data-mutatie="${esc(m.id)}"${m.teruggedraaidDoor ? ' class="mut-terug"' : ""}>` +
          kolommen.map(k => c[k]).join("") + "</tr>";
@@ -7438,7 +7727,7 @@ $("#artBarcode").addEventListener("blur", async () => {
       let prijsMax = 0;
 
       const naam = info.naam.toLowerCase();
-      if (info.bron === "Open Food Facts") {
+      if (info.bron === "Open Food Facts" || info.bron === "USDA FoodData Central") {
         // Basis schattingen voor veelvoorkomende voedselproducten
         if (naam.includes("cola") || naam.includes("soda")) { prijsMin = 1.50; prijsMax = 2.50; }
         else if (naam.includes("water")) { prijsMin = 0.50; prijsMax = 1.50; }
@@ -7448,7 +7737,7 @@ $("#artBarcode").addEventListener("blur", async () => {
         else if (naam.includes("bread") || naam.includes("brood")) { prijsMin = 1.50; prijsMax = 3.50; }
         else if (naam.includes("cheese") || naam.includes("kaas")) { prijsMin = 3.00; prijsMax = 8.00; }
         else { prijsMin = 2.00; prijsMax = 5.00; }
-      } else if (info.bron === "Open Library") {
+      } else if (info.bron === "Open Library" || info.bron === "Google Books") {
         prijsMin = 10.00; prijsMax = 25.00;
       } else {
         // Algemene producten
@@ -8250,10 +8539,6 @@ function magInstSectie(naam){
 }
 
 function pasRolToe(){
-  /* Deze functie draait alleen terwijl er iemand is ingelogd (zie de
-     aanroepen hierboven) — dus mag het chatknopje er dan ook zijn. Wie
-     uitlogt, ziet hem verdwijnen via chatReset() in toonInlog(). */
-  if($("#btnChat")) $("#btnChat").hidden = false;
   const naam = ikBenHet ? ikBenHet.naam : "—";
   db.gebruiker = naam;
   $("#wieNaam").textContent = naam;
@@ -9100,6 +9385,61 @@ async function vulAiFormulier(){
   }catch(e){ /* dit vakje is geen showstopper voor de rest van de instellingen */ }
 }
 
+/* Eén klik om lokaal met Ollama te koppelen: Ollama draait standaard op
+   http://localhost:11434 en biedt daar een OpenAI-compatibele /v1-route aan,
+   maar vraagt zelf geen sleutel — vraagAi() in chat.js stuurt er altijd wel
+   één mee, dus vullen we een neppe in ("ollama") die Ollama gewoon negeert.
+   We proberen ook meteen de geïnstalleerde modellen op te halen (Ollama's
+   eigen /api/tags), zodat je niet zelf de exacte modelnaam hoeft te weten —
+   lukt dat niet (Ollama staat uit, of blokkeert dit verzoek), dan vul je het
+   modelveld gewoon zelf in. */
+$("#btnAiOllama").addEventListener("click", async () => {
+  const knop = $("#btnAiOllama");
+  knop.disabled = true;
+  const eerder = knop.textContent;
+  knop.textContent = vertaal("algemeen.bezig");
+  try{
+    $("#setAiEindpunt").value = "http://localhost:11434/v1";
+    if(!$("#setAiSleutel").value.trim()) $("#setAiSleutel").value = "ollama";
+    let modellen = [];
+    try{
+      const r = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(3000) });
+      if(r.ok){
+        const data = await r.json();
+        modellen = (Array.isArray(data.models) ? data.models : [])
+          .map(m => ({ naam: m.name, gb: typeof m.size === "number" ? m.size / 1e9 : null }))
+          .filter(m => m.naam);
+      }
+    }catch(e){ /* geen probleem, zie hierboven */ }
+    $("#aiModelSuggesties").innerHTML = modellen.map(m => `<option value="${esc(m.naam)}">`).join("");
+    /* Eén modelnaam in het tekstveld is makkelijk te missen als je er meerdere
+       geïnstalleerd hebt — daarom ook een echte dropdown met ze allemaal. */
+    const keuze = $("#setAiModelKeuze");
+    if(modellen.length){
+      keuze.innerHTML = modellen.map(m =>
+        `<option value="${esc(m.naam)}">${esc(m.naam)}${m.gb ? ` — ${m.gb.toFixed(1)} GB` : ""}</option>`).join("");
+      const huidig = $("#setAiModel").value.trim();
+      keuze.value = modellen.some(m => m.naam === huidig) ? huidig : modellen[0].naam;
+      if(!huidig) $("#setAiModel").value = keuze.value;
+      keuze.hidden = false;
+      $("#ollamaModellenHint").hidden = false;
+    }else{
+      keuze.hidden = true;
+      $("#ollamaModellenHint").hidden = true;
+      if(!$("#setAiModel").value.trim()) $("#setAiModel").value = "llama3.2";
+    }
+    toast(modellen.length
+      ? vertaal("chat.ollamaGevonden", { aantal: modellen.length })
+      : vertaal("chat.ollamaNietGevonden"), modellen.length ? "ok" : "err", 6000);
+  }finally{
+    knop.disabled = false;
+    knop.textContent = eerder;
+  }
+});
+$("#setAiModelKeuze").addEventListener("change", () => {
+  $("#setAiModel").value = $("#setAiModelKeuze").value;
+});
+
 $("#btnAiOpslaan").addEventListener("click", async () => {
   const knop = $("#btnAiOpslaan");
   wisVeldFouten(AI_VAKKEN);
@@ -9184,8 +9524,6 @@ function chatReset(){
   chatBezig = false;
   const lijst = $("#chatBerichten");
   if(lijst) lijst.innerHTML = "";
-  if($("#chatPaneel")) $("#chatPaneel").hidden = true;
-  if($("#btnChat")) $("#btnChat").hidden = true;
 }
 
 function chatVoegBericht(rol, inhoud){
@@ -9261,22 +9599,22 @@ async function chatControleerSleutel(){
 }
 
 async function chatOpen(){
-  $("#chatPaneel").hidden = false;
   await chatControleerSleutel();
   if(chatHeeftSleutel && !$("#chatBerichten").children.length)
     chatVoegBericht("assistent", vertaal("chat.welkom"));
   if(chatHeeftSleutel) focusStraks("#chatInvoerVeld");
 }
 
-$("#btnChat").addEventListener("click", () => {
-  if(!$("#chatPaneel").hidden){ $("#chatPaneel").hidden = true; return; }
-  chatOpen();
-});
-$("#btnChatSluit").addEventListener("click", () => { $("#chatPaneel").hidden = true; });
 $("#btnChatNaarInst").addEventListener("click", () => {
-  $("#chatPaneel").hidden = true;
   ga("instellingen");
   toonInstSectie("account");
+});
+$("#btnChatNieuw").addEventListener("click", () => {
+  chatBerichten = [];
+  chatBezig = false;
+  $("#chatBerichten").innerHTML = "";
+  if(chatHeeftSleutel) chatVoegBericht("assistent", vertaal("chat.welkom"));
+  focusStraks("#chatInvoerVeld");
 });
 
 $("#chatForm").addEventListener("submit", async e => {
@@ -9789,6 +10127,7 @@ function alles(){
   rijenKlikbaar("#dashAlerts", openDetail);
   rijenKlikbaar("#tbodyBestel", openDetail);
   vulLocFilter();
+  vulSorteerFilter();
   tekenGebruikers();
   tekenBadge();
   const p = ($(".page.active") || {}).id || "";
