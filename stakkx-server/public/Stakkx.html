@@ -2928,6 +2928,10 @@ tbody td{padding:13px 12px}
       </div>
 
       <div class="scheiding prijs-alleen"><span data-i18n="artikel.prijzen">Prijzen</span></div>
+      <div class="inp prijs-alleen" style="margin-bottom:10px">
+        <label class="vinkje"><input type="checkbox" id="artPrijsIncl"> <span data-i18n="artikel.prijzenInclBtw">Prijzen invoeren inclusief btw</span></label>
+        <div class="hint" data-i18n="artikel.prijzenInclBtwHint">Handig met de KOR of als je bonnetjes incl. btw hebt. Stakkx rekent het zelf om en bewaart de prijs excl. btw.</div>
+      </div>
       <div class="grid3 prijs-alleen">
         <div class="inp">
           <label data-i18n="artikel.inkoopprijs">Inkoopprijs excl. btw</label>
@@ -3599,7 +3603,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.1";
+const STAKKX_VERSIE = "1.0.2";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -4929,14 +4933,81 @@ function prijsUit(sel){
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : "";
 }
 
-function tekenPrijsInfo(){
-  const i = prijsUit("#artInkoop"), v = prijsUit("#artVerkoop");
+/* ---- Prijzen invoeren incl. btw ----
+   Opgeslagen wordt altijd excl. btw. Met het vinkje aan typ je de prijs incl.
+   btw en rekenen wij terug naar centen excl. — zo gekozen dat de kassa
+   (stuksprijs + afgeronde btw) weer zo dicht mogelijk op jouw bedrag uitkomt.
+   De keuze geldt per apparaat; zonder keuze volgt hij de KOR-instelling. */
+function prijsInclAan(){
+  let w = null;
+  try{ w = localStorage.getItem("stakkx.prijsincl"); }catch(e){}
+  if(w === "1") return true;
+  if(w === "0") return false;
+  return !!(typeof db !== "undefined" && db && db.inst && db.inst.btwKor);
+}
+function centInclVan(c, t){ return c + Math.round(c * t / 100); }
+function naarIncl(excl, t){
+  if(excl === "" || excl == null || !Number.isFinite(Number(excl))) return "";
+  return centInclVan(Math.round(Number(excl) * 100), t) / 100;
+}
+function naarExcl(inclBedrag, t){
+  if(inclBedrag === "") return "";
+  const doel = Math.round(Number(inclBedrag) * 100);
+  const basis = Math.round(doel * 100 / (100 + t));
+  let beste = Math.max(0, basis);
+  for(const c of [basis - 1, basis, basis + 1]){
+    if(c < 0) continue;
+    if(Math.abs(centInclVan(c, t) - doel) < Math.abs(centInclVan(beste, t) - doel)) beste = c;
+  }
+  return beste / 100;
+}
+/* De prijs uit een vak, altijd excl. btw — wat er ook ingevuld is. */
+function prijsExclUit(sel){
+  const v = prijsUit(sel);
+  return $("#artPrijsIncl").checked ? naarExcl(v, Number($("#artBtw").value)) : v;
+}
+function zetPrijsLabels(){
+  const aan = $("#artPrijsIncl").checked;
+  const zet = (sel, sleutel) => {
+    const lab = $(sel).closest(".inp").querySelector("label");
+    lab.setAttribute("data-i18n", sleutel);
+    lab.textContent = vertaal(sleutel);
+  };
+  zet("#artInkoop",  aan ? "artikel.inkoopprijsIncl"  : "artikel.inkoopprijs");
+  zet("#artVerkoop", aan ? "artikel.verkoopprijsIncl" : "artikel.verkoopprijs");
+}
+$("#artPrijsIncl").addEventListener("change", () => {
+  const aan = $("#artPrijsIncl").checked;
   const t = Number($("#artBtw").value);
+  try{ localStorage.setItem("stakkx.prijsincl", aan ? "1" : "0"); }catch(e){}
+  for(const sel of ["#artInkoop", "#artVerkoop"]){
+    const v = prijsUit(sel);
+    if(v === "") continue;
+    $(sel).value = (aan ? naarIncl(v, t) : naarExcl(v, t)).toFixed(2);
+  }
+  zetPrijsLabels();
+  tekenPrijsInfo();
+});
+
+function tekenPrijsInfo(){
+  const i = prijsExclUit("#artInkoop"), v = prijsExclUit("#artVerkoop");
+  const t = Number($("#artBtw").value);
+  const aan = $("#artPrijsIncl").checked;
   const box = $("#artPrijsInfo");
   if(i === "" && v === ""){ box.classList.remove("on"); box.innerHTML = ""; return; }
   const rijen = [];
-  if(i !== "") rijen.push(`<div class="pi-rij"><span>${esc(vertaal("artikel.inkoopIncl", { tarief: t }))}</span><span class="v">${euro(incl(i,t))}</span></div>`);
-  if(v !== "") rijen.push(`<div class="pi-rij"><span>${esc(vertaal("artikel.verkoopIncl", { tarief: t }))}</span><span class="v">${euro(incl(v,t))}</span></div>`);
+  /* Laat steeds de andere kant zien van wat je intypt. */
+  const rij = (sleutel, bedrag) => `<div class="pi-rij"><span>${esc(vertaal(sleutel, { tarief: t }))}</span><span class="v">${euro(bedrag)}</span></div>`;
+  if(i !== "") rijen.push(aan ? rij("artikel.inkoopExcl", i)  : rij("artikel.inkoopIncl", incl(i,t)));
+  if(v !== "") rijen.push(aan ? rij("artikel.verkoopExcl", v) : rij("artikel.verkoopIncl", incl(v,t)));
+  /* Niet elk bedrag incl. btw is in hele centen excl. te maken; zeg het als
+     de kassa er een cent naast zit. */
+  if(aan){
+    const wijk = [["#artInkoop", i], ["#artVerkoop", v]].filter(([sel, ex]) =>
+      ex !== "" && Math.round(naarIncl(ex, t) * 100) !== Math.round(prijsUit(sel) * 100));
+    if(wijk.length) rijen.push(`<div class="pi-rij"><span>${esc(vertaal("artikel.inclAfgerond"))}</span><span class="v">${
+      wijk.map(([, ex]) => euro(naarIncl(ex, t))).join(" / ")}</span></div>`);
+  }
   const m = marge({ inkoop:i, verkoop:v });
   if(m) rijen.push(`<div class="pi-rij marge"><span>${esc(vertaal("artikel.margePerStuk"))}</span>
     <span class="v ${m.bedrag >= 0 ? "goed":"slecht"}">${euro(m.bedrag)} (${getal(m.procent, 1)}%)</span></div>`);
@@ -5152,6 +5223,13 @@ function openArtikel(id){
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
   $("#artBtw").value     = String(a ? btwVan(a) : BTW_STD);
+  $("#artPrijsIncl").checked = prijsInclAan();
+  if($("#artPrijsIncl").checked){
+    const t = Number($("#artBtw").value);
+    for(const sel of ["#artInkoop", "#artVerkoop"])
+      if($(sel).value !== "") $(sel).value = naarIncl($(sel).value, t).toFixed(2);
+  }
+  zetPrijsLabels();
   fotoTijdelijk = a ? (a.foto || "") : "";
   tekenArtFoto();
   tekenPrijsInfo();
@@ -5172,7 +5250,9 @@ function openArtikel(id){
 $("#btnPrijsOvernemen").addEventListener("click", () => {
   const geschattePrijs = $("#btnPrijsOvernemen").getAttribute("data-prijs");
   if (geschattePrijs) {
-    $("#artInkoop").value = geschattePrijs;
+    $("#artInkoop").value = $("#artPrijsIncl").checked
+      ? naarIncl(geschattePrijs, Number($("#artBtw").value)).toFixed(2) : geschattePrijs;
+    tekenPrijsInfo();
     $("#prijsSuggestie").style.display = "none";
     toast(vertaal("artikel.prijsOvergenomen") || "Geschatte prijs overgenomen", "ok");
   }
@@ -5435,8 +5515,8 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
     verpakking:   Math.max(0, Math.floor(Number($("#artVerpakking").value)||0)),
     notitie:  $("#artNotitie").value.trim(),
-    inkoop:   prijsUit("#artInkoop"),
-    verkoop:  prijsUit("#artVerkoop"),
+    inkoop:   prijsExclUit("#artInkoop"),
+    verkoop:  prijsExclUit("#artVerkoop"),
     btw:      Number($("#artBtw").value),
     /* "" = foto weghalen, "data:..." = nieuwe foto,
        "api/foto/..." = laat staan zoals het is */
