@@ -63,13 +63,21 @@ async function inloggen(naam, pincode){
   await p.click("#pinOk");
   await p.waitForSelector("#dashStats .stat");
 }
+
+/* "Offertes & facturen" is een uitklapmenu met twee pagina's eronder. */
+async function naarDocPagina(soort){
+  const knop = `.nav-btn[data-page="${soort}"]`;
+  if(!(await p.isVisible(knop))) await p.click("#navDocGroep");
+  await p.click(knop);
+  await p.waitForSelector("#page-documenten.active");
+}
 const voorraad = () => p.evaluate(id => db.artikelen.find(a => a.id === id).aantal, kabel.id);
 
 await inloggen("Jesse", "1234");
 
 await test("de pagina staat in het kassamenu", async () => {
   await p.click('.modusknop[data-modus="kassa"]');
-  await p.click('.nav-btn[data-page="documenten"]');
+  await naarDocPagina("offertes");
   await p.waitForSelector("#page-documenten.active");
   eis((await p.locator("#tbodyDocumenten .empty").count()) === 1, "lege staat met uitleg");
 });
@@ -122,19 +130,22 @@ await test("betaald afvinken en crediteren zet de voorraad terug", async () => {
 });
 
 await test("filters en zoeken in het overzicht", async () => {
-  await p.click('#docTabs [data-soort="offerte"]');
+  await naarDocPagina("offertes");
   eis(await p.locator("#tbodyDocumenten tr[data-doc]").count() === 1, "één offerte");
-  await p.click('#docTabs [data-soort="facturen"]');
+  eis(await p.isVisible("#btnNieuweOfferte") && !(await p.isVisible("#btnNieuweFactuur")), "alleen de offerteknop");
+  await naarDocPagina("facturen");
   eis(await p.locator("#tbodyDocumenten tr[data-doc]").count() === 2, "factuur en creditnota");
+  eis(await p.isVisible("#btnNieuweFactuur") && !(await p.isVisible("#btnNieuweOfferte")), "alleen de factuurknop");
   await p.selectOption("#docStatusFilter", "gecrediteerd");
   eis(await p.locator("#tbodyDocumenten tr[data-doc]").count() === 1, "filter op status");
   await p.selectOption("#docStatusFilter", "");
-  await p.click('#docTabs [data-soort=""]');
+  await naarDocPagina("offertes");
   await p.fill("#docZoek", "O20");
   eis(await p.locator("#tbodyDocumenten tr[data-doc]").count() >= 1, "zoeken op nummer");
 });
 
 await test("nieuw bedrijf vanuit het bewerkvenster komt bovenop en wordt gekozen", async () => {
+  await naarDocPagina("facturen");
   await p.click("#btnNieuweFactuur");
   await p.waitForSelector("#ovDocument.open");
   await p.click("#docNieuwBedrijf");
@@ -146,6 +157,24 @@ await test("nieuw bedrijf vanuit het bewerkvenster komt bovenop en wordt gekozen
     return el.options[el.selectedIndex] && el.options[el.selectedIndex].text === "Nieuwe Klant";
   });
   await p.keyboard.press("Escape");
+});
+
+await test("weggaan met niet-opgeslagen wijzigingen vraagt het eerst", async () => {
+  /* de pagina van de vorige test staat nog open, met een gekozen klant */
+  await p.waitForSelector("#ovConfirm.open");
+  await p.keyboard.press("Escape");                       // vraag weg, pagina blijft
+  eis(await p.isVisible("#ovDocument.open"), "bewerkpagina blijft staan");
+  await p.click('.nav-btn[data-page="offertes"]');
+  await p.waitForSelector("#ovConfirm.open");
+  await p.click("#cfOk");
+  await p.waitForSelector("#ovDocument:not(.open)", { state: "attached" });
+  eis((await p.textContent("#docPaginaTitel")) === "Offertes", "daarna naar de offertes");
+  /* niets veranderd: gewoon terug zonder vraag */
+  await p.click("#btnNieuweOfferte");
+  await p.waitForSelector("#ovDocument.open");
+  await p.click("#ovDocument .doc-terug");
+  await p.waitForSelector("#ovDocument:not(.open)", { state: "attached" });
+  eis(!(await p.isVisible("#ovConfirm.open")), "geen vraag als er niets veranderd is");
 });
 
 await test("een boeker ziet het kassamenu en dus deze pagina niet", async () => {

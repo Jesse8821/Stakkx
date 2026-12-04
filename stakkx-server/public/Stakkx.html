@@ -1183,6 +1183,40 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .doc-foot .links{margin-right:auto;display:flex;gap:8px;flex-wrap:wrap}
 .doc-tip{font-size:12.5px;color:var(--text-dim);margin-top:10px}
 
+/* ---------- Offertes en facturen in het menu: uitklappen ---------- */
+.nav-groep .nav-pijl{margin-left:auto;color:var(--text-dim);transition:transform .15s}
+.nav-groep[aria-expanded="true"] .nav-pijl{transform:rotate(180deg)}
+.nav-groep.binnen{color:var(--text)}
+.nav-groep.binnen>.ic{color:var(--accent-tekst)}
+.nav-sub{padding-left:28px}
+.nav-sub[hidden]{display:none!important}
+
+/* ---------- Offerte/factuur als volledige pagina ----------
+   Dezelfde vensters als eerst, maar ze vullen nu alles rechts van het menu.
+   Kop en knoppenbalk blijven staan; alleen het midden scrolt. */
+.overlay.volpagina{left:228px;padding:0;background:var(--bg);backdrop-filter:none}
+.overlay.volpagina.open{display:block}
+.volpagina>.modal{max-width:1400px;min-height:100%;margin:0;border:0;border-radius:0;background:transparent;
+  box-shadow:none;display:flex;flex-direction:column;animation:fade .18s ease}
+.volpagina .modal-head{position:sticky;top:0;z-index:3;background:var(--bg);justify-content:flex-start;gap:14px;
+  padding:20px 28px 16px}
+.volpagina .modal-head h3{font-size:22px;font-weight:650;letter-spacing:-.3px}
+.volpagina .doc-terug{padding:6px 11px}
+.volpagina .modal-body{flex:1;padding:20px 28px 28px}
+.volpagina .modal-foot{position:sticky;bottom:0;z-index:3;background:var(--surface);padding:12px 28px;
+  box-shadow:0 -6px 16px rgba(0,0,0,.18)}
+.volpagina .doc-bekijk-vak{max-height:none;padding:24px}
+
+.doc-pagina{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.doc-hoofd{min-width:0}
+.doc-zij{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px}
+.doc-zij .card{padding:16px}
+.doc-zij .doc-kop{grid-template-columns:1fr;gap:0}
+.doc-zij .doc-kop .inp:last-child{margin-bottom:0}
+.doc-zij .doc-sommen{max-width:none;margin:0}
+.doc-zij .vinkje{margin-top:14px}
+.doc-regels .c-oms{min-width:260px}
+
 .docblad{background:#fff;color:#1a1a1a;width:100%;max-width:210mm;margin:0 auto;padding:13mm 14mm 11mm;
   font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:10pt;line-height:1.45;
   box-shadow:var(--sch-2);position:relative;min-height:auto;
@@ -1339,8 +1373,32 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 
 /* offertes en facturen op een smal scherm — staat hier onderaan met opzet,
    zie de uitleg bij het blok "Smal scherm" */
+@media(max-width:1100px){
+  /* Geen ruimte voor een zijkolom: klant en datums bovenaan, de regels
+     in het midden, het totaal eronder. */
+  .doc-pagina{display:flex;flex-direction:column;gap:16px}
+  .doc-hoofd{width:100%}
+  .doc-zij{display:contents}
+  .doc-zij-klant{order:-1;width:100%}
+  .doc-zij-totaal{width:100%}
+  .doc-zij .doc-kop{grid-template-columns:1.4fr 1fr 1fr;gap:12px}
+  .doc-zij .doc-kop .inp{margin-bottom:0}
+}
+@media(max-width:860px){
+  /* het menu staat dan bovenaan: de pagina mag het hele scherm hebben */
+  .overlay.volpagina{left:0}
+  /* in de schuifstrip staan Offertes en Facturen gewoon naast de rest */
+  .nav-groep{display:none!important}
+  .nav-sub,.nav-sub[hidden]{display:contents!important}
+  .volpagina .modal-head{padding:14px 15px 12px}
+  .volpagina .modal-head h3{font-size:18px}
+  .volpagina .modal-body{padding:14px 15px 20px}
+  .volpagina .modal-foot{padding:10px 15px}
+  .volpagina .doc-bekijk-vak{padding:10px}
+}
 @media(max-width:760px){
   .doc-kop{grid-template-columns:1fr}
+  .doc-zij .doc-kop{grid-template-columns:1fr}
   .doc-onder{grid-template-columns:1fr}
   .doc-regels-wrap{overflow-x:auto}
   .doc-regels{min-width:720px}
@@ -1623,6 +1681,7 @@ tbody td{padding:13px 12px}
 <symbol id="i-afdrukken" viewBox="0 0 24 24"><path d="M7 8.6V3.6h10v5M7 18.4H5.4A1.9 1.9 0 0 1 3.5 16.5v-4.6a1.9 1.9 0 0 1 1.9-1.9h13.2a1.9 1.9 0 0 1 1.9 1.9v4.6a1.9 1.9 0 0 1-1.9 1.9H17M7 14.6h10v6H7z"/></symbol>
 <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.2" width="18" height="13.6" rx="2"/><path d="m3.6 6.4 8.4 6 8.4-6"/></symbol>
 <symbol id="i-verplaatsen" viewBox="0 0 24 24"><path d="M3.5 12h17m-5.5-5.5L20.5 12 15 17.5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></symbol>
 <symbol id="i-omlaag" viewBox="0 0 24 24"><path d="M12 3.8v16m-6-6 6 6 6-6"/></symbol>
 <symbol id="i-omhoog" viewBox="0 0 24 24"><path d="M12 20.2V4.2m-6 6 6-6 6 6"/></symbol>
 <symbol id="i-gelijk" viewBox="0 0 24 24"><path d="M4.5 9.2h15M4.5 14.8h15"/></symbol>
@@ -1700,7 +1759,11 @@ tbody td{padding:13px 12px}
     <nav id="navKassa" class="verborgen">
       <button class="nav-btn" data-page="kassa"><svg class="ic" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="nav.afrekenen">Afrekenen</span></button>
       <button class="nav-btn" data-page="verkopen"><svg class="ic" aria-hidden="true"><use href="#i-bon"/></svg><span data-i18n="nav.verkopen">Verkopen</span></button>
-      <button class="nav-btn" data-page="documenten"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="nav.documenten">Offertes &amp; facturen</span></button>
+      <button class="nav-btn nav-groep" id="navDocGroep" type="button" aria-expanded="false" aria-controls="navDocSub"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="nav.documenten">Offertes &amp; facturen</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      <div class="nav-sub" id="navDocSub" hidden>
+        <button class="nav-btn" data-page="offertes"><span data-i18n="nav.offertes">Offertes</span></button>
+        <button class="nav-btn" data-page="facturen"><span data-i18n="nav.facturen">Facturen</span></button>
+      </div>
     </nav>
 
     <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
@@ -2096,24 +2159,19 @@ tbody td{padding:13px 12px}
     <section class="page" id="page-documenten">
       <div class="page-head">
         <div>
-          <h2 data-i18n="documenten.titel">Offertes &amp; facturen</h2>
+          <h2 id="docPaginaTitel">Offertes</h2>
           <div class="sub" id="docSub"></div>
         </div>
         <div class="head-actions">
-          <button class="btn" id="btnNieuweOfferte"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.nieuweOfferte">Offerte</span></button>
+          <button class="btn primary" id="btnNieuweOfferte"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.nieuweOfferte">Offerte</span></button>
           <button class="btn primary" id="btnNieuweFactuur"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.nieuweFactuur">Factuur</span></button>
         </div>
       </div>
       <div class="stats" id="docStats"></div>
       <div class="toolbar">
-        <div class="doc-tabs" role="group" aria-label="Soort" data-i18n-label="documenten.soort" id="docTabs">
-          <button type="button" data-soort="" aria-pressed="true" data-i18n="documenten.alles">Alles</button>
-          <button type="button" data-soort="offerte" aria-pressed="false" data-i18n="documenten.offertes">Offertes</button>
-          <button type="button" data-soort="facturen" aria-pressed="false" data-i18n="documenten.facturen">Facturen</button>
-        </div>
         <select class="field" id="docStatusFilter" style="max-width:200px" aria-label="Status" data-i18n-label="documenten.statusFilter"></select>
         <input class="field" type="search" id="docZoek" name="stakkx-doczoek" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore
-               style="max-width:260px" placeholder="Zoek op nummer, klant of referentie…" data-i18n-plh="documenten.zoekPlaceholder"
+               style="max-width:260px" placeholder="Zoek op nummer, klant of referentie…"
                aria-label="Zoek in offertes en facturen" data-i18n-label="documenten.zoekLabel">
       </div>
       <div class="card" style="padding:6px 6px 2px">
@@ -2122,7 +2180,7 @@ tbody td{padding:13px 12px}
             <th class="nosort" scope="col" data-i18n="documenten.nummer">Nummer</th>
             <th class="nosort" scope="col" data-i18n="documenten.klant">Klant</th>
             <th class="nosort" scope="col" data-i18n="documenten.datum">Datum</th>
-            <th class="nosort" scope="col" data-i18n="documenten.vervalKort">Vervalt</th>
+            <th class="nosort" scope="col" id="docKolVerval">Vervalt</th>
             <th class="nosort num" scope="col" data-i18n="documenten.totaal">Totaal</th>
             <th class="nosort" scope="col" data-i18n="documenten.status">Status</th>
           </tr></thead>
@@ -3329,103 +3387,109 @@ tbody td{padding:13px 12px}
   </div>
 </div>
 
-<!-- ============ OFFERTE / FACTUUR BEWERKEN ============ -->
-<div class="overlay" id="ovDocument">
-  <div class="modal" style="max-width:1040px">
-    <div class="modal-head"><h3 id="docTitel">Nieuwe factuur</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+<!-- ============ OFFERTE / FACTUUR BEWERKEN ============
+     Een volledige pagina naast het menu, geen los venster: een offerte met
+     twintig regels moet je kunnen overzien zonder te scrollen in een kadertje. -->
+<div class="overlay volpagina" id="ovDocument">
+  <div class="modal">
+    <div class="modal-head"><button class="btn doc-terug" type="button" data-doc-sluit aria-label="Terug naar de lijst" data-i18n-label="documenten.terugNaarLijst"><svg class="ic-s" aria-hidden="true"><use href="#i-terug"/></svg> <span data-i18n="algemeen.terug">Terug</span></button><h3 id="docTitel">Nieuwe factuur</h3></div>
     <div class="modal-body">
       <input type="hidden" id="docId"><input type="hidden" id="docSoort">
-      <div class="doc-rig" id="docExtra" hidden>
-        <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort"></div>
-        <div class="inp doc-budget-vak" id="docBudgetVak">
-          <label for="docBudget" data-i18n="documenten.budget">Budget van de klant</label>
-          <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
-          <div class="hint" data-i18n="documenten.budgetHint">Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.</div>
-        </div>
-        <div class="inp doc-pcpp" id="docPcppVak">
-          <label for="docPcpp" data-i18n="documenten.pcppPlakken">PCPartPicker-lijst plakken</label>
-          <textarea class="field" id="docPcpp" rows="3" spellcheck="false"
-                    placeholder="CPU: … (€199.00 @ …)" data-i18n-plh="documenten.pcppPlaceholder"></textarea>
-          <div class="doc-pcpp-knop">
-            <button class="btn sm" type="button" id="docPcppOmzetten" data-i18n="documenten.pcppOmzetten">Omzetten naar regels</button>
-            <span class="hint" id="docPcppMelding" role="status"></span>
+      <div class="doc-pagina">
+        <div class="doc-hoofd">
+          <div class="doc-rig" id="docExtra" hidden>
+            <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort"></div>
+            <div class="inp doc-budget-vak" id="docBudgetVak">
+              <label for="docBudget" data-i18n="documenten.budget">Budget van de klant</label>
+              <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
+              <div class="hint" data-i18n="documenten.budgetHint">Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.</div>
+            </div>
+            <div class="inp doc-pcpp" id="docPcppVak">
+              <label for="docPcpp" data-i18n="documenten.pcppPlakken">PCPartPicker-lijst plakken</label>
+              <textarea class="field" id="docPcpp" rows="3" spellcheck="false"
+                        placeholder="CPU: … (€199.00 @ …)" data-i18n-plh="documenten.pcppPlaceholder"></textarea>
+              <div class="doc-pcpp-knop">
+                <button class="btn sm" type="button" id="docPcppOmzetten" data-i18n="documenten.pcppOmzetten">Omzetten naar regels</button>
+                <span class="hint" id="docPcppMelding" role="status"></span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <div class="doc-kop">
-        <div class="inp">
-          <label for="docBedrijf" data-i18n="documenten.klant">Klant</label>
-          <div class="doc-klant">
-            <select class="field" id="docBedrijf"></select>
-            <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuwe klant" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuwe klant"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <div class="inp">
+            <label for="docReferentie" data-i18n="documenten.referentie">Referentie of onderwerp</label>
+            <input class="field" id="docReferentie" maxlength="120" placeholder="bv. inkoopordernummer of project" data-i18n-plh="documenten.referentiePlaceholder">
           </div>
-          <div class="hint klant-tweede" id="docKlantInfo"></div>
-          <div class="err" id="docErrBedrijf"></div>
-        </div>
-        <div class="inp">
-          <label for="docDatum" data-i18n="documenten.datum">Datum</label>
-          <input class="field" type="date" id="docDatum">
-        </div>
-        <div class="inp">
-          <label for="docVerval" id="docVervalLbl" data-i18n="documenten.vervaldatum">Betalen vóór</label>
-          <input class="field" type="date" id="docVerval">
-          <div class="err" id="docErrVerval"></div>
-        </div>
-      </div>
-      <div class="inp">
-        <label for="docReferentie" data-i18n="documenten.referentie">Referentie of onderwerp</label>
-        <input class="field" id="docReferentie" maxlength="120" placeholder="bv. inkoopordernummer of project" data-i18n-plh="documenten.referentiePlaceholder">
-      </div>
 
-      <datalist id="docArtikelLijst"></datalist>
-      <div class="doc-regels-wrap">
-        <table class="doc-regels">
-          <thead><tr>
-            <th scope="col" class="c-oms" data-i18n="documenten.omschrijving">Omschrijving</th>
-            <th scope="col" class="c-aantal num" data-i18n="documenten.aantal">Aantal</th>
-            <th scope="col" class="c-eenh" data-i18n="documenten.eenheid">Eenheid</th>
-            <th scope="col" class="c-prijs num" data-i18n="documenten.prijsExcl">Prijs excl.</th>
-            <th scope="col" class="c-korting num" data-i18n="documenten.kortingPct">Korting %</th>
-            <th scope="col" class="c-btw" data-i18n="documenten.btw">Btw</th>
-            <th scope="col" class="c-bedrag num" data-i18n="documenten.bedragExcl">Bedrag excl.</th>
-            <th scope="col" class="c-weg"><span class="sr-only" data-i18n="documenten.regelWeg">Regel weghalen</span></th>
-          </tr></thead>
-          <tbody id="docRegels"></tbody>
-        </table>
-      </div>
-      <div class="err" id="docErrRegels"></div>
-      <div class="doc-regelknoppen">
-        <div class="doc-vast" id="docVast"></div>
-        <button class="btn sm" type="button" id="docRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.regelErbij">Regel toevoegen</span></button>
-      </div>
+          <datalist id="docArtikelLijst"></datalist>
+          <div class="doc-regels-wrap">
+            <table class="doc-regels">
+              <thead><tr>
+                <th scope="col" class="c-oms" data-i18n="documenten.omschrijving">Omschrijving</th>
+                <th scope="col" class="c-aantal num" data-i18n="documenten.aantal">Aantal</th>
+                <th scope="col" class="c-eenh" data-i18n="documenten.eenheid">Eenheid</th>
+                <th scope="col" class="c-prijs num" data-i18n="documenten.prijsExcl">Prijs excl.</th>
+                <th scope="col" class="c-korting num" data-i18n="documenten.kortingPct">Korting %</th>
+                <th scope="col" class="c-btw" data-i18n="documenten.btw">Btw</th>
+                <th scope="col" class="c-bedrag num" data-i18n="documenten.bedragExcl">Bedrag excl.</th>
+                <th scope="col" class="c-weg"><span class="sr-only" data-i18n="documenten.regelWeg">Regel weghalen</span></th>
+              </tr></thead>
+              <tbody id="docRegels"></tbody>
+            </table>
+          </div>
+          <div class="err" id="docErrRegels"></div>
+          <div class="doc-regelknoppen">
+            <div class="doc-vast" id="docVast"></div>
+            <button class="btn sm" type="button" id="docRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.regelErbij">Regel toevoegen</span></button>
+          </div>
 
-      <div class="doc-onder">
-        <div>
           <div class="inp">
             <label for="docOpmerking" data-i18n="documenten.opmerking">Opmerking op het document</label>
             <textarea class="field" id="docOpmerking" rows="3" maxlength="2000"></textarea>
           </div>
-          <label class="vinkje" id="docAfboekenVak"><input type="checkbox" id="docAfboeken"> <span data-i18n="documenten.voorraadAfboeken">Voorraad afboeken bij definitief maken</span></label>
-          <div class="hint" id="docAfboekenHint" data-i18n="documenten.voorraadAfboekenHint">Alleen regels met een artikel. Een creditnota boekt het later weer terug.</div>
         </div>
-        <div>
-          <div class="doc-sommen" id="docSommen"></div>
-          <div class="doc-budget-melding" id="docBudgetMelding" role="status"></div>
-        </div>
+        <aside class="doc-zij">
+          <section class="card doc-zij-klant">
+            <div class="doc-kop">
+              <div class="inp">
+                <label for="docBedrijf" data-i18n="documenten.klant">Klant</label>
+                <div class="doc-klant">
+                  <select class="field" id="docBedrijf"></select>
+                  <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuwe klant" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuwe klant"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                </div>
+                <div class="hint klant-tweede" id="docKlantInfo"></div>
+                <div class="err" id="docErrBedrijf"></div>
+              </div>
+              <div class="inp">
+                <label for="docDatum" data-i18n="documenten.datum">Datum</label>
+                <input class="field" type="date" id="docDatum">
+              </div>
+              <div class="inp">
+                <label for="docVerval" id="docVervalLbl" data-i18n="documenten.vervaldatum">Betalen vóór</label>
+                <input class="field" type="date" id="docVerval">
+                <div class="err" id="docErrVerval"></div>
+              </div>
+            </div>
+          </section>
+          <section class="card doc-zij-totaal">
+            <div class="doc-sommen" id="docSommen"></div>
+            <div class="doc-budget-melding" id="docBudgetMelding" role="status"></div>
+            <label class="vinkje" id="docAfboekenVak"><input type="checkbox" id="docAfboeken"> <span data-i18n="documenten.voorraadAfboeken">Voorraad afboeken bij definitief maken</span></label>
+            <div class="hint" id="docAfboekenHint" data-i18n="documenten.voorraadAfboekenHint">Alleen regels met een artikel. Een creditnota boekt het later weer terug.</div>
+          </section>
+        </aside>
       </div>
     </div>
     <div class="modal-foot doc-foot">
       <div class="links"><button class="btn danger" id="docWeg" data-i18n="documenten.verwijderen">Verwijderen</button></div>
-      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn" type="button" data-doc-sluit data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn primary" id="docOpslaan" data-i18n="documenten.opslaan">Opslaan</button>
     </div>
   </div>
 </div>
 
 <!-- ============ OFFERTE / FACTUUR BEKIJKEN ============ -->
-<div class="overlay" id="ovDocBekijk">
-  <div class="modal" style="max-width:900px">
-    <div class="modal-head"><h3 id="dbTitel">Factuur</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+<div class="overlay volpagina" id="ovDocBekijk">
+  <div class="modal">
+    <div class="modal-head"><button class="btn doc-terug" type="button" data-close aria-label="Terug naar de lijst" data-i18n-label="documenten.terugNaarLijst"><svg class="ic-s" aria-hidden="true"><use href="#i-terug"/></svg> <span data-i18n="algemeen.terug">Terug</span></button><h3 id="dbTitel">Factuur</h3></div>
     <div class="modal-body">
       <div class="doc-bekijk-vak"><div id="dbInhoud"></div></div>
       <div class="doc-tip" id="dbTip"></div>
@@ -3535,7 +3599,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "2.5";
+const STAKKX_VERSIE = "1.0.1";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -4347,7 +4411,10 @@ let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellinge
 /* De app heeft twee delen met een eigen menu: het magazijn en de kassa. De
    schakelaar bovenaan de zijbalk wisselt ertussen, en onthoudt waar je in
    elk deel gebleven was — zodat terugkomen niet betekent: opnieuw zoeken. */
-const KASSA_PAGINAS = ["kassa", "verkopen", "documenten"];
+const KASSA_PAGINAS = ["kassa", "verkopen", "offertes", "facturen"];
+/* Offertes en facturen zijn twee menu-items, maar één pagina in de HTML
+   die per soort een andere lijst laat zien. */
+const DOC_PAGINAS = { offertes: "offerte", facturen: "facturen" };
 let laatsteMagazijnPagina = "dashboard";
 let laatsteKassaPagina = "kassa";
 
@@ -4363,14 +4430,26 @@ function zetModusKnoppen(modus){
   });
 }
 
-function ga(pagina){
+function ga(pagina, zeker){
+  if(pagina === "documenten") pagina = "offertes";   // oude naam, bv. nog onthouden
+  /* Staat er een offerte of factuur open waar iets in veranderd is? Dan eerst
+     vragen; anders ben je je werk kwijt met één klik in het menu. */
+  if(!zeker && docEditorOpen() && docEditorGewijzigd()){
+    docWeggooienVragen(() => ga(pagina, true));
+    return;
+  }
+  $$(".overlay.volpagina.open").forEach(sluitOverlay);
   if(KASSA_PAGINAS.includes(pagina) && !magKassa()) pagina = "dashboard";
   if(pagina === "instellingen"){
     const nu = ($(".page.active") || {}).id || "";
     if(nu && nu !== "page-instellingen") vorigePagina = nu.replace("page-", "");
   }
   $$(".nav-btn[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pagina));
-  $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + pagina));
+  const sectie = DOC_PAGINAS[pagina] ? "documenten" : pagina;
+  $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + sectie));
+  const bijDoc = !!DOC_PAGINAS[pagina];
+  $("#navDocGroep").classList.toggle("binnen", bijDoc);
+  if(bijDoc) zetDocGroepOpen(true);
   window.scrollTo(0,0);
 
   // zijbalk wisselt tussen magazijnmenu, kassamenu en instellingenmenu — de
@@ -4397,7 +4476,8 @@ function ga(pagina){
   if(pagina === "dashboard")   tekenDash();
   if(pagina === "kassa"){       tekenKassa(); focusStraks("#kasZoek"); }
   if(pagina === "verkopen")     haalVerkopen();
-  if(pagina === "documenten"){  tekenDocumenten(); haalDocumenten(); }
+  if(bijDoc){ docFilter.soort = DOC_PAGINAS[pagina]; docFilter.status = ""; docFilter.zoek = "";
+              $("#docZoek").value = ""; tekenDocumenten(); haalDocumenten(); }
   if(pagina === "chat")        chatOpen();
   document.body.classList.toggle("page-instellingen-open", bijInst);
   if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenBedrijven(); tekenWisSub();
@@ -4416,6 +4496,13 @@ function toonInstSectie(naam){
 }
 
 $$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
+/* "Offertes & facturen" klapt alleen open en dicht; kiezen doe je eronder. */
+function zetDocGroepOpen(aan){
+  $("#navDocGroep").setAttribute("aria-expanded", aan ? "true" : "false");
+  $("#navDocSub").hidden = !aan;
+}
+$("#navDocGroep").addEventListener("click", () =>
+  zetDocGroepOpen($("#navDocGroep").getAttribute("aria-expanded") !== "true"));
 $$(".modusknop").forEach(b => b.addEventListener("click", () => {
   const modus = b.dataset.modus;
   ga(modus === "kassa" ? laatsteKassaPagina : modus === "chat" ? "chat" : laatsteMagazijnPagina);
@@ -4739,9 +4826,15 @@ function sluitOverlay(o){
 }
 function sluit(id){ sluitOverlay($(id)); }
 $$("[data-close]").forEach(b => b.addEventListener("click", () => sluitOverlay(b.closest(".overlay"))));
-$$(".overlay").forEach(o => o.addEventListener("mousedown", e => { if(e.target === o) sluitOverlay(o); }));
+$$(".overlay:not(.volpagina)").forEach(o => o.addEventListener("mousedown", e => { if(e.target === o) sluitOverlay(o); }));
 document.addEventListener("keydown", e => {
-  if(e.key === "Escape") $$(".overlay.open").forEach(sluitOverlay);
+  if(e.key !== "Escape") return;
+  /* Eerst de gewone vensters (bv. een bevestigvraag of "nieuwe klant"); de
+     offerte- of factuurpagina eronder blijft dan gewoon staan. */
+  const open = $$(".overlay.open");
+  const gewoon = open.filter(o => !o.classList.contains("volpagina"));
+  if(gewoon.length){ gewoon.forEach(sluitOverlay); return; }
+  open.forEach(o => o.id === "ovDocument" ? docEditorSluiten() : sluitOverlay(o));
 });
 
 /* ---------------- Meldingen bij het juiste vak ----------------
@@ -9265,7 +9358,9 @@ function tekenAccount(){
     beheerder() ? "account.uitlegBeheerder"
     : alleenBoeken() ? "account.uitlegBoeker"
     : "account.uitlegMedewerker") + " " + uitlog;
-  $("#accVersie").textContent = STAKKX_VERSIE;
+  /* De versie die de server echt draait (uit package.json), zodat het scherm
+     nooit een ander nummer laat zien dan de updater gebruikt. */
+  $("#accVersie").textContent = appVersie || STAKKX_VERSIE;
   $("#accSchema").textContent = db.schemaversie
     ? vertaal("account.versieNr", { nr: db.schemaversie }) : "—";
   $("#accAdres").textContent = location.origin;
@@ -9342,7 +9437,7 @@ $("#btnUpdInstalleer").addEventListener("click", () => {
    Elk bericht van de server draagt de programmaversie. Na een update komt
    de verbinding terug met een andere versie: dan het scherm herladen, zodat
    niemand met een oude app tegen een nieuwe server praat. */
-let appVersie = "";
+var appVersie = "";      // var: tekenAccount() kan dit al lezen voordat deze regel is uitgevoerd
 let bijwerkWeg = false;      // is de verbinding sinds het bijwerkscherm weggeweest?
 
 function toonBijwerkScherm(){
@@ -9366,7 +9461,11 @@ function bekijkAppVersie(d){
   if(!d) return false;
   if(d.herstart) toonBijwerkScherm();
   if(!d.app) return false;
-  if(!appVersie){ appVersie = d.app; return false; }
+  if(!appVersie){
+    appVersie = d.app;
+    if($("#accVersie")) $("#accVersie").textContent = appVersie;
+    return false;
+  }
   if(d.app !== appVersie){ location.reload(); return true; }
   /* Zelfde versie terug na een herstart: de update is teruggedraaid. */
   if(bijwerkWeg && $("#bijwerkScherm")){
@@ -11119,7 +11218,7 @@ let docLijst = [];
 let docTotalen = null;
 let docBezig = false;
 let docInBeeld = null;
-let docFilter = { soort: "", status: "", zoek: "" };
+let docFilter = { soort: "offerte", status: "", zoek: "" };
 let docWerk = [];               // de regels in het bewerkvenster
 let docVervalZelf = false;      // heeft iemand de vervaldatum zelf gekozen?
 
@@ -11231,25 +11330,54 @@ function vulDocStatusFilter(){
   el.value = docFilter.status;
 }
 
-function tekenDocumenten(){
-  const t = docTotalen || { openstaand:0, nOpen:0, teLaat:0, nTeLaat:0, offertesOpen:0, nOffertes:0, nConcept:0 };
-  $("#docStats").innerHTML = [
-    { lbl:"documenten.openstaand", val: euro(t.openstaand), note: vertaalAantal("documenten.nOpen", t.nOpen), klasse: "" },
+/* De cijfers bovenaan gaan alleen over de soort die je bekijkt. */
+function docStatsOffertes(){
+  const off = docLijst.filter(d => d.soort === "offerte");
+  const som = l => l.reduce((t, d) => t + (Number(d.totaal) || 0), 0);
+  const open = off.filter(d => ["concept","verzonden"].includes(d.status) && !d.factuurId && !d.verlopen);
+  const akkoord = off.filter(d => d.status === "geaccepteerd" && !d.factuurId);
+  const verlopen = off.filter(d => d.verlopen);
+  const concept = off.filter(d => d.status === "concept");
+  return [
+    { lbl:"documenten.openOffertes", val: euro(som(open)), note: vertaalAantal("documenten.nOffertes", open.length) },
+    { lbl:"documenten.stat_geaccepteerd", val: euro(som(akkoord)), note: vertaal("documenten.stat_geaccepteerdNote") },
+    { lbl:"documenten.stat_verlopen", val: getal(verlopen.length), note: vertaalAantal("documenten.nOffertes", verlopen.length),
+      klasse: verlopen.length ? " w" : "" },
+    { lbl:"documenten.stat_conceptOffertes", val: getal(concept.length), note: vertaal("documenten.conceptenNote") }
+  ];
+}
+function docStatsFacturen(){
+  const t = docTotalen || { openstaand:0, nOpen:0, teLaat:0, nTeLaat:0, nConcept:0 };
+  const jaar = String(new Date().getFullYear());
+  const betaald = docLijst.filter(d => d.soort === "factuur" && d.status === "betaald" && String(d.datum || "").startsWith(jaar));
+  return [
+    { lbl:"documenten.openstaand", val: euro(t.openstaand), note: vertaalAantal("documenten.nOpen", t.nOpen) },
     { lbl:"documenten.teLaat",     val: euro(t.teLaat),     note: vertaalAantal("documenten.nFacturen", t.nTeLaat),
-      klasse: t.nTeLaat ? " out" : "" },
-    { lbl:"documenten.openOffertes", val: euro(t.offertesOpen), note: vertaalAantal("documenten.nOffertes", t.nOffertes), klasse: "" },
-    { lbl:"documenten.concepten",  val: getal(t.nConcept), note: vertaal("documenten.conceptenNote"), klasse: "" }
-  ].map(s => `<div class="stat${s.klasse}"><div class="lbl">${esc(vertaal(s.lbl))}</div>
+      klasse: t.nTeLaat ? " d" : "" },
+    { lbl:"documenten.stat_betaaldJaar", val: euro(betaald.reduce((s, d) => s + (Number(d.totaal) || 0), 0)),
+      note: vertaal("documenten.stat_betaaldJaarNote", { jaar }) },
+    { lbl:"documenten.concepten",  val: getal(t.nConcept), note: vertaal("documenten.conceptenNote") }
+  ];
+}
+
+function tekenDocumenten(){
+  const offerte = docFilter.soort === "offerte";
+  $("#docPaginaTitel").textContent = vertaal(offerte ? "documenten.offertes" : "documenten.facturen");
+  $("#btnNieuweOfferte").hidden = !offerte;
+  $("#btnNieuweFactuur").hidden = offerte;
+  $("#docKolVerval").textContent = vertaal(offerte ? "documenten.geldigTot" : "documenten.vervalKort");
+  $("#docZoek").placeholder = vertaal(offerte ? "documenten.zoekOffertes" : "documenten.zoekFacturen");
+  $("#docStats").innerHTML = (offerte ? docStatsOffertes() : docStatsFacturen())
+    .map(s => `<div class="stat${s.klasse || ""}"><div class="lbl">${esc(vertaal(s.lbl))}</div>
       <div class="val">${esc(s.val)}</div><div class="note">${esc(s.note)}</div></div>`).join("");
 
-  $$("#docTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.soort === docFilter.soort ? "true" : "false"));
   vulDocStatusFilter();
 
   const zichtbaar = docLijst.filter(docVoldoetAanFilter);
-  $("#docSub").textContent = vertaalAantal("documenten.subAantal", zichtbaar.length);
+  $("#docSub").textContent = vertaalAantal(offerte ? "documenten.nOffertes" : "documenten.subAantal", zichtbaar.length);
   $("#tbodyDocumenten").innerHTML = zichtbaar.map(d => `
     <tr class="klikbaar" data-doc="${esc(d.id)}" tabindex="0" role="button">
-      <td><div class="doc-soort">${esc(docSoortNaam(d.soort))}</div>
+      <td>${d.soort === "creditnota" ? `<div class="doc-soort">${esc(docSoortNaam(d.soort))}</div>` : ""}
           <div class="mono">${d.nr ? esc(d.nr) : `<span style="color:var(--text-dim)">${esc(vertaal("documenten.concept"))}</span>`}</div></td>
       <td>${esc(d.bedrijfNaam || "—")}${d.referentie ? `<div class="hint" style="margin:0">${esc(d.referentie)}</div>` : ""}</td>
       <td>${esc(dagKort(d.datum))}</td>
@@ -11258,13 +11386,10 @@ function tekenDocumenten(){
       <td>${docStatusPill(d)}</td>
     </tr>`).join("") ||
     `<tr><td colspan="6"><div class="empty">${ico("document", "ic-groot")}
-      <div>${esc(vertaal(docLijst.length ? "documenten.geenTreffers" : "documenten.nogGeen"))}</div></div></td></tr>`;
+      <div>${esc(vertaal(docLijst.some(d => offerte ? d.soort === "offerte" : d.soort !== "offerte")
+        ? "documenten.geenTreffers" : (offerte ? "documenten.nogGeenOffertes" : "documenten.nogGeenFacturen")))}</div></div></td></tr>`;
 }
 
-$$("#docTabs button").forEach(b => b.addEventListener("click", () => {
-  docFilter.soort = b.dataset.soort;
-  tekenDocumenten();
-}));
 $("#docStatusFilter").addEventListener("change", e => { docFilter.status = e.target.value; tekenDocumenten(); });
 $("#docZoek").addEventListener("input", e => { docFilter.zoek = e.target.value.trim(); tekenDocumenten(); });
 
@@ -11444,8 +11569,28 @@ function openDocEditor(soort, d){
   tekenDocRegels();
   sluit("#ovDocBekijk");
   open_("#ovDocument");
+  docBeginStand = docStand();
   focusStraks(d ? "#docBedrijf" : "#docBedrijf");
 }
+
+/* Wat er bij het openen stond, om te zien of er iets veranderd is. */
+let docBeginStand = "";
+function docStand(){
+  try{ return JSON.stringify(bouwDocUit()); }catch(e){ return ""; }
+}
+function docEditorOpen(){ return $("#ovDocument").classList.contains("open"); }
+function docEditorGewijzigd(){ return docEditorOpen() && docStand() !== docBeginStand; }
+function docWeggooienVragen(daarna){
+  bevestig(vertaal("documenten.weggooienTitel"), vertaal("documenten.weggooienVraag"), () => {
+    sluit("#ovDocument");
+    if(daarna) daarna();
+  });
+}
+function docEditorSluiten(){
+  if(docEditorGewijzigd()) docWeggooienVragen();
+  else sluit("#ovDocument");
+}
+$$("[data-doc-sluit]").forEach(b => b.addEventListener("click", docEditorSluiten));
 
 function docMagWeg(d){
   return (d.soort === "factuur" && d.status === "concept") || (d.soort === "offerte" && !d.factuurId);

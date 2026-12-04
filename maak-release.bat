@@ -8,11 +8,17 @@ echo  =============================================================
 echo     Stakkx - nieuwe versie uitbrengen
 echo  =============================================================
 echo.
-echo  Heb je het versienummer al opgehoogd in package.json
-echo  en STAKKX_VERSIE in public\Stakkx.html?
-echo.
 for /f "delims=" %%V in ('node -p "require('./package.json').version"') do set "VERSIE=%%V"
-echo  Versie in package.json: !VERSIE!
+echo  Huidige versie: !VERSIE!
+echo.
+set "NIEUW="
+set /p "NIEUW=  Nieuwe versie (bijv. 2.5.1, Enter = !VERSIE! houden): "
+if not "!NIEUW!"=="" (
+    node ontwikkeling\release\zet-versie.js !NIEUW!
+    if errorlevel 1 ( pause & exit /b 1 )
+    set "VERSIE=!NIEUW!"
+)
+echo  Release wordt versie !VERSIE!
 echo.
 set /p "NL=  Wat is er nieuw (Nederlands): "
 set /p "EN=  What's new (English, leeg = zelfde): "

@@ -80,7 +80,9 @@
       "profielTitel": "Je account en de instellingen openen",
       "afrekenen": "Afrekenen",
       "verkopen": "Verkopen",
-      "documenten": "Offertes & facturen"
+      "documenten": "Offertes & facturen",
+      "offertes": "Offertes",
+      "facturen": "Facturen"
     },
     "tabel": {
       "artikel": "Artikel",
@@ -1409,7 +1411,20 @@
       "letAdres": "adres",
       "definitiefLetOp": "Let op: bij Instellingen → Factuurgegevens is nog leeg: {velden}. Een echte factuur heeft deze gegevens nodig. Zorg ook dat je inschrijving bij de KVK en je btw (of KOR) geregeld zijn.",
       "letKvk": "KVK-nummer",
-      "letIban": "IBAN"
+      "letIban": "IBAN",
+      "stat_geaccepteerd": "Geaccepteerd",
+      "stat_geaccepteerdNote": "nog te factureren",
+      "stat_verlopen": "Verlopen",
+      "stat_conceptOffertes": "Conceptoffertes",
+      "stat_betaaldJaar": "Betaald",
+      "stat_betaaldJaarNote": "facturen uit {jaar}",
+      "zoekOffertes": "Zoek op nummer, klant of referentie…",
+      "zoekFacturen": "Zoek op nummer, klant of referentie…",
+      "nogGeenOffertes": "Nog geen offertes. Maak je eerste met de knop rechtsboven.",
+      "nogGeenFacturen": "Nog geen facturen. Maak je eerste met de knop rechtsboven.",
+      "weggooienTitel": "Wijzigingen weggooien?",
+      "weggooienVraag": "Je hebt dingen ingevuld of veranderd die nog niet zijn opgeslagen. Als je doorgaat, ben je die kwijt.",
+      "terugNaarLijst": "Terug naar de lijst"
     },
     "update": {
       "kop": "Updates",
@@ -1496,7 +1511,9 @@
       "profielTitel": "Open your account and the settings",
       "afrekenen": "Checkout",
       "verkopen": "Sales",
-      "documenten": "Quotes & invoices"
+      "documenten": "Quotes & invoices",
+      "offertes": "Quotes",
+      "facturen": "Invoices"
     },
     "tabel": {
       "artikel": "Item",
@@ -2827,7 +2844,20 @@
       "letAdres": "address",
       "definitiefLetOp": "Note: still empty under Settings → Invoice details: {velden}. A real invoice needs these details. Also make sure your Chamber of Commerce (KVK) registration and VAT (or KOR) are arranged.",
       "letKvk": "KVK number",
-      "letIban": "IBAN"
+      "letIban": "IBAN",
+      "stat_geaccepteerd": "Accepted",
+      "stat_geaccepteerdNote": "not yet invoiced",
+      "stat_verlopen": "Expired",
+      "stat_conceptOffertes": "Draft quotes",
+      "stat_betaaldJaar": "Paid",
+      "stat_betaaldJaarNote": "invoices from {jaar}",
+      "zoekOffertes": "Search by number, customer or reference…",
+      "zoekFacturen": "Search by number, customer or reference…",
+      "nogGeenOffertes": "No quotes yet. Create your first one with the button at the top right.",
+      "nogGeenFacturen": "No invoices yet. Create your first one with the button at the top right.",
+      "weggooienTitel": "Discard changes?",
+      "weggooienVraag": "You have entered or changed things that haven't been saved yet. If you continue, they will be lost.",
+      "terugNaarLijst": "Back to the list"
     },
     "update": {
       "kop": "Updates",

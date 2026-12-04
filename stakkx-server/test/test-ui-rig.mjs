@@ -61,13 +61,21 @@ async function inloggen(naam, pincode){
   await p.click("#pinOk");
   await p.waitForSelector("#dashStats .stat");
 }
+
+/* "Offertes & facturen" is een uitklapmenu met twee pagina's eronder. */
+async function naarDocPagina(soort){
+  const knop = `.nav-btn[data-page="${soort}"]`;
+  if(!(await p.isVisible(knop))) await p.click("#navDocGroep");
+  await p.click(knop);
+  await p.waitForSelector("#page-documenten.active");
+}
 const regelTeksten = () => p.$$eval("#docRegels [data-v=omschrijving]", els => els.map(e => e.value));
 
 await inloggen("Jesse", "1234");
 
 await test("standaard: geen soorten werk, geen plakvak en geen vaste regels in de editor", async () => {
   await p.click('.modusknop[data-modus="kassa"]');
-  await p.click('.nav-btn[data-page="documenten"]');
+  await naarDocPagina("offertes");
   await p.click("#btnNieuweOfferte");
   await p.waitForSelector("#ovDocument.open");
   eis(await p.locator("#docExtra").isHidden(), "geen soorten en geen plakvak");
@@ -113,7 +121,7 @@ await test("in de instellingen soorten werk, het plakvak en vaste regels instell
 let klantId = "";
 await test("een particuliere klant toevoegen vanuit de editor", async () => {
   await p.click('.modusknop[data-modus="kassa"]');
-  await p.click('.nav-btn[data-page="documenten"]');
+  await naarDocPagina("offertes");
   await p.click("#btnNieuweOfferte");
   await p.waitForSelector("#ovDocument.open");
   await p.click("#docNieuwBedrijf");
@@ -180,6 +188,7 @@ await test("KOR aan: nieuwe factuur zonder btw en met de vrijstellingstekst", as
   await db.zetInst(Object.assign({}, await db.inst(), { btwKor: true }));
   await p.evaluate(() => synchroniseer());
   await p.waitForFunction(() => db.inst.btwKor === true);
+  await naarDocPagina("facturen");
   await p.click("#btnNieuweFactuur");
   await p.waitForSelector("#ovDocument.open");
   await p.selectOption("#docBedrijf", klantId);
@@ -198,6 +207,7 @@ await test("de oude offerte (zonder KOR) heeft geen KOR-tekst", async () => {
   await p.waitForSelector("#ovDocBekijk.open");
   eis(!(await p.textContent("#dbInhoud")).includes("artikel 25"), "geen KOR-tekst");
   await p.keyboard.press("Escape");
+  await naarDocPagina("offertes");
 });
 
 const PLAKLIJST = `PCPartPicker Part List: https://nl.pcpartpicker.com/list/AbCdEf
