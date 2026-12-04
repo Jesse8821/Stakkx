@@ -1,0 +1,199 @@
+/* Browsertest voor de RigRevival-functies bij offertes en facturen:
+   particuliere klant, vaste regels, Build/Dienst, budget, "inbegrepen" en
+   KOR. Alleen nepgegevens ("Test Klant", "Testbedrijf BV"). */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+function laadPlaywright(){
+  for(const naam of ["playwright", "playwright-core"]){
+    try{ return require(naam); }catch(e){}
+  }
+  try{
+    const uit = require("node:child_process").execSync("npm root -g", { encoding:"utf8" }).trim();
+    return require(path.join(uit, "playwright"));
+  }catch(e){}
+  console.error("Playwright is niet gevonden. Installeer het met:\n" +
+                "  npm install playwright && npx playwright install chromium");
+  process.exit(1);
+}
+const { chromium } = laadPlaywright();
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "sf-uirig-"));
+process.env.STAKKX_DATA = map;
+process.removeAllListeners("warning");
+
+const server = require("../server.js");
+const db = require("../db.js");
+
+let goed = 0, fout = 0;
+const fouten = [];
+async function test(naam, fn){
+  process.stdout.write("  · " + naam + " ... ");
+  try{ await fn(); goed++; console.log("ok"); }
+  catch(e){ fout++; fouten.push([naam, e]); console.log("MISLUKT"); }
+}
+function eis(v, m){ if(!v) throw new Error(m || "verwachting klopt niet"); }
+
+const s = await server.start(0);
+await new Promise(r => s.once("listening", r));
+const URL = "http://127.0.0.1:" + s.address().port + "/Stakkx-v2.html";
+
+await db.voegGebruikerToe("Jesse", "1234", "beheerder");
+await db.zetInst(Object.assign({}, await db.inst(), {
+  bedrijf: "Testbedrijf BV", bedrijfIban: "NL00 TEST 0000 0000 00", offerteVoet: "Testvoorwaarden voor de offerte."
+}));
+
+const browser = await chromium.launch();
+const p = await (await browser.newContext()).newPage();
+p.setDefaultTimeout(8000);
+const consoleFouten = [];
+p.on("pageerror", e => consoleFouten.push(e.message));
+p.on("console", m => { if(m.type() === "error") consoleFouten.push(m.text()); });
+
+async function inloggen(naam, pincode){
+  await p.goto(URL);
+  await p.waitForSelector("#inlogScherm:not([hidden])");
+  await p.click(`.naamknop[data-naam="${naam}"]`);
+  for(const c of String(pincode)) await p.click(`.pin-pad [data-cijfer="${c}"]`);
+  await p.click("#pinOk");
+  await p.waitForSelector("#dashStats .stat");
+}
+const regelTeksten = () => p.$$eval("#docRegels [data-v=omschrijving]", els => els.map(e => e.value));
+
+await inloggen("Jesse", "1234");
+
+await test("de RigRevival-functies staan standaard uit: geen Build/Dienst in de editor", async () => {
+  await p.click('.modusknop[data-modus="kassa"]');
+  await p.click('.nav-btn[data-page="documenten"]');
+  await p.click("#btnNieuweOfferte");
+  await p.waitForSelector("#ovDocument.open");
+  eis(await p.locator("#docRig").isHidden(), "Build/Dienst verborgen");
+  eis(await p.locator("#docVast button").count() === 0, "geen vaste regels");
+  await p.keyboard.press("Escape");
+});
+
+await test("in de instellingen de functies aanzetten en vaste regels invullen", async () => {
+  await p.evaluate(() => ga("instellingen"));
+  await p.evaluate(() => toonInstSectie("personalisatie"));
+  await p.check("#setRigFuncties");
+  await p.waitForSelector("#vasteRegelsVak", { state: "visible" });
+  const regels = [
+    ["Testlicentie", "100", "build"],
+    ["Testbouwen", "200", "build"],
+    ["Testdiagnose (wordt verrekend)", "25", "dienst"],
+    ["Testoptimalisatie", "0", "build"]
+  ];
+  for(const [oms, prijs, voor] of regels){
+    await p.click("#btnVasteRegelErbij");
+    const rij = p.locator("#vasteRegelsLijst .vr-rij").last();
+    await rij.locator('[data-vr="omschrijving"]').fill(oms);
+    await rij.locator('[data-vr="prijs"]').fill(prijs);
+    await rij.locator('[data-vr="voor"]').selectOption(voor);
+  }
+  await p.waitForFunction(() => (db.inst.vasteRegels || []).length === 4, null, { timeout: 6000 });
+  const opgeslagen = (await db.inst()).vasteRegels;
+  eis(opgeslagen.length === 4 && opgeslagen[3].prijs === 0, "vier vaste regels bewaard op de server");
+});
+
+let klantId = "";
+await test("een particuliere klant toevoegen vanuit de editor", async () => {
+  await p.click('.modusknop[data-modus="kassa"]');
+  await p.click('.nav-btn[data-page="documenten"]');
+  await p.click("#btnNieuweOfferte");
+  await p.waitForSelector("#ovDocument.open");
+  await p.click("#docNieuwBedrijf");
+  await p.waitForSelector("#ovBedrijf.open");
+  eis(await p.getAttribute('#bedrSoort [data-soort="particulier"]', "aria-pressed") === "true", "standaard particulier");
+  eis(await p.locator("#bedrKvk").isHidden(), "geen KVK-veld bij een particulier");
+  await p.fill("#bedrNaam", "Test Klant");
+  await p.fill("#bedrTel", "0600000000");
+  await p.fill("#bedrAdres", "Teststraat 1, 0000 AA Teststad");
+  await p.click("#bedrOk");
+  await p.waitForFunction(() => document.querySelector("#docBedrijf").value !== "");
+  klantId = await p.inputValue("#docBedrijf");
+  eis((await p.textContent("#docKlantInfo")).includes("0600000000"), "tweede regel met telefoon");
+});
+
+await test("Build staat standaard aan en toont de vaste regels voor een build", async () => {
+  eis(await p.getAttribute('#docWerksoort [data-werk="build"]', "aria-pressed") === "true", "build standaard");
+  const knoppen = await p.$$eval("#docVast button", els => els.map(e => e.textContent));
+  eis(knoppen.length === 3, "drie build-regels, kreeg " + knoppen.join(" / "));
+  eis(!knoppen.some(t => t.includes("Testdiagnose")), "geen dienstregel bij een build");
+  await p.click('#docWerksoort [data-werk="dienst"]');
+  const dienst = await p.$$eval("#docVast button", els => els.map(e => e.textContent));
+  eis(dienst.length === 1 && dienst[0].includes("Testdiagnose"), "bij dienst alleen de diagnose");
+  eis(await p.locator("#docBudgetVak").isHidden(), "geen budget bij een dienst");
+  await p.click('#docWerksoort [data-werk="build"]');
+});
+
+await test("vaste regels met één tik, €0 wordt 'inbegrepen'", async () => {
+  await p.fill('#docRegels tr[data-i="0"] [data-v="omschrijving"]', "Testonderdeel");
+  await p.fill('#docRegels tr[data-i="0"] [data-v="prijs"]', "500");
+  await p.click('#docVast button:has-text("Testbouwen")');
+  await p.click('#docVast button:has-text("Testoptimalisatie")');
+  eis((await regelTeksten()).join("|") === "Testonderdeel|Testbouwen|Testoptimalisatie", (await regelTeksten()).join("|"));
+  eis((await p.textContent('#docRegels tr[data-i="2"] [data-bedrag]')).trim() === "inbegrepen", "€0 is inbegrepen");
+});
+
+await test("budgetmelding verschijnt als het totaal hoger is dan het budget", async () => {
+  /* 500 + 200 + 0 = 700 excl., 847 incl. btw */
+  await p.fill("#docBudget", "900");
+  eis(!(await p.textContent("#docBudgetMelding")).trim(), "onder het budget: geen melding");
+  await p.fill("#docBudget", "800");
+  const m = await p.textContent("#docBudgetMelding");
+  eis(m.includes("47,00") && m.includes("800,00"), "melding met het verschil: " + m);
+});
+
+let offerteId = "";
+await test("opslaan: het budget staat nergens op het A4", async () => {
+  await p.click("#docOpslaan");
+  await p.waitForSelector("#ovDocBekijk.open");
+  offerteId = await p.evaluate(() => docInBeeld.id);
+  const d = await db.document(offerteId);
+  eis(d.budget === 800 && d.werksoort === "build", "budget en build bewaard");
+  const a4 = await p.textContent("#dbInhoud");
+  eis(!a4.includes("800"), "geen budget op het A4");
+  eis(a4.includes("inbegrepen"), "inbegrepen op het A4");
+  eis(a4.includes("Geldig tot en met"), "geldigheid op het A4");
+  eis(a4.includes("Testvoorwaarden"), "tekst uit offerteVoet");
+  await p.keyboard.press("Escape");
+});
+
+await test("KOR aan: nieuwe factuur zonder btw en met de vrijstellingstekst", async () => {
+  await db.zetInst(Object.assign({}, await db.inst(), { btwKor: true }));
+  await p.evaluate(() => synchroniseer());
+  await p.waitForFunction(() => db.inst.btwKor === true);
+  await p.click("#btnNieuweFactuur");
+  await p.waitForSelector("#ovDocument.open");
+  await p.selectOption("#docBedrijf", klantId);
+  await p.fill('#docRegels tr[data-i="0"] [data-v="omschrijving"]', "Testreparatie");
+  await p.fill('#docRegels tr[data-i="0"] [data-v="prijs"]', "50");
+  eis(await p.inputValue('#docRegels tr[data-i="0"] [data-v="btw"]') === "0", "0% btw onder de KOR");
+  eis((await p.textContent("#docSommen")).includes("50,00"), "totaal zonder btw");
+  await p.click("#docOpslaan");
+  await p.waitForSelector("#ovDocBekijk.open");
+  eis((await p.textContent("#dbInhoud")).includes("artikel 25 Wet OB"), "KOR-tekst op de factuur");
+  await p.keyboard.press("Escape");
+});
+
+await test("de oude offerte (zonder KOR) heeft geen KOR-tekst", async () => {
+  await p.evaluate(id => openDocMetId(id), offerteId);
+  await p.waitForSelector("#ovDocBekijk.open");
+  eis(!(await p.textContent("#dbInhoud")).includes("artikel 25"), "geen KOR-tekst");
+  await p.keyboard.press("Escape");
+});
+
+await test("geen fouten in de console", async () => {
+  eis(consoleFouten.length === 0, consoleFouten.join(" | "));
+});
+
+await browser.close();
+s.close();
+await db.sluit();
+fs.rmSync(map, { recursive:true, force:true });
+console.log(`\nRigRevival-functies (browser): ${goed} geslaagd, ${fout} mislukt`);
+fouten.forEach(([n, e]) => console.log(`  ✗ ${n}\n     ${e.message}`));
+process.exit(fout ? 1 : 0);

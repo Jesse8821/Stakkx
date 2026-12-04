@@ -289,6 +289,25 @@ async function draai(){
     eisGelijk(o.subtotaal, 199);
   });
 
+  await test("soort werk en budget worden bewaard; het budget is alleen voor intern gebruik", async () => {
+    const o = await db.nieuwDocument({ soort:"offerte", bedrijfId: particulier.id, werksoort:"build", budget:"1.200",
+      regels:[{ omschrijving:"Testonderdeel", aantal:1, prijs:1000, btw:21 }] });
+    eisGelijk(o.werksoort, "build");
+    eisGelijk(o.budget, 1.2, "1.200 met een punt is hier 1,2 (de editor stuurt 1200 of 1200,00)");
+    const o2 = await db.wijzigDocument(o.id, Object.assign({}, o, { bedrijfId: particulier.id, budget:"1200,00" }));
+    eisGelijk(o2.budget, 1200);
+    const o3 = await db.wijzigDocument(o.id, Object.assign({}, o2, { bedrijfId: particulier.id, werksoort: undefined, budget: undefined }));
+    eisGelijk([o3.werksoort, o3.budget], ["build", 1200], "zonder werksoort/budget in het verzoek blijft het staan");
+    await eisFout(() => db.wijzigDocument(o.id, Object.assign({}, o3, { budget:"-5" })), "minstens");
+    const d = await db.nieuwDocument({ soort:"offerte", werksoort:"dienst", regels:[] });
+    eisGelijk([d.werksoort, d.budget], ["dienst", null]);
+    const raar = await db.nieuwDocument({ soort:"offerte", werksoort:"iets", regels:[] });
+    eisGelijk(raar.werksoort, "");
+    /* factuur uit de offerte neemt de soort werk mee */
+    const f = (await db.offerteNaarFactuur(o.id, { door:"Jesse" })).factuur;
+    eisGelijk(f.werksoort, "build");
+  });
+
   await db.sluit();
   rapport("Offertes en facturen");
 }

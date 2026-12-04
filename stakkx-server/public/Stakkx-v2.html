@@ -1129,6 +1129,13 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   .vr-rij [data-vr="omschrijving"]{grid-column:1 / -1}
 }
 .doc-vast{display:flex;flex-wrap:wrap;gap:6px}
+.doc-rig{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 18px;margin-bottom:12px}
+.doc-rig[hidden]{display:none}
+.doc-budget-vak{margin:0;max-width:220px}
+.doc-budget-vak[hidden]{display:none}
+.doc-budget-melding{margin-top:8px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--danger-bg);
+  color:var(--danger);font-size:13.5px}
+.doc-budget-melding:empty{display:none}
 .doc-vast:empty{display:none}
 .doc-regels td.inbegrepen{color:var(--text-dim);font-style:italic}
 .docblad .d-kor{margin-top:5mm;font-size:9.5pt;font-weight:600}
@@ -3272,6 +3279,17 @@ tbody td{padding:13px 12px}
     <div class="modal-head"><h3 id="docTitel">Nieuwe factuur</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <input type="hidden" id="docId"><input type="hidden" id="docSoort">
+      <div class="doc-rig" id="docRig" hidden>
+        <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort">
+          <button type="button" data-werk="build" aria-pressed="true" data-i18n="documenten.voor_build">Build</button>
+          <button type="button" data-werk="dienst" aria-pressed="false" data-i18n="documenten.voor_dienst">Dienst</button>
+        </div>
+        <div class="inp doc-budget-vak" id="docBudgetVak">
+          <label for="docBudget" data-i18n="documenten.budget">Budget van de klant</label>
+          <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
+          <div class="hint" data-i18n="documenten.budgetHint">Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.</div>
+        </div>
+      </div>
       <div class="doc-kop">
         <div class="inp">
           <label for="docBedrijf" data-i18n="documenten.klant">Klant</label>
@@ -3328,7 +3346,10 @@ tbody td{padding:13px 12px}
           <label class="vinkje" id="docAfboekenVak"><input type="checkbox" id="docAfboeken"> <span data-i18n="documenten.voorraadAfboeken">Voorraad afboeken bij definitief maken</span></label>
           <div class="hint" id="docAfboekenHint" data-i18n="documenten.voorraadAfboekenHint">Alleen regels met een artikel. Een creditnota boekt het later weer terug.</div>
         </div>
-        <div class="doc-sommen" id="docSommen"></div>
+        <div>
+          <div class="doc-sommen" id="docSommen"></div>
+          <div class="doc-budget-melding" id="docBudgetMelding" role="status"></div>
+        </div>
       </div>
     </div>
     <div class="modal-foot doc-foot">
@@ -11050,6 +11071,26 @@ const rigAan = () => !!(db.inst && db.inst.rigFuncties);
 
 /* Soort werk in de editor; bepaalt welke vaste regels als knop verschijnen. */
 let docWerksoortNu = "";
+function zetDocWerksoort(w){
+  docWerksoortNu = w === "dienst" ? "dienst" : w === "build" ? "build" : "";
+  $$("#docWerksoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.werk === docWerksoortNu ? "true" : "false"));
+  $("#docBudgetVak").hidden = docWerksoortNu !== "build";
+  tekenDocVast();
+  tekenBudgetMelding();
+}
+$$("#docWerksoort button").forEach(b => b.addEventListener("click", () => zetDocWerksoort(b.dataset.werk)));
+
+/* Budget: is het totaal hoger dan wat de klant wil uitgeven, dan zegt een
+   rustige melding hoeveel. Alleen in de editor; het budget komt nergens op. */
+function tekenBudgetMelding(){
+  const vak = $("#docBudgetMelding");
+  const budget = leesGetal($("#docBudget").value);
+  if(!rigAan() || docWerksoortNu !== "build" || !Number.isFinite(budget) || budget <= 0){ vak.textContent = ""; return; }
+  const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
+  const over = uitCent(naarCent(s.totaal) - naarCent(budget));
+  vak.textContent = over > 0 ? vertaal("documenten.bovenBudget", { bedrag: euro(over), budget: euro(budget) }) : "";
+}
+$("#docBudget").addEventListener("input", tekenBudgetMelding);
 function vasteRegelsVoorNu(){
   const lijst = Array.isArray(db.inst && db.inst.vasteRegels) ? db.inst.vasteRegels : [];
   return lijst.filter(r => !docWerksoortNu || r.voor === "beide" || r.voor === docWerksoortNu);
@@ -11094,6 +11135,10 @@ function openDocEditor(soort, d){
   $("#docAfboekenHint").style.display = factuur ? "" : "none";
   $("#docAfboeken").checked = d ? !!d.voorraadAfboeken : true;
   docKorNu = d ? !!d.kor : !!(db.inst && db.inst.btwKor);
+  $("#docRig").hidden = !rigAan();
+  $("#docBudget").value = d && d.budget !== null && d.budget !== undefined ? invoerBedrag(d.budget) : "";
+  /* Nieuw: standaard build. Een bestaand document zonder keuze blijft leeg
+     (dan verschijnen alle vaste regels). */
   docWerk = d && d.regels.length
     ? d.regels.map(r => Object.assign({}, r))
     : [legeDocRegel()];
@@ -11101,7 +11146,7 @@ function openDocEditor(soort, d){
     .map(a => `<option value="${esc(docArtikelLabel(a))}"></option>`).join("");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   $("#docWeg").style.display = d && docMagWeg(d) ? "" : "none";
-  tekenDocVast();
+  zetDocWerksoort(rigAan() ? (d ? d.werksoort : "build") : "");
   tekenDocRegels();
   sluit("#ovDocBekijk");
   open_("#ovDocument");
@@ -11155,6 +11200,7 @@ function docSommen(regels){
 }
 
 function tekenDocSommen(){
+  tekenBudgetMelding();
   const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
   if(docKorNu){
     $("#docSommen").innerHTML = `
@@ -11269,6 +11315,10 @@ function bouwDocUit(){
     referentie: $("#docReferentie").value.trim(),
     opmerking: $("#docOpmerking").value.trim(),
     voorraadAfboeken: $("#docSoort").value === "factuur" && $("#docAfboeken").checked,
+    /* Zonder RigRevival-functies sturen we deze niet mee: dan blijft wat er
+       op het document stond gewoon staan. */
+    werksoort: rigAan() ? docWerksoortNu : undefined,
+    budget: rigAan() ? (docWerksoortNu === "build" ? $("#docBudget").value.trim() : "") : undefined,
     /* Helemaal lege regels (het vak dat er standaard staat) laten we weg. */
     regels: docWerk
       .filter(r => String(r.omschrijving || "").trim() || r.artikelId || String(r.prijs || "").trim())

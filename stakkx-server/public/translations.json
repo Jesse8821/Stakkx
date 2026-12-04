@@ -1377,7 +1377,11 @@
       "voor_beide": "Beide",
       "inbegrepen": "inbegrepen",
       "korKort": "Zonder btw (KOR)",
-      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB"
+      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB",
+      "werksoort": "Soort werk",
+      "budget": "Budget van de klant",
+      "budgetHint": "Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.",
+      "bovenBudget": "{bedrag} boven het budget van {budget}."
     }
   },
   "en": {
@@ -2737,7 +2741,11 @@
       "voor_beide": "Both",
       "inbegrepen": "included",
       "korKort": "Without VAT (KOR)",
-      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB"
+      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB",
+      "werksoort": "Type of work",
+      "budget": "Customer's budget",
+      "budgetHint": "Only for you. Never shown on the quote, the PDF or in the email.",
+      "bovenBudget": "{bedrag} over the budget of {budget}."
     }
   }
 }
