@@ -5,30 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stakkx — abonnement niet actief</title>
 <style>
-  :root{ --achtergrond:#0f1115; --kaart:#171e26; --tekst:#e7ebef; --dof:#9aa4af; --rand:#2a333d; --accent:#3b9eff; }
-  @media (prefers-color-scheme: light){
-    :root{ --achtergrond:#f6f7f9; --kaart:#ffffff; --tekst:#1a1f26; --dof:#5b6672; --rand:#e1e5ea; }
+  :root{
+    --bg:#0f1419; --kaart:#151b22; --kaart-2:#1c242d; --tekst:#e8edf2; --dof:#8b9aa9;
+    --rand:#232c36; --veldrand:#6e767e; --accent:#3b9eff; --op-accent:#04121f;
+    --accent-zacht:#1c4a7a; --accent-tekst:#3b9eff; --fout:#ff5c5c; --ok:#2ecc71;
   }
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-       background:var(--achtergrond);color:var(--tekst);
-       font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;}
-  .kaart{max-width:420px;text-align:center;background:var(--kaart);border:1px solid var(--rand);
-         border-radius:14px;padding:40px 32px;}
-  h1{font-size:1.3rem;margin:0 0 12px;}
-  p{color:var(--dof);margin:0 0 20px;}
-  a{display:inline-block;padding:12px 20px;border-radius:8px;background:var(--accent);
-    color:#fff;text-decoration:none;font-weight:600;}
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f5f6f8; --kaart:#ffffff; --kaart-2:#f1f3f6; --tekst:#16202b; --dof:#606e7f;
+           --rand:#e3e7ec; --veldrand:#868a90; --accent-zacht:#dbebfc; --accent-tekst:#1a6fc4;
+           --fout:#c53030; --ok:#177e43; }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tekst);line-height:1.5;font-size:15px;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  a{color:var(--accent-tekst)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .merk{display:inline-flex;align-items:center;gap:9px;font-weight:650;font-size:18px;
+        letter-spacing:-.3px;color:var(--tekst);text-decoration:none}
+  .merk i{width:10px;height:10px;border-radius:3px;background:var(--accent);display:block}
+  .knop{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;
+        border-radius:9px;font:inherit;font-weight:600;font-size:14.5px;text-decoration:none;cursor:pointer;
+        background:var(--accent);color:var(--op-accent);border:1px solid var(--accent);transition:filter .13s}
+  .knop:hover{filter:brightness(1.1)}
+  .knop.stil{background:var(--kaart);color:var(--tekst);border-color:var(--rand)}
+  .knop.stil:hover{filter:none;background:var(--kaart-2)}
+  body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px}
+  .merk{margin-bottom:24px}
+  .kaart{max-width:440px;width:100%;background:var(--kaart);border:1px solid var(--rand);
+         border-radius:14px;padding:36px 32px;text-align:center}
+  .teken{width:44px;height:44px;border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;
+         justify-content:center;background:color-mix(in srgb,#f5a623 16%,transparent);color:#f5a623}
+  h1{font-size:21px;font-weight:680;letter-spacing:-.3px;margin-bottom:10px}
+  p{color:var(--dof);margin-bottom:24px;font-size:14.5px}
+  .knop{width:100%}
+  @media(max-width:480px){ .kaart{padding:28px 20px} }
 </style>
 </head>
 <body>
+  <span class="merk"><i></i>Stakkx</span>
   <div class="kaart">
+    <div class="teken" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+    </div>
     <h1>Dit abonnement is niet actief</h1>
     <p>De gegevens van dit magazijn staan nog veilig, maar de omgeving is
        tijdelijk niet bereikbaar. Werk het abonnement bij om weer verder te
        kunnen.</p>
     <!-- Vervang dit adres door de echte Stripe-klantportaal-link zodra het
          Stripe-account bestaat, zie docs/stripe-setup.md ("Klantportaal"). -->
-    <a href="mailto:support@stakkx.app">Neem contact op over je abonnement</a>
+    <a class="knop" href="mailto:support@stakkx.app">Neem contact op over je abonnement</a>
   </div>
 </body>
 </html>

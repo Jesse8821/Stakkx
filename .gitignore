@@ -22,3 +22,6 @@ _git-locks/
 
 # de kennisgraaf wordt lokaal opgebouwd en is elke keer anders
 graphify-out/
+
+# tijdelijke bestanden van gedeelde schijven
+.fuse_hidden*
