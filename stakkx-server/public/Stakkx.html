@@ -9515,7 +9515,11 @@ async function tekenUpdate(st){
       regels.push(vertaal("update.beschikbaar", { versie: st.beschikbaar.versie }));
       const n = st.beschikbaar.notities;
       const tekst = n && (n[taalNu] || n.nl);
-      if(tekst){ notities.textContent = tekst; notities.style.display = ""; }
+      /* Lijstjes ("* " of "- ") als bolletjes, `code` zonder de streepjes. */
+      if(tekst){
+        notities.textContent = String(tekst).replace(/^\s*[*-]\s+/gm, "• ").replace(/`([^`]*)`/g, "$1");
+        notities.style.display = "";
+      }
       if(st.magHerstarten){
         knop.textContent = vertaal("update.bijwerkenNaar", { versie: st.beschikbaar.versie });
         knop.dataset.versie = st.beschikbaar.versie;
