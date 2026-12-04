@@ -337,6 +337,11 @@ OFFERTES & FACTUREN
   backup.js            de automatische kopieën
   bestellijst.js       het dagelijkse bestellijst-bestand
   webhook.js           de meldingen naar Teams / Slack / Discord / ntfy.sh
+  updater.js           zelf bijwerken naar een nieuwe versie (hoofdstuk 9)
+  herstel.js           draait een mislukte update terug
+  zip.js               pakt een update uit (geen extra pakket nodig)
+  update-sleutel.pem   publieke sleutel: alleen updates die daarmee kloppen
+                       worden geïnstalleerd
   public\Stakkx.html   het scherm dat de browser laadt
   public\translations.json   alle schermteksten in het Nederlands en Engels
   public\zxing.min.js  leest barcodes als de browser dat zelf niet kan
@@ -344,13 +349,78 @@ OFFERTES & FACTUREN
   data\stakkx.db       ALLE gegevens staan hier in
   data\backups\        de automatische kopieën
   data\bestellijst\    de dagelijkse bestellijst-bestanden
+  data\update.json     hoe de laatste update is verlopen
+  _vorige-versie\      de programmabestanden van vóór de laatste update
   test\                de testsuite  (npm test)
   ontwikkeling\        het oude bouwscript; niet nodig om te draaien
 
 
 -------------------------------------------------------------------------------
-9. DE DATABASE BIJWERKEN
+9. STAKKX BIJWERKEN
 -------------------------------------------------------------------------------
+
+NIEUWE VERSIE INSTALLEREN
+
+De server kijkt zelf, kort na het starten en daarna twee keer per dag, of er
+een nieuwe versie is. Staat er een klaar, dan zie je dat als beheerder bij
+Instellingen > Mijn account > Over deze installatie, met wat er nieuw is.
+In het zwarte venster staat het ook.
+
+Klik op "Bijwerken naar ...". De server dan:
+  1. downloadt de nieuwe versie en controleert de handtekening en het
+     controlegetal — een nep- of kapotte download wordt nooit geïnstalleerd
+  2. maakt een back-up van de database
+  3. vervangt de programmabestanden; de oude gaan naar _vorige-versie\
+  4. start zichzelf opnieuw (dat doet start.bat)
+
+Wie Stakkx open heeft, ziet een paar seconden "Stakkx wordt bijgewerkt" en
+daarna laadt het scherm vanzelf de nieuwe versie. Doe het liefst als er niet
+geboekt wordt.
+
+Wat NOOIT wordt aangeraakt: de map data\ (database, back-ups, instellingen)
+en node_modules\. Installeren gebeurt nooit vanzelf: dat beslist een beheerder.
+
+Twee voorwaarden:
+  - Stakkx moet via start.bat gestart zijn. Die start de server na de update
+    opnieuw. Draait hij anders (bijvoorbeeld met "node server.js"), dan zegt
+    het scherm dat bijwerken zo niet kan.
+  - Het bestand update-sleutel.pem moet in de programmamap staan.
+
+Updates uitzetten:  set STAKKX_UPDATES=uit  (dan kijkt hij niet meer vanzelf)
+Andere updatebron:  set STAKKX_UPDATE_URL=https://.../latest.json
+
+ALS HET MISGAAT
+
+Start de nieuwe versie niet op, dan zet start.bat automatisch de vorige versie
+terug, met de database van het moment vlak voor het herstarten. Er gaat dus
+niets verloren. Bij Mijn account staat daarna dat de update is teruggedraaid.
+
+Met de hand terug naar de vorige versie (ook als de nieuwe wél opstartte):
+
+     node herstel.js --forceer
+
+Let op: dan komt ook de database van vóór de update terug. Wat er sindsdien
+geboekt is, ben je dan kwijt — kijk dus eerst of je dat wilt.
+
+EEN NIEUWE VERSIE UITBRENGEN (voor de ontwikkelaar)
+
+Eenmalig:  node ontwikkeling\release\maak-sleutels.js
+  Maakt het sleutelpaar. De geheime sleutel komt in %USERPROFILE%\.stakkx\
+  en mag NOOIT gedeeld of in git gezet worden — maak er wel een reservekopie
+  van. Kwijt = bestaande installaties vertrouwen geen nieuwe updates meer.
+
+Per versie:
+  1. versienummer ophogen in package.json en STAKKX_VERSIE in
+     public\Stakkx.html
+  2. maak-release.bat (in de projectmap) dubbelklikken: vraagt wat er nieuw is,
+     maakt release\stakkx-<versie>.zip en release\latest.json, en zet ze met
+     de GitHub-cli (gh) op GitHub
+De installaties zien hem dan binnen 12 uur, of meteen via "Nu controleren".
+Let op: de GitHub-repository moet openbaar zijn, anders kunnen de installaties
+de bestanden niet ophalen. Wil je dat niet, zet latest.json en de zip dan
+ergens anders neer en geef dat adres op met STAKKX_UPDATE_URL.
+
+DE DATABASE
 
 Komt er een nieuwe versie van Stakkx, dan werkt de database zichzelf bij bij
 het starten. In het zwarte venster staat dan bijvoorbeeld:
@@ -423,7 +493,7 @@ Hoeveel kan het aan?
 
   npm test
 
-Dat draait de migratie-, database- en servertests (104 stuks). De browsertests
+Dat draait de migratie-, database-, server- en updatetests. De browsertests
 hebben Playwright nodig:
 
   npm install playwright && npx playwright install chromium
@@ -432,6 +502,7 @@ hebben Playwright nodig:
   node test/test-ui.mjs            de gewone bediening (70 tests)
   node test/test-ui-migratie.mjs   overstappen, importeren, back-ups (12)
   node test/test-doorloop.mjs      elk scherm op pc en telefoon (51)
+  node test/test-ui-update.mjs     bijwerken in het scherm (7)
   node test/test-schaal.mjs        2.000 artikelen en 20.000 mutaties
 
 Samen 237 tests. test-doorloop.mjs zet van elk scherm ook een plaatje in

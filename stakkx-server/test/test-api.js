@@ -755,6 +755,19 @@ async function vraag(pad, opties){
     await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
   });
 
+  await test("bijwerken: alleen een beheerder ziet en start het, en nooit buiten start.bat", async () => {
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Mila", pincode:"1357" } });
+    eisGelijk((await rauw("api/update")).status, 403, "medewerker mag niet kijken");
+    eisGelijk((await rauw("api/update/installeer", { method:"POST" })).status, 403, "en zeker niet installeren");
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    const st = await vraag("api/update");
+    eisGelijk(st.huidig, require("../package.json").version);
+    eisGelijk(st.magHerstarten, false, "de test draait niet in de lus van start.bat");
+    const r = await rauw("api/update/installeer", { method:"POST" });
+    eisGelijk(r.status, 409);
+    eis(/start\.bat/.test(r.data.fout), r.data.fout);
+  });
+
   await rapport("Server");
   s.close();
   await db.sluit();

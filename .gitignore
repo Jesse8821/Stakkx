@@ -4,6 +4,7 @@ stakkx-server/data/*.db-wal
 stakkx-server/data/*.db-shm
 stakkx-server/data/backups/
 stakkx-server/data/bestellijst/
+stakkx-server/data/update.json
 stakkx-server/node_modules/
 stakkx-server/package-lock.json
 
@@ -16,9 +17,14 @@ platform/package-lock.json
 platform/data/
 
 # hulpmappen op de magazijncomputer
+stakkx-server/_vorige-versie/
+stakkx-server/_update/
 _to_delete/
 _vorige-versie/
 _git-locks/
 
 # de kennisgraaf wordt lokaal opgebouwd en is elke keer anders
 graphify-out/
+
+# releases worden met maak-release.bat gemaakt en op GitHub gezet, niet in git
+release/

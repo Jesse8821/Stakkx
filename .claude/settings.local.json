@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Recurse -File)",
+      "Bash(Select-Object -First 50 FullName)",
+      "Bash(grep -n \"^/\\\\* ---\\\\|^  /\\\\* ---\\\\|^// ---\\\\|^/\\\\* =\\\\|^// =\" public/Stakkx.html)",
+      "Bash(grep -n \"^function \\\\|^const \\\\|^let \\\\|module.exports\\\\|^/\\\\* ---\" db.js)",
+      "Bash(node -e ' *)",
+      "Bash(node -e \"console.log\\(JSON.stringify\\(require\\('./translations.json'\\)._meta,null,2\\)\\)\")",
+      "Bash(node \"/c/Users/Gebruiker/AppData/Local/Temp/claude/C--Users-Gebruiker-Desktop-Stakkx/c85fdba7-fb2f-4283-bbbc-fd0823e34e9b/scratchpad/vertaal-kassa.js\" translations.json)",
+      "Bash(git -C /c/Users/Gebruiker/Desktop/Stakkx diff --stat)",
+      "Bash(node --check server.js)",
+      "Bash(node --check db.js)",
+      "Bash(npm test *)",
+      "Bash(curl -s http://localhost:3123/api/start)",
+      "Bash(grep -n \"^[A-Z0-9].*$\\\\|^---\\\\|^===\" LEES-MIJ.txt)",
+      "Bash(node test/test-db.js)",
+      "Bash(node test/test-api.js)",
+      "Bash(grep -vE \"Database bijgewerkt|Back-up gemaakt|^$|Stakkx draait|Op deze computer|Voor collega|Gegevens  :|Back-ups  :|Laat dit venster\")",
+      "Bash(node test/test-migratie.js)"
+    ]
+  }
+}

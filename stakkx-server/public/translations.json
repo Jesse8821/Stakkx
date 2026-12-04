@@ -1410,6 +1410,32 @@
       "definitiefLetOp": "Let op: bij Instellingen → Factuurgegevens is nog leeg: {velden}. Een echte factuur heeft deze gegevens nodig. Zorg ook dat je inschrijving bij de KVK en je btw (of KOR) geregeld zijn.",
       "letKvk": "KVK-nummer",
       "letIban": "IBAN"
+    },
+    "update": {
+      "kop": "Updates",
+      "controleren": "Nu controleren",
+      "bezigMetControleren": "Bezig met controleren…",
+      "uit": "Bijwerken staat uit op deze installatie.",
+      "geenSleutel": "Automatisch bijwerken is nog niet ingesteld: er staat geen update-sleutel (update-sleutel.pem) in de programmamap.",
+      "beschikbaar": "Versie {versie} is beschikbaar.",
+      "bijwerkenNaar": "Bijwerken naar {versie}",
+      "geenLus": "Bijwerken kan alleen als Stakkx via start.bat is gestart.",
+      "fout": "Controleren lukte niet: {fout}",
+      "actueel": "Je hebt de nieuwste versie (gecontroleerd {tijd}).",
+      "nietGecontroleerd": "Nog niet gecontroleerd sinds de server is gestart.",
+      "teruggezet": "Let op: de update naar {versie} is mislukt en automatisch teruggedraaid. Er is niets verloren gegaan.",
+      "gelukt": "Bijgewerkt van {van} naar {naar} op {tijd}.",
+      "bezig": "Bezig met bijwerken: {fase}…",
+      "fase_downloaden": "downloaden",
+      "fase_controleren": "controleren",
+      "fase_back-up": "back-up maken",
+      "fase_plaatsen": "bestanden vervangen",
+      "fase_herstarten": "opnieuw starten",
+      "bevestigTitel": "Stakkx bijwerken?",
+      "bevestigTekst": "Stakkx wordt bijgewerkt naar versie {versie}. Er wordt eerst een back-up gemaakt. De server start daarna opnieuw; iedereen die Stakkx open heeft ziet een paar seconden een melding en daarna gaat het vanzelf verder. Doe dit liefst als er niet geboekt wordt.",
+      "schermTitel": "Stakkx wordt bijgewerkt",
+      "schermTekst": "Even geduld — de server start opnieuw met de nieuwe versie. Dit scherm laadt vanzelf opnieuw.",
+      "mislukt": "Het bijwerken is niet gelukt en is teruggedraaid. Stakkx draait weer op de vorige versie."
     }
   },
   "en": {
@@ -2802,6 +2828,32 @@
       "definitiefLetOp": "Note: still empty under Settings → Invoice details: {velden}. A real invoice needs these details. Also make sure your Chamber of Commerce (KVK) registration and VAT (or KOR) are arranged.",
       "letKvk": "KVK number",
       "letIban": "IBAN"
+    },
+    "update": {
+      "kop": "Updates",
+      "controleren": "Check now",
+      "bezigMetControleren": "Checking…",
+      "uit": "Updating is switched off on this installation.",
+      "geenSleutel": "Automatic updates are not set up yet: there is no update key (update-sleutel.pem) in the program folder.",
+      "beschikbaar": "Version {versie} is available.",
+      "bijwerkenNaar": "Update to {versie}",
+      "geenLus": "Updating only works when Stakkx was started with start.bat.",
+      "fout": "Checking failed: {fout}",
+      "actueel": "You have the latest version (checked {tijd}).",
+      "nietGecontroleerd": "Not checked yet since the server started.",
+      "teruggezet": "Note: the update to {versie} failed and was rolled back automatically. Nothing was lost.",
+      "gelukt": "Updated from {van} to {naar} on {tijd}.",
+      "bezig": "Updating: {fase}…",
+      "fase_downloaden": "downloading",
+      "fase_controleren": "verifying",
+      "fase_back-up": "making a backup",
+      "fase_plaatsen": "replacing files",
+      "fase_herstarten": "restarting",
+      "bevestigTitel": "Update Stakkx?",
+      "bevestigTekst": "Stakkx will be updated to version {versie}. A backup is made first. The server then restarts; everyone with Stakkx open sees a message for a few seconds, after which it carries on by itself. Preferably do this when nobody is booking.",
+      "schermTitel": "Stakkx is being updated",
+      "schermTekst": "One moment — the server is restarting with the new version. This screen will reload by itself.",
+      "mislukt": "The update did not succeed and was rolled back. Stakkx is running the previous version again."
     }
   }
 }

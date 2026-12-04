@@ -121,6 +121,20 @@ persoon voegt daarna de collega's toe.
 > `node:crypto`, en de webhook gebruikt de ingebouwde `fetch`. Playwright staat
 > alleen bij `devDependencies` en is uitsluitend voor de tests.
 
+## Bijwerken
+
+Stakkx werkt zichzelf bij. De server kijkt twee keer per dag of er een nieuwe
+release op GitHub staat; een beheerder ziet dat bij *Instellingen › Mijn
+account* en klikt op **Bijwerken**. De server downloadt de zip, controleert de
+Ed25519-handtekening en het sha256-controlegetal, maakt een back-up, vervangt
+de programmabestanden (nooit `data/` of `node_modules/`) en start opnieuw via
+`start.bat`. Start de nieuwe versie niet, dan zet `herstel.js` de vorige versie
+en de database terug.
+
+Een release maken: versienummer ophogen en **`maak-release.bat`** dubbelklikken.
+Eenmalig vooraf: `node stakkx-server/ontwikkeling/release/maak-sleutels.js`.
+Details in hoofdstuk 9 van `LEES-MIJ.txt`.
+
 ## Uitgebreide handleiding
 
 `stakkx-server/LEES-MIJ.txt` is de volledige handleiding voor wie de server
@@ -140,6 +154,9 @@ stakkx-server/
   backup.js            de automatische kopieën
   bestellijst.js       het dagelijkse bestellijst-bestand
   webhook.js           meldingen naar Teams / Slack / Discord / ntfy.sh
+  updater.js           zelf bijwerken: controleren, downloaden, plaatsen
+  herstel.js           een mislukte update terugdraaien
+  zip.js               zip lezen en schrijven zonder pakketten
   public/Stakkx.html   het hele scherm: opmaak, iconen en logica in één bestand
                        (magazijn én kassa)
   public/translations.json  alle schermteksten in het Nederlands en Engels
@@ -179,7 +196,8 @@ bovenaan `public/Stakkx.html`:
 
 ```bash
 npm test            # migraties, database, server en offertes/facturen
-npm run test:browser # de echte browser: bediening, overstap, doorloop, offertes/facturen
+npm test            # ...en het bijwerken (test/test-update.js)
+npm run test:browser # de echte browser: bediening, overstap, doorloop, offertes/facturen, bijwerken
 npm run test:schaal  # 2.000 artikelen en 20.000 mutaties
 ```
 

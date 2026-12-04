@@ -23,12 +23,20 @@ const backup = require("./backup.js");
 const bestellijst = require("./bestellijst.js");
 const webhook = require("./webhook.js");
 const chat = require("./chat.js");
+const updater = require("./updater.js");
 
 const MAP      = __dirname;
 const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
 const DBFILE   = path.join(DATA, "stakkx.db");
 const POORT    = Number(process.env.PORT) || 3000;
 const MAX_BODY = 12 * 1024 * 1024;     // ruim genoeg voor een foto
+
+/* De versie van het programma zelf (niet van de database). Komt uit
+   package.json, zodat er maar één plek is om hem op te hogen. */
+const VERSIE = require("./package.json").version;
+
+/* Wordt in start() ingevuld; zie updater.js. */
+let upd = null;
 
 /* Merkje voor de notitie van een boeking die via de AI-assistent liep (zie
    /api/chat/boeken hieronder). Het scherm herkent dit voorvoegsel en zet er
@@ -119,6 +127,8 @@ function alleenBeheerder(p, m){
   if(p === "/api/webhook/test") return true;
   if(p.startsWith("/api/gebruikers") && m !== "GET") return true;
   if(p.startsWith("/api/api-sleutels")) return true;
+  /* Bijwerken naar een nieuwe versie — ook het bekijken ervan. */
+  if(p === "/api/update" || p.startsWith("/api/update/")) return true;
   /* Echt verwijderen van artikelen is beheerderswerk; archiveren mag iedereen. */
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "DELETE") return true;
   if(p === "/api/artikelen/verwijder") return true;
@@ -171,9 +181,11 @@ function zonderPrijzen(a){
 
 const luisteraars = new Set();
 
-async function meld(){
+/* Elk bericht draagt ook de programmaversie (app). Komt een browser na een
+   update terug en is die anders, dan laadt hij zichzelf opnieuw. */
+async function meld(extra){
   const v = await db.versie();
-  const regel = `data: ${JSON.stringify({ versie: v })}\n\n`;
+  const regel = `data: ${JSON.stringify(Object.assign({ versie: v, app: VERSIE }, extra || {}))}\n\n`;
   for(const res of luisteraars){
     try{ res.write(regel); }catch(e){ luisteraars.delete(res); }
   }
@@ -187,7 +199,7 @@ async function stream(req, res){
     "X-Accel-Buffering": "no"
   });
   res.write("retry: 3000\n\n");
-  res.write(`data: ${JSON.stringify({ versie: await db.versie() })}\n\n`);
+  res.write(`data: ${JSON.stringify({ versie: await db.versie(), app: VERSIE })}\n\n`);
   luisteraars.add(res);
   const klop = setInterval(() => { try{ res.write(": klop\n\n"); }catch(e){} }, 25000);
   req.on("close", () => { clearInterval(klop); luisteraars.delete(res); });
@@ -562,7 +574,7 @@ async function route(req, res, url){
     }
     return stuur(res, 200, st);
   }
-  if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: await db.versie() });
+  if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: await db.versie(), app: VERSIE });
   if(p === "/api/events" && m === "GET")  return stream(req, res);
 
   if(p === "/api/volgende-sku" && m === "GET")
@@ -981,6 +993,30 @@ async function route(req, res, url){
     return stuur(res, 200, { bestand: naam });
   }
 
+  /* --- bijwerken (alleen beheerder, zie alleenBeheerder) --- */
+  if(p === "/api/update" && m === "GET")
+    return stuur(res, 200, upd ? upd.status() : { huidig: VERSIE, uit: true });
+
+  if(p === "/api/update/controleer" && m === "POST"){
+    if(!upd) throw new db.Fout("Bijwerken staat uit op deze installatie.", 409);
+    return stuur(res, 200, await upd.controleer());
+  }
+
+  /* Het installeren loopt op de achtergrond; het scherm vraagt de voortgang
+     op via GET /api/update. Aan het eind stopt de server zichzelf en start
+     start.bat hem opnieuw. */
+  if(p === "/api/update/installeer" && m === "POST"){
+    if(!upd) throw new db.Fout("Bijwerken staat uit op deze installatie.", 409);
+    const s = upd.status();
+    if(s.bezig) throw new db.Fout("Er wordt al bijgewerkt.", 409);
+    if(!s.magHerstarten)
+      throw new db.Fout("Bijwerken kan alleen als Stakkx via start.bat is gestart — die start de server daarna vanzelf opnieuw.", 409);
+    if(!s.beschikbaar) throw new db.Fout("Er is geen nieuwere versie beschikbaar. Controleer eerst op updates.", 409);
+    console.log(`\n  ${wie.naam} werkt Stakkx bij van ${VERSIE} naar ${s.beschikbaar.versie}.`);
+    upd.installeer().catch(e => console.error("  Bijwerken mislukt: " + e.message));
+    return stuur(res, 202, upd.status());
+  }
+
   return stuur(res, 404, { fout: "Onbekend adres." });
 }
 
@@ -996,10 +1032,30 @@ function lanAdres(){
   return "localhost";
 }
 
-async function start(poort){
+async function start(poort, opties){
+  const o = opties || {};
   await db.open(DBFILE);
   backup.plan(DBFILE, DATA);
   bestellijst.plan(DATA);
+
+  /* start.bat zet STAKKX_LUS=1: dan draait de server in een lus die hem na
+     een update (code 42) meteen opnieuw start. Zonder die lus zou bijwerken
+     de server alleen maar stoppen, dus dan mag het niet. */
+  let stop = () => {};
+  upd = updater.maakUpdater({
+    map: MAP, data: DATA, versie: VERSIE,
+    bron: process.env.STAKKX_UPDATE_URL || o.updateBron || undefined,
+    sleutel: o.updateSleutel || undefined,
+    ophalen: o.ophalen || undefined,
+    magHerstarten: o.magHerstarten !== undefined ? o.magHerstarten : process.env.STAKKX_LUS === "1",
+    dbBestand: db.actieveDriver().type === "sqlite" ? DBFILE : null,
+    backup: () => db.actieveDriver().type === "sqlite" ? backup.maak(DBFILE, DATA, "voor-update") : null,
+    herstart: o.herstart || (async () => {
+      await meld({ herstart: true });
+      setTimeout(() => stop(updater.HERSTART_CODE), 300);
+    }),
+    log: m => console.log(m)
+  });
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
@@ -1038,19 +1094,36 @@ async function start(poort){
       console.log("  Deze codes staan ook op het inlogscherm en verdwijnen zodra ze gewijzigd zijn.");
       console.log("");
     }
+    console.log("  Stakkx-versie : " + VERSIE);
+    const vorige = upd.naStart();
+    if(vorige && vorige.fase === "gelukt" && vorige.gestart && Date.now() - Date.parse(vorige.gestart) < 5000){
+      console.log(`  Bijgewerkt van ${vorige.van} naar ${vorige.naar}.`);
+    }else if(vorige && vorige.fase === "teruggezet" && vorige.teruggezet && Date.now() - Date.parse(vorige.teruggezet) < 60000){
+      console.log(`  LET OP — de update naar ${vorige.naar} is mislukt en teruggedraaid.`);
+    }
+    if(o.updatesPlannen !== false && process.env.STAKKX_UPDATES !== "uit" && process.env.STAKKX_LUS === "1") upd.plan();
+    console.log("");
     console.log("  Laat dit venster open staan. Stoppen: Ctrl + C");
     console.log("");
   });
 
-  const stop = () => {
-    console.log("\n  Afsluiten — laatste back-up maken...");
-    try{ backup.maak(DBFILE, DATA, "afsluiten"); }catch(e){}
+  stop = (code) => {
+    const c = typeof code === "number" ? code : 0;
+    console.log(c === updater.HERSTART_CODE
+      ? "\n  Stakkx wordt bijgewerkt — de server start zo opnieuw..."
+      : "\n  Afsluiten — laatste back-up maken...");
+    try{
+      const kopie = backup.maak(DBFILE, DATA, c === updater.HERSTART_CODE ? "voor-herstart" : "afsluiten");
+      /* Bij een update: als de nieuwe versie niet opstart, zet herstel.js deze
+         kopie terug — die is van na de laatste boeking, dus er gaat niets verloren. */
+      if(c === updater.HERSTART_CODE) upd.zetDbKopie(kopie);
+    }catch(e){}
     for(const res of luisteraars){ try{ res.end(); }catch(e){} }
-    server.close(async () => { await db.sluit(); process.exit(0); });
-    setTimeout(() => process.exit(0), 1500).unref();
+    server.close(async () => { await db.sluit(); process.exit(c); });
+    setTimeout(() => process.exit(c), 1500).unref();
   };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+  process.on("SIGINT", () => stop(0));
+  process.on("SIGTERM", () => stop(0));
 
   return server;
 }

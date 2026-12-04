@@ -1,13 +1,13 @@
 {
   "name": "stakkx-server",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "Stakkx magazijnbeheer met kassa — server met SQLite-database, voor meerdere computers tegelijk",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/test-partpicker.js && node test/test-migratie.js && node test/test-db.js && node test/test-api.js && node test/test-documenten.js",
-    "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs && node test/test-doorloop.mjs && node test/test-ui-documenten.mjs && node test/test-ui-rig.mjs",
+    "test": "node test/test-partpicker.js && node test/test-migratie.js && node test/test-db.js && node test/test-api.js && node test/test-documenten.js && node test/test-update.js",
+    "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs && node test/test-doorloop.mjs && node test/test-ui-documenten.mjs && node test/test-ui-rig.mjs && node test/test-ui-update.mjs",
     "test:schaal": "node test/test-schaal.mjs",
     "test:postgres": "node test/test-opslag-postgres.js"
   },

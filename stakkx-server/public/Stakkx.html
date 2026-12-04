@@ -1907,6 +1907,16 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <div class="dt-veld"><div class="l" data-i18n="instellingen.gegevensversie">Gegevensversie</div><div class="w" id="accSchema">—</div></div>
           <div class="dt-veld"><div class="l" data-i18n="instellingen.serverAdres">Adres van deze server</div><div class="w mono" id="accAdres">—</div></div>
         </div>
+        <!-- Bijwerken: alleen voor een beheerder (de server bewaakt dat ook, zie
+             alleenBeheerder() in server.js). Zie tekenUpdate() hieronder. -->
+        <div class="beheer-alleen" id="updBlok" style="max-width:640px;margin-top:14px">
+          <div class="dt-veld"><div class="l" data-i18n="update.kop">Updates</div><div class="w" id="updStatus" style="white-space:pre-line">—</div></div>
+          <div class="hint" id="updNotities" style="white-space:pre-line;margin-top:6px;display:none"></div>
+          <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px">
+            <button class="btn primary" id="btnUpdInstalleer" style="display:none"></button>
+            <button class="btn" id="btnUpdControleer" data-i18n="update.controleren">Nu controleren</button>
+          </div>
+        </div>
         <div class="scheiding" style="max-width:640px;margin-top:20px"><span data-i18n="chat.instellingenKop">Mijn AI-assistent</span></div>
         <p style="color:var(--text-dim);font-size:13.5px;max-width:640px;margin-bottom:14px" data-i18n="chat.instellingenUitleg">
           Koppel je eigen AI-sleutel om met het chatknopje te kunnen praten over je magazijn. Alleen jij ziet en
@@ -3198,7 +3208,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "2.4";
+const STAKKX_VERSIE = "2.5";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -3425,9 +3435,11 @@ function volgWijzigingen(){
     let d = null;
     try{ d = JSON.parse(e.data); }catch(ex){ return; }
     zetVerbinding(true);
+    if(bekijkAppVersie(d)) return;
     if(Number(d.versie) > bekendeVersie) synchroniseer();
   };
   bron.onerror = () => {
+    bijwerkWeg = true;
     zetVerbinding(false);
     startPeilen();          // vangnet zolang het lijntje weg is
   };
@@ -3439,6 +3451,7 @@ function startPeilen(){
   peilTimer = setInterval(async () => {
     try{
       const r = await api("api/versie");
+      if(bekijkAppVersie(r)) return;
       if(Number(r.versie) > bekendeVersie) await synchroniseer();
     }catch(e){ /* blijft proberen */ }
   }, 5000);
@@ -8923,6 +8936,111 @@ function tekenAccount(){
   $("#accSchema").textContent = db.schemaversie
     ? vertaal("account.versieNr", { nr: db.schemaversie }) : "—";
   $("#accAdres").textContent = location.origin;
+  if(beheerder()) tekenUpdate();
+}
+
+/* ---------------- Bijwerken (alleen beheerder) ----------------
+   De server kijkt zelf twee keer per dag of er een nieuwe versie is; hier
+   zie je dat, en start een beheerder het bijwerken. Tijdens het installeren
+   vragen we elke anderhalve seconde de voortgang op. */
+let updPeil = null;
+async function tekenUpdate(st){
+  const status = $("#updStatus");
+  if(!status || !beheerder()) return;
+  if(!st){
+    try{ st = await api("api/update"); }
+    catch(e){ status.textContent = e.message; return; }
+  }
+  const knop = $("#btnUpdInstalleer"), notities = $("#updNotities"), ctrl = $("#btnUpdControleer");
+  knop.style.display = "none";
+  notities.style.display = "none";
+  ctrl.disabled = false;
+  const regels = [];
+  if(st.bezig){
+    regels.push(vertaal("update.bezig", { fase: vertaal("update.fase_" + st.bezig.fase, null, st.bezig.fase) }));
+    ctrl.disabled = true;
+    if(!updPeil) updPeil = setInterval(() => tekenUpdate(), 1500);
+  }else{
+    if(updPeil){ clearInterval(updPeil); updPeil = null; }
+    if(st.uit) regels.push(vertaal("update.uit"));
+    else if(!st.sleutel) regels.push(vertaal("update.geenSleutel"));
+    else if(st.beschikbaar){
+      regels.push(vertaal("update.beschikbaar", { versie: st.beschikbaar.versie }));
+      const n = st.beschikbaar.notities;
+      const tekst = n && (n[taalNu] || n.nl);
+      if(tekst){ notities.textContent = tekst; notities.style.display = ""; }
+      if(st.magHerstarten){
+        knop.textContent = vertaal("update.bijwerkenNaar", { versie: st.beschikbaar.versie });
+        knop.dataset.versie = st.beschikbaar.versie;
+        knop.style.display = "";
+      }else regels.push(vertaal("update.geenLus"));
+    }
+    else if(st.fout) regels.push(vertaal("update.fout", { fout: st.fout }));
+    else if(st.laatsteControle) regels.push(vertaal("update.actueel", { tijd: datumTijd(st.laatsteControle) }));
+    else regels.push(vertaal("update.nietGecontroleerd"));
+    if(st.beschikbaar && st.fout) regels.push(vertaal("update.fout", { fout: st.fout }));
+    const vg = st.vorige;
+    const recent = vg && vg.tijd && Date.now() - Date.parse(vg.tijd) < 7 * 864e5;
+    if(recent && vg.fase === "teruggezet")
+      regels.push(vertaal("update.teruggezet", { versie: vg.naar }));
+    else if(recent && vg.fase === "gelukt")
+      regels.push(vertaal("update.gelukt", { van: vg.van, naar: vg.naar, tijd: datumTijd(vg.tijd) }));
+  }
+  status.textContent = regels.join("\n");
+}
+
+$("#btnUpdControleer").addEventListener("click", async () => {
+  const ctrl = $("#btnUpdControleer");
+  ctrl.disabled = true;
+  $("#updStatus").textContent = vertaal("update.bezigMetControleren");
+  try{ tekenUpdate(await api("api/update/controleer", { method:"POST" })); }
+  catch(e){ meldFout(e); tekenUpdate(); }
+});
+
+$("#btnUpdInstalleer").addEventListener("click", () => {
+  const versie = $("#btnUpdInstalleer").dataset.versie || "";
+  bevestig(vertaal("update.bevestigTitel"), vertaal("update.bevestigTekst", { versie }), async () => {
+    try{ tekenUpdate(await api("api/update/installeer", { method:"POST" })); }
+    catch(e){ meldFout(e); tekenUpdate(); }
+  });
+});
+
+/* ---------------- Bijwerken: wat iedereen ziet ----------------
+   Elk bericht van de server draagt de programmaversie. Na een update komt
+   de verbinding terug met een andere versie: dan het scherm herladen, zodat
+   niemand met een oude app tegen een nieuwe server praat. */
+let appVersie = "";
+let bijwerkWeg = false;      // is de verbinding sinds het bijwerkscherm weggeweest?
+
+function toonBijwerkScherm(){
+  if($("#bijwerkScherm")) return;
+  bijwerkWeg = false;
+  const el = document.createElement("div");
+  el.id = "bijwerkScherm";
+  el.setAttribute("role", "alertdialog");
+  el.setAttribute("aria-live", "assertive");
+  el.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;" +
+    "background:rgba(0,0,0,.55);padding:20px";
+  el.innerHTML = `<div style="background:var(--surface);color:var(--text);border:1px solid var(--border);
+      border-radius:var(--radius);box-shadow:var(--sch-3);padding:26px 28px;max-width:380px;text-align:center">
+    <div style="font-size:17px;font-weight:650;margin-bottom:8px">${esc(vertaal("update.schermTitel"))}</div>
+    <div style="color:var(--text-dim);font-size:13.5px;line-height:1.55">${esc(vertaal("update.schermTekst"))}</div>
+  </div>`;
+  document.body.appendChild(el);
+}
+
+function bekijkAppVersie(d){
+  if(!d) return false;
+  if(d.herstart) toonBijwerkScherm();
+  if(!d.app) return false;
+  if(!appVersie){ appVersie = d.app; return false; }
+  if(d.app !== appVersie){ location.reload(); return true; }
+  /* Zelfde versie terug na een herstart: de update is teruggedraaid. */
+  if(bijwerkWeg && $("#bijwerkScherm")){
+    $("#bijwerkScherm").remove();
+    toast(vertaal("update.mislukt"), "err", 9000);
+  }
+  return false;
 }
 
 $("#btnUitloggen").addEventListener("click", () => {

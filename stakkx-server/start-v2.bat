@@ -70,12 +70,41 @@ echo  Stoppen: Gebruik Ctrl + C in dit venster.
 echo  =============================================================
 echo.
 
-:: Opent de browser
-start /b cmd /c "timeout /t 3 >nul & start http://localhost:3000/Stakkx-v2.html"
+:: Opent de browser (niet als dit venster net na een update opnieuw is gestart)
+if not "%STAKKX_HERSTART%"=="1" start /b cmd /c "timeout /t 3 >nul & start http://localhost:3000/Stakkx-v2.html"
+set "STAKKX_HERSTART="
+
+:: Vertelt de server dat hij in deze lus draait: dan mag hij zichzelf bijwerken.
+set STAKKX_LUS=1
 
 :RUN_SERVER
 :: Start de server. Bij Ctrl+C sluit de server af.
 node server.js
+set "CODE=!errorlevel!"
+
+:: Code 42 = de server heeft zichzelf bijgewerkt en wil opnieuw starten.
+:: Nieuwe .bat-bestanden komen als .nieuw binnen, want Windows leest een
+:: batchbestand tijdens het uitvoeren regel voor regel; die worden hier
+:: omgewisseld. Alles binnen de haakjes is al ingelezen, dus dat kan veilig.
+if "!CODE!"=="42" (
+    for %%F in (*.bat.nieuw) do if /I not "%%~nF"=="%~nx0" ( copy /y "%%F" "%%~nF" >nul & del "%%F" )
+    if exist "%~nx0.nieuw" (
+        echo  [+] Bijgewerkt - Stakkx start opnieuw in een nieuw venster...
+        set STAKKX_HERSTART=1
+        copy /y "%~nx0.nieuw" "%~nx0" >nul & del "%~nx0.nieuw" & start "Stakkx" "%~f0" & exit
+    )
+    echo.
+    echo  [+] Bijgewerkt - de server start opnieuw...
+    echo.
+    goto RUN_SERVER
+)
+
+:: Gestopt met een fout? Was er net bijgewerkt, dan zet herstel.js de vorige
+:: versie en de database van vlak voor de update terug en starten we opnieuw.
+if not "!CODE!"=="0" (
+    node herstel.js
+    if not errorlevel 1 goto RUN_SERVER
+)
 
 :: Als je bij 'Terminate batch job' op 'N' drukt, gaat het script hier verder.
 echo.
