@@ -1,0 +1,16 @@
+{
+  "name": "stakkx-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Control plane voor de Stakkx-SaaS: tenant-register, Stripe-koppeling en reverse proxy naar de losse Stakkx-processen per klant.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "stripe": "^17.4.0"
+  }
+}

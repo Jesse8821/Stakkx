@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stakkx — prijzen</title>
+<style>
+  :root{
+    --achtergrond:#0f1115; --kaart:#171e26; --tekst:#e7ebef; --dof:#9aa4af;
+    --rand:#2a333d; --accent:#3b9eff;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --achtergrond:#f6f7f9; --kaart:#ffffff; --tekst:#1a1f26; --dof:#5b6672; --rand:#e1e5ea; }
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--achtergrond);color:var(--tekst);
+       font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;line-height:1.5;}
+  header{max-width:960px;margin:0 auto;padding:64px 24px 24px;text-align:center;}
+  header h1{font-size:2rem;margin:0 0 8px;}
+  header p{color:var(--dof);margin:0;}
+  .let-op{max-width:640px;margin:16px auto 0;padding:10px 16px;border:1px dashed var(--rand);
+          border-radius:8px;font-size:.85rem;color:var(--dof);text-align:center;}
+  .plannen{max-width:960px;margin:32px auto;padding:0 24px;display:grid;gap:20px;
+           grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}
+  .plan{background:var(--kaart);border:1px solid var(--rand);border-radius:14px;padding:28px 24px;
+        display:flex;flex-direction:column;gap:14px;}
+  .plan.aanbevolen{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
+  .plan h2{margin:0;font-size:1.15rem;}
+  .prijs{font-size:2rem;font-weight:700;}
+  .prijs span{font-size:.95rem;font-weight:400;color:var(--dof);}
+  .plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;color:var(--dof);}
+  .plan li:before{content:"✓ ";color:var(--accent);}
+  .knop{margin-top:auto;display:block;text-align:center;padding:12px;border-radius:8px;
+        background:var(--accent);color:#fff;text-decoration:none;font-weight:600;}
+  footer{max-width:960px;margin:0 auto;padding:24px;text-align:center;color:var(--dof);font-size:.85rem;}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Eén prijs per magazijn, geen verrassingen</h1>
+    <p>Voorraad, kassa en historie in één abonnement. Maandelijks opzegbaar.</p>
+    <div class="let-op">
+      Concept-prijzen — nog te bevestigen voordat dit live gaat.
+      Zie <code>docs/stripe-setup.md</code>.
+    </div>
+  </header>
+
+  <div class="plannen">
+    <div class="plan">
+      <h2>Starter</h2>
+      <div class="prijs">€29 <span>/ maand</span></div>
+      <ul>
+        <li>1 magazijn, tot 3 gebruikers</li>
+        <li>Voorraad, boeken, historie</li>
+        <li>Kassa</li>
+        <li>Dagelijkse back-up</li>
+      </ul>
+      <a class="knop" href="/aanmelden?plan=starter">Kies Starter</a>
+    </div>
+    <div class="plan aanbevolen">
+      <h2>Team</h2>
+      <div class="prijs">€59 <span>/ maand</span></div>
+      <ul>
+        <li>1 magazijn, tot 10 gebruikers</li>
+        <li>Alles van Starter</li>
+        <li>Webhook-meldingen (Teams/Slack/Discord)</li>
+        <li>Grafieken en besteladvies</li>
+      </ul>
+      <a class="knop" href="/aanmelden?plan=team">Kies Team</a>
+    </div>
+    <div class="plan">
+      <h2>Onderneming</h2>
+      <div class="prijs">Op maat</div>
+      <ul>
+        <li>Meerdere vestigingen (5+)</li>
+        <li>Onbeperkt gebruikers</li>
+        <li>Prioriteit-support + SLA</li>
+      </ul>
+      <a class="knop" href="/aanmelden?plan=onderneming">Neem contact op</a>
+    </div>
+  </div>
+
+  <footer>Stakkx — magazijnbeheer met een kassa erin.</footer>
+</body>
+</html>

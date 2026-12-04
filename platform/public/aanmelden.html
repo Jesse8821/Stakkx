@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stakkx — aanmelden</title>
+<style>
+  :root{
+    --achtergrond:#0f1115; --kaart:#171e26; --tekst:#e7ebef; --dof:#9aa4af;
+    --rand:#2a333d; --accent:#3b9eff; --fout:#e5484d;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --achtergrond:#f6f7f9; --kaart:#ffffff; --tekst:#1a1f26; --dof:#5b6672; --rand:#e1e5ea; }
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--achtergrond);color:var(--tekst);min-height:100vh;
+       display:flex;align-items:center;justify-content:center;
+       font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;}
+  form{background:var(--kaart);border:1px solid var(--rand);border-radius:14px;
+       padding:32px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px;}
+  h1{margin:0 0 4px;font-size:1.3rem;}
+  label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--dof);}
+  input,select{padding:10px;border-radius:8px;border:1px solid var(--rand);
+               background:transparent;color:var(--tekst);font-size:1rem;}
+  .subdomein-rij{display:flex;align-items:center;gap:6px;}
+  .subdomein-rij span{color:var(--dof);font-size:.9rem;white-space:nowrap;}
+  button{padding:12px;border:none;border-radius:8px;background:var(--accent);color:#fff;
+         font-weight:600;font-size:1rem;cursor:pointer;}
+  button:disabled{opacity:.6;cursor:default;}
+  .melding{font-size:.9rem;color:var(--fout);min-height:1.2em;}
+  .info{font-size:.85rem;color:var(--dof);text-align:center;}
+</style>
+</head>
+<body>
+  <form id="form">
+    <h1>Stakkx aanmelden</h1>
+    <div id="statusmelding" class="info"></div>
+    <label>Bedrijfsnaam
+      <input name="bedrijfsnaam" required maxlength="80">
+    </label>
+    <label>E-mailadres
+      <input name="email" type="email" required maxlength="120">
+    </label>
+    <label>Subdomein
+      <div class="subdomein-rij">
+        <input name="subdomein" required maxlength="32" pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]" placeholder="mijnbedrijf">
+        <span id="basisdomein-label">.stakkx.app</span>
+      </div>
+    </label>
+    <label>Plan
+      <select name="plan" id="plan-select">
+        <option value="starter">Starter — €29/mnd</option>
+        <option value="team">Team — €59/mnd</option>
+        <option value="onderneming">Onderneming — op maat</option>
+      </select>
+    </label>
+    <div class="melding" id="melding"></div>
+    <button type="submit" id="knop">Doorgaan naar betalen</button>
+    <div class="info">Je wordt doorgestuurd naar Stripe om het abonnement te starten.</div>
+  </form>
+
+<script>
+(function(){
+  const zoek = new URLSearchParams(location.search);
+  const status = zoek.get("status");
+  const statusEl = document.getElementById("statusmelding");
+  if(status === "gelukt"){
+    const naar = zoek.get("naar");
+    statusEl.textContent = "Betaling gelukt! Je omgeving wordt klaargezet, dat duurt meestal maar een paar seconden.";
+    if(naar) setTimeout(() => { location.href = naar; }, 4000);
+  }else if(status === "geannuleerd"){
+    statusEl.textContent = "Betaling geannuleerd — probeer het opnieuw wanneer je wilt.";
+  }
+  const plan = zoek.get("plan");
+  if(plan) document.getElementById("plan-select").value = plan;
+
+  const form = document.getElementById("form");
+  const melding = document.getElementById("melding");
+  const knop = document.getElementById("knop");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    melding.textContent = "";
+    knop.disabled = true;
+    knop.textContent = "Bezig...";
+    const v = Object.fromEntries(new FormData(form).entries());
+    try{
+      const r = await fetch("/api/aanmelden", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v)
+      });
+      const data = await r.json();
+      if(!r.ok){ melding.textContent = data.fout || "Aanmelden lukte niet."; return; }
+      location.href = data.checkoutUrl;
+    }catch(e){
+      melding.textContent = "Kon geen verbinding maken. Probeer het nog eens.";
+    }finally{
+      knop.disabled = false;
+      knop.textContent = "Doorgaan naar betalen";
+    }
+  });
+})();
+</script>
+</body>
+</html>

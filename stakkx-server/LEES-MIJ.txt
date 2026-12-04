@@ -185,8 +185,8 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 -------------------------------------------------------------------------------
 
 Linksboven in het menu staat een schakelaar met twee helften: Magazijn en
-Kassa. Klik je op Kassa, dan wisselt het hele menu mee en krijg je twee
-schermen: Afrekenen en Verkopen. Klik je terug op Magazijn, dan sta je weer
+Kassa. Klik je op Kassa, dan wisselt het hele menu mee en krijg je drie
+schermen: Afrekenen, Verkopen en Offertes & facturen. Klik je terug op Magazijn, dan sta je weer
 waar je gebleven was.
 
 AFREKENEN
@@ -230,6 +230,52 @@ WIE ERBIJ MAG
   Beheerders en medewerkers. Wie de rol "alleen boeken" heeft ziet geen
   prijzen en dus ook geen kassa: de schakelaar staat er niet, en de server
   weigert de adressen ook als iemand ze rechtstreeks probeert.
+
+OFFERTES & FACTUREN
+  Het derde scherm onder Kassa. Bovenin de knoppen "+ Offerte" en
+  "+ Factuur", daaronder vier tellers: wat er openstaat, wat te laat is, de
+  open offertes en het aantal conceptfacturen. Met Alles / Offertes /
+  Facturen, de statuslijst en het zoekvak vind je een document terug.
+
+  Een document maken: kies de klant uit de lijst met Bedrijven (of maak er
+  met + meteen een bij), en vul de regels. Typ in het omschrijvingsvak en
+  kies een artikel uit de lijst die verschijnt: naam, eenheid, verkoopprijs
+  en btw komen er dan alvast in. Een regel hoeft geen artikel te zijn —
+  "1,5 uur montage" mag ook. Aantallen mogen een komma hebben, per regel
+  kan er een korting in procenten op, en het totaal rekent onderaan mee.
+
+  Een offerte krijgt meteen een nummer (O2026-0001). Daarna: "Markeer als
+  verzonden", "Afgewezen", of "Factuur maken" — dan staat er een
+  conceptfactuur klaar met dezelfde klant en regels.
+
+  Een factuur blijft concept tot je op "Definitief maken" drukt. Pas dan
+  krijgt hij een nummer (F2026-0001), en vanaf dat moment kan hij niet meer
+  veranderen of weg: zo hoort een factuurnummer doorlopend te zijn, zonder
+  gaten. Klopt er iets niet, gebruik dan "Crediteren": er komt een
+  creditnota bij met hetzelfde bedrag in min, in dezelfde nummerreeks.
+
+  Voorraad afboeken kies je per factuur, met het vinkje onder de regels.
+  Het gebeurt bij het definitief maken, alleen voor regels met een artikel,
+  en in de historie staat dan "Factuur F2026-0001". Ligt er te weinig, dan
+  gebeurt er niets en zegt de melding welk artikel. Een creditnota boekt
+  het weer terug.
+
+  Betaald? Klik op "Markeer als betaald". Een factuur waarvan de
+  vervaldatum voorbij is en die nog open staat, kleurt rood als "Te laat".
+
+  Afdrukken / PDF geeft een net A4-vel met je logo en gegevens. Kies in het
+  afdrukvenster "Opslaan als PDF" om hem te bewaren; de bestandsnaam staat
+  al goed. "Mailen" opent je mailprogramma met de klant, een onderwerp en
+  een nette tekst. Een bijlage kan er op die manier niet automatisch in
+  (daar zijn mailservergegevens voor nodig), dus sleep de PDF er zelf in.
+
+  Je eigen gegevens voor op het vel — adres, KVK, btw-nummer, IBAN,
+  telefoon, e-mail, betaaltermijn, hoe lang een offerte geldig is en een
+  vaste tekst onderaan — staan bij Instellingen > Personalisatie >
+  Factuurgegevens. Het logo is hetzelfde als op de kassabon.
+
+  Wie erbij mag: beheerders en medewerkers, net als de kassa. Een bedrijf
+  waar offertes of facturen op staan kan niet meer weg uit de lijst.
 
 
 -------------------------------------------------------------------------------

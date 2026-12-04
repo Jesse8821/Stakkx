@@ -720,6 +720,41 @@ async function vraag(pad, opties){
     await vraag("api/mijn-ai", { method:"DELETE" });
   });
 
+  await test("offerte → factuur → definitief → betaald via de API", async () => {
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    const b = (await vraag("api/bedrijven", { method:"POST", body:{ naam:"Klant API BV", email:"a@b.nl" } })).bedrijf;
+    const o = (await vraag("api/documenten", { method:"POST", body:{ soort:"offerte", bedrijfId:b.id,
+      regels:[{ omschrijving:"Werk", aantal:2, prijs:"50", btw:21 }] } })).document;
+    eis(/^O\d{4}-\d{4}$/.test(o.nr), "offertenummer");
+    eisGelijk(o.totaal, 121);
+    eisGelijk((await vraag(`api/documenten/${o.id}/verzonden`, { method:"POST", body:{} })).document.status, "verzonden");
+    const f = (await vraag(`api/documenten/${o.id}/factuur`, { method:"POST", body:{} })).factuur;
+    eisGelijk(f.nr, "");
+    const d = (await vraag(`api/documenten/${f.id}/definitief`, { method:"POST", body:{} })).document;
+    eis(/^F\d{4}-\d{4}$/.test(d.nr), "factuurnummer");
+    const lijst = await vraag("api/documenten?soort=facturen");
+    eis(lijst.documenten.some(x => x.id === d.id), "staat in het overzicht");
+    eisGelijk(lijst.totalen.openstaand, 121);
+    eisGelijk((await vraag(`api/documenten/${d.id}/betaald`, { method:"POST" })).document.status, "betaald");
+    eisGelijk((await rauw(`api/documenten/${d.id}`, { method:"DELETE" })).status, 409, "definitief kan niet weg");
+    const c = await vraag(`api/documenten/${d.id}/crediteren`, { method:"POST", body:{} });
+    eisGelijk(c.creditnota.totaal, -121);
+  });
+
+  await test("een boeker komt niet bij offertes en facturen, een medewerker wel", async () => {
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Bram", pincode:"4322" } });
+    eisGelijk((await rauw("api/documenten")).status, 403, "lijst is dicht voor een boeker");
+    eisGelijk((await rauw("api/documenten", { method:"POST", body:{ soort:"offerte" } })).status, 403, "aanmaken ook");
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+    await vraag("api/gebruikers", { method:"POST", body:{ naam:"Mila", pincode:"1357", rol:"medewerker" } });
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Mila", pincode:"1357" } });
+    eisGelijk((await rauw("api/documenten")).status, 200, "medewerker mag kijken");
+    const n = await rauw("api/documenten", { method:"POST", body:{ soort:"factuur", regels:[] } });
+    eisGelijk(n.status, 200, "en een concept maken");
+    eisGelijk((await rauw(`api/documenten/${n.data.document.id}`, { method:"DELETE" })).status, 200, "en weggooien");
+    await vraag("api/inloggen", { method:"POST", body:{ naam:"Jesse", pincode:"1234" } });
+  });
+
   await rapport("Server");
   s.close();
   await db.sluit();

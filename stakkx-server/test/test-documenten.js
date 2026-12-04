@@ -1,0 +1,208 @@
+"use strict";
+/* Tests op offertes, facturen en creditnota's (db.js). */
+process.removeAllListeners("warning");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { test, eis, eisGelijk, eisFout, rapport } = require("./hulp.js");
+const db = require("../db.js");
+
+const map = fs.mkdtempSync(path.join(os.tmpdir(), "sf-doc-"));
+const basis = (v) => Object.assign({ sku:"A-1", naam:"Doos", aantal:0, min:0, eenheid:"stuks" }, v);
+
+async function draai(){
+  await db.open(path.join(map, "test.db"));
+
+  const kabel = (await db.nieuwArtikel(basis({ sku:"SF-1", naam:"Kabel", aantal:10, verkoop:"5", btw:21 }), "Jesse")).artikel;
+  const boek  = (await db.nieuwArtikel(basis({ sku:"SF-2", naam:"Handboek", aantal:3, verkoop:"20", btw:9 }), "Jesse")).artikel;
+  const klant = await db.nieuwBedrijf({ naam:"Bouwbedrijf Jansen", adres:"Dorpsstraat 1, 6137 AA Sittard",
+                                        email:"inkoop@jansen.nl", btwNummer:"NL001234567B01" });
+
+  let offerte;
+  await test("een offerte krijgt meteen een nummer en rekent de btw per tarief", async () => {
+    offerte = await db.nieuwDocument({ soort:"offerte", bedrijfId: klant.id, datum:"2026-12-01", regels:[
+      { artikelId: kabel.id, aantal: 4, prijs: 5, btw: 21 },
+      { artikelId: boek.id,  aantal: 1, prijs: 20, btw: 9 },
+      { omschrijving: "Montage", aantal: "1,5", eenheid: "uur", prijs: "45", btw: 21, korting: 10 }
+    ]}, "Jesse");
+    eis(/^O2026-0001$/.test(offerte.nr), "nummer O2026-0001, kreeg " + offerte.nr);
+    eisGelijk(offerte.status, "concept");
+    eisGelijk(offerte.vervaldatum, "2026-12-31", "30 dagen geldig");
+    eisGelijk(offerte.regels[0].omschrijving, "Kabel", "omschrijving komt uit het artikel");
+    eisGelijk(offerte.regels[2].regel, 60.75, "1,5 × 45 − 10%");
+    eisGelijk(offerte.subtotaal, 100.75);
+    // 21%: (20 + 60,75) = 80,75 → 16,96 · 9%: 20 → 1,80
+    eisGelijk(offerte.btw, 18.76);
+    eisGelijk(offerte.totaal, 119.51);
+    eisGelijk(offerte.btwRegels.map(b => b.tarief), [9, 21]);
+    eisGelijk(offerte.bedrijfNaam, "Bouwbedrijf Jansen", "klant als momentopname");
+  });
+
+  await test("een regel zonder omschrijving of met een gek aantal wordt geweigerd", async () => {
+    await eisFout(() => db.nieuwDocument({ soort:"offerte", regels:[{ aantal:1, prijs:1 }] }), "omschrijving");
+    await eisFout(() => db.nieuwDocument({ soort:"offerte", regels:[{ omschrijving:"x", aantal:0, prijs:1 }] }), "aantal");
+    await eisFout(() => db.nieuwDocument({ soort:"offerte", regels:[{ omschrijving:"x", aantal:1, prijs:"abc" }] }), "prijs");
+    await eisFout(() => db.nieuwDocument({ soort:"bon" }), "offerte of factuur");
+  });
+
+  await test("een offerte bewerken, op verzonden zetten en weer bewerken mag", async () => {
+    const o2 = await db.wijzigDocument(offerte.id, { bedrijfId: klant.id, datum:"2026-12-01",
+      referentie:"Project schuur", regels: offerte.regels.map(r => Object.assign({}, r)) });
+    eisGelijk(o2.referentie, "Project schuur");
+    const o3 = await db.markeerVerzonden(offerte.id);
+    eisGelijk(o3.status, "verzonden");
+    eis(o3.verzondenTijd, "verzendtijd staat erop");
+  });
+
+  let factuur;
+  await test("offerte omzetten geeft een conceptfactuur zonder nummer met dezelfde regels", async () => {
+    const r = await db.offerteNaarFactuur(offerte.id, { door:"Jesse" });
+    factuur = r.factuur;
+    eisGelijk(factuur.soort, "factuur");
+    eisGelijk(factuur.nr, "", "concept heeft nog geen nummer");
+    eisGelijk(factuur.regels.length, 3);
+    eisGelijk(factuur.totaal, offerte.totaal);
+    eis(factuur.voorraadAfboeken, "met artikelen staat afboeken standaard aan");
+    eisGelijk(r.offerte.status, "geaccepteerd");
+    eisGelijk(r.offerte.factuurId, factuur.id);
+    await eisFout(() => db.offerteNaarFactuur(offerte.id, {}), "al een factuur");
+    await eisFout(() => db.wijzigDocument(offerte.id, { regels: [] }), "ligt vast");
+  });
+
+  await test("definitief maken met te weinig voorraad doet niets", async () => {
+    const regels = factuur.regels.map(r => Object.assign({}, r));
+    regels[1].aantal = 5;   // er liggen maar 3 handboeken
+    await db.wijzigDocument(factuur.id, Object.assign({}, factuur, { regels }));
+    await eisFout(() => db.maakDefinitief(factuur.id, "Jesse"), "Handboek");
+    eisGelijk((await db.artikel(kabel.id)).aantal, 10, "kabel niet half afgeboekt");
+    eisGelijk((await db.document(factuur.id)).nr, "", "en er is geen nummer verbruikt");
+  });
+
+  await test("definitief maken geeft een nummer en boekt de voorraad af", async () => {
+    const regels = factuur.regels.map(r => Object.assign({}, r));
+    regels[1].aantal = 1;
+    await db.wijzigDocument(factuur.id, Object.assign({}, factuur, { regels }));
+    const r = await db.maakDefinitief(factuur.id, "Jesse");
+    eisGelijk(r.document.nr, "F" + r.document.datum.slice(0,4) + "-0001");
+    eisGelijk(r.document.status, "open");
+    eis(r.document.afgeboekt, "afgeboekt");
+    eisGelijk(r.mutaties.length, 2, "twee artikelen, montage is geen artikel");
+    eisGelijk((await db.artikel(kabel.id)).aantal, 6);
+    eisGelijk((await db.artikel(boek.id)).aantal, 2);
+    eis(r.mutaties[0].notitie.includes(r.document.nr), "de mutatie noemt het factuurnummer");
+    factuur = r.document;
+  });
+
+  await test("een definitieve factuur kan niet meer veranderen of weg", async () => {
+    await eisFout(() => db.wijzigDocument(factuur.id, factuur), "creditnota");
+    await eisFout(() => db.verwijderDocument(factuur.id), "administratie");
+    await eisFout(() => db.maakDefinitief(factuur.id), "al definitief");
+  });
+
+  await test("betaald afvinken en weer terugzetten", async () => {
+    eisGelijk((await db.documentTotalen()).openstaand, factuur.totaal);
+    eisGelijk((await db.zetDocumentBetaald(factuur.id, true, "Jesse")).status, "betaald");
+    eisGelijk((await db.documentTotalen()).openstaand, 0);
+    eisGelijk((await db.zetDocumentBetaald(factuur.id, false)).status, "open");
+    await eisFout(() => db.zetDocumentBetaald(offerte.id, true), "offerte");
+  });
+
+  await test("crediteren maakt een creditnota in de factuurreeks en boekt terug", async () => {
+    const r = await db.crediteer(factuur.id, { door:"Jesse" });
+    eisGelijk(r.creditnota.soort, "creditnota");
+    eis(/^F\d{4}-0002$/.test(r.creditnota.nr), "volgend factuurnummer, kreeg " + r.creditnota.nr);
+    eisGelijk(r.creditnota.totaal, -factuur.totaal);
+    eisGelijk(r.factuur.status, "gecrediteerd");
+    eisGelijk((await db.artikel(kabel.id)).aantal, 10, "kabel terug");
+    eisGelijk((await db.artikel(boek.id)).aantal, 3, "handboek terug");
+    await eisFout(() => db.crediteer(factuur.id, {}), "al gecrediteerd");
+    await eisFout(() => db.verwijderDocument(r.creditnota.id), "administratie");
+  });
+
+  await test("een factuur zonder voorraad afboeken laat de voorraad met rust", async () => {
+    const f = await db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, voorraadAfboeken:false,
+      regels:[{ artikelId: kabel.id, aantal: 50, prijs: 5, btw: 21 }] }, "Jesse");
+    const r = await db.maakDefinitief(f.id, "Jesse");
+    eisGelijk(r.mutaties.length, 0);
+    eisGelijk((await db.artikel(kabel.id)).aantal, 10);
+    eis(!r.document.afgeboekt, "niet afgeboekt");
+  });
+
+  await test("een factuur zonder klant kan geen nummer krijgen", async () => {
+    const f = await db.nieuwDocument({ soort:"factuur", regels:[{ omschrijving:"x", aantal:1, prijs:1 }] });
+    await eisFout(() => db.maakDefinitief(f.id), "voor wie");
+    eis(await db.verwijderDocument(f.id), "een concept mag weg");
+  });
+
+  await test("een conceptfactuur uit een offerte weggooien geeft de offerte weer vrij", async () => {
+    const o = await db.nieuwDocument({ soort:"offerte", bedrijfId: klant.id, regels:[{ omschrijving:"Advies", aantal:1, prijs:100 }] });
+    const r = await db.offerteNaarFactuur(o.id, {});
+    eis(!r.factuur.voorraadAfboeken, "zonder artikelen staat afboeken uit");
+    await db.verwijderDocument(r.factuur.id);
+    eisGelijk((await db.document(o.id)).factuurId, null);
+  });
+
+  await test("een bedrijf met offertes of facturen kan niet weg", async () =>
+    eisFout(() => db.verwijderBedrijf(klant.id), "offerte"));
+
+  await test("het adres op een definitieve factuur verandert niet mee met het bedrijf", async () => {
+    await db.wijzigBedrijf(klant.id, Object.assign({}, klant, { adres:"Nieuwe weg 9" }));
+    eisGelijk((await db.document(factuur.id)).bedrijfAdres, "Dorpsstraat 1, 6137 AA Sittard");
+  });
+
+  await test("de te laat-markering volgt uit de vervaldatum", async () => {
+    const f = await db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, datum:"2025-01-01", vervaldatum:"2025-01-15",
+      regels:[{ omschrijving:"Oud werk", aantal:1, prijs:10 }] });
+    const d = (await db.maakDefinitief(f.id)).document;
+    eis(d.teLaat, "te laat");
+    eis(/^F2025-0001$/.test(d.nr), "nummer volgt het jaar van de factuurdatum, kreeg " + d.nr);
+    eis((await db.documentTotalen()).nTeLaat >= 1, "telt mee bij te laat");
+  });
+
+  await test("een verwijderd artikel laat de regel als tekstregel staan", async () => {
+    const a = (await db.nieuwArtikel(basis({ sku:"SF-9", naam:"Proefstuk" }))).artikel;
+    const o = await db.nieuwDocument({ soort:"offerte", regels:[{ artikelId:a.id, aantal:1, prijs:1 }] });
+    await db.verwijderArtikelen([a.id]);
+    const na = await db.document(o.id);
+    eisGelijk(na.regels[0].artikelId, null);
+    eisGelijk(na.regels[0].omschrijving, "Proefstuk");
+    await db.wijzigDocument(o.id, na);   // en bewerken lukt dan nog steeds
+  });
+
+  await test("back-up en terugzetten houden offertes en facturen en de nummering heel", async () => {
+    const voor = await db.documenten({});
+    const b = await db.backupJson({ metFotos:false });
+    eisGelijk(b.documenten.length, voor.length);
+    await db.importeerBackup(JSON.parse(JSON.stringify(b)));
+    const na = await db.documenten({});
+    eisGelijk(na.length, voor.length);
+    eisGelijk(na.map(d => d.nr).sort(), voor.map(d => d.nr).sort());
+    const f = await db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, regels:[{ omschrijving:"x", aantal:1, prijs:1 }] });
+    const nr = (await db.maakDefinitief(f.id)).document.nr;
+    eis(!voor.some(d => d.nr === nr), "nieuw nummer botst niet na terugzetten: " + nr);
+  });
+
+  await test("een oudere back-up zonder documenten laat ze staan", async () => {
+    const n = (await db.documenten({})).length;
+    const b = await db.backupJson({ metFotos:false });
+    delete b.documenten;
+    await db.importeerBackup(b);
+    eisGelijk((await db.documenten({})).length, n);
+  });
+
+  await test("instellingen voor facturen worden bewaard", async () => {
+    const i = await db.inst();
+    const w = await db.zetInst(Object.assign({}, i, { bedrijfIban:"nl91 abna 0417 1643 00", factuurTermijn: 30, factuurVoet:"Graag binnen 30 dagen." }));
+    eisGelijk(w.bedrijfIban, "NL91 ABNA 0417 1643 00");
+    eisGelijk(w.factuurTermijn, 30);
+    const f = await db.nieuwDocument({ soort:"factuur", datum:"2026-12-01", regels:[] });
+    eisGelijk(f.vervaldatum, "2026-12-31");
+    const w2 = await db.zetInst(Object.assign({}, w, { factuurTermijn: 0 }));
+    eisGelijk(w2.factuurTermijn, 0, "direct betalen (0 dagen) mag ook");
+  });
+
+  await db.sluit();
+  rapport("Offertes en facturen");
+}
+
+draai().catch(e => { console.error(e); process.exit(1); });

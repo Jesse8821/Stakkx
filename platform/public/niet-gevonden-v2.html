@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stakkx — niet gevonden</title>
+<style>
+  :root{
+    --bg:#0f1419; --kaart:#151b22; --kaart-2:#1c242d; --tekst:#e8edf2; --dof:#8b9aa9;
+    --rand:#232c36; --veldrand:#6e767e; --accent:#3b9eff; --op-accent:#04121f;
+    --accent-zacht:#1c4a7a; --accent-tekst:#3b9eff; --fout:#ff5c5c; --ok:#2ecc71;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f5f6f8; --kaart:#ffffff; --kaart-2:#f1f3f6; --tekst:#16202b; --dof:#606e7f;
+           --rand:#e3e7ec; --veldrand:#868a90; --accent-zacht:#dbebfc; --accent-tekst:#1a6fc4;
+           --fout:#c53030; --ok:#177e43; }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tekst);line-height:1.5;font-size:15px;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  a{color:var(--accent-tekst)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .merk{display:inline-flex;align-items:center;gap:9px;font-weight:650;font-size:18px;
+        letter-spacing:-.3px;color:var(--tekst);text-decoration:none}
+  .merk i{width:10px;height:10px;border-radius:3px;background:var(--accent);display:block}
+  .knop{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;
+        border-radius:9px;font:inherit;font-weight:600;font-size:14.5px;text-decoration:none;cursor:pointer;
+        background:var(--accent);color:var(--op-accent);border:1px solid var(--accent);transition:filter .13s}
+  .knop:hover{filter:brightness(1.1)}
+  .knop.stil{background:var(--kaart);color:var(--tekst);border-color:var(--rand)}
+  .knop.stil:hover{filter:none;background:var(--kaart-2)}
+  body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       padding:32px 16px;text-align:center}
+  .merk{margin-bottom:28px}
+  .code{font-size:13px;font-weight:650;color:var(--accent-tekst);margin-bottom:8px}
+  h1{font-size:24px;font-weight:680;letter-spacing:-.4px;margin-bottom:10px}
+  p{color:var(--dof);margin-bottom:24px;max-width:380px}
+</style>
+</head>
+<body>
+  <a class="merk" href="/"><i></i>Stakkx</a>
+  <div class="code">404</div>
+  <h1>Deze omgeving bestaat niet</h1>
+  <p>Controleer het adres, of bekijk de prijzen.</p>
+  <a class="knop stil" href="/">Bekijk de prijzen</a>
+</body>
+</html>

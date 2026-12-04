@@ -57,7 +57,15 @@ const STD_INST = {
   /* Eigen gegevens voor op de factuur bij een zakelijke aankoop. */
   bedrijfAdres: "",
   bedrijfKvk: "",
-  bedrijfBtw: ""
+  bedrijfBtw: "",
+  /* Voor offertes en facturen (A4). */
+  bedrijfIban: "",
+  bedrijfEmail: "",
+  bedrijfTelefoon: "",
+  factuurTermijn: 14,      // dagen tot de vervaldatum
+  offerteGeldig: 30,       // dagen dat een offerte geldig is
+  factuurVoet: "",         // tekst onderaan elke factuur, bv. betaalinstructie
+  offerteVoet: ""          // tekst onderaan elke offerte, bv. voorwaarden
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -532,8 +540,11 @@ async function verwijderArtikelen(ids){
       }
     }
     const st = db.prepare("DELETE FROM artikelen WHERE id = ?");
+    /* Staat het artikel op een offerte of factuur, dan blijft die regel staan
+       als losse tekstregel — de omschrijving en prijs zitten er al in. */
+    const los = db.prepare("UPDATE documentregels SET artikel_id = NULL WHERE artikel_id = ?");
     let n = 0;
-    for(const id of lijst){ n += st.run(id).changes; }
+    for(const id of lijst){ los.run(id); n += st.run(id).changes; }
     bumpVersie();
     return n;
   });
@@ -660,13 +671,15 @@ function rijNaarBedrijf(r){
     email: r.email || "", telefoon: r.telefoon || "", adres: r.adres || "",
     kvkNummer: r.kvkNummer || "", btwNummer: r.btwNummer || "", notitie: r.notitie || "",
     aangemaakt: r.aangemaakt || "",
-    verkopen: r.n === undefined ? undefined : Number(r.n) || 0
+    verkopen: r.n === undefined ? undefined : Number(r.n) || 0,
+    documenten: r.nd === undefined ? undefined : Number(r.nd) || 0
   };
 }
 
 async function bedrijven(){
   return db.prepare(
-    `SELECT b.*, (SELECT count(*) FROM verkopen v WHERE v.bedrijf_id = b.id) n
+    `SELECT b.*, (SELECT count(*) FROM verkopen v WHERE v.bedrijf_id = b.id) n,
+            (SELECT count(*) FROM documenten d WHERE d.bedrijf_id = b.id) nd
      FROM bedrijven b ORDER BY lower(b.naam)`).all().map(rijNaarBedrijf);
 }
 
@@ -731,6 +744,10 @@ async function verwijderBedrijf(id){
     if(n > 0)
       throw new Fout(`Er ${n === 1 ? "hangt 1 verkoop" : `hangen ${n} verkopen`} aan ${b.naam}. ` +
                      `Dat bedrijf kan niet meer weg.`, 409);
+    const nd = db.prepare("SELECT count(*) n FROM documenten WHERE bedrijf_id = ?").get(b.id).n;
+    if(nd > 0)
+      throw new Fout(`Er ${nd === 1 ? "staat 1 offerte of factuur" : `staan ${nd} offertes en facturen`} ` +
+                     `op naam van ${b.naam}. Dat bedrijf kan niet meer weg.`, 409);
     db.prepare("DELETE FROM bedrijven WHERE id = ?").run(b.id);
     bumpVersie();
     return await bedrijven();
@@ -1596,6 +1613,610 @@ async function zetVerkoopBetaald(id, betaald, door){
   });
 }
 
+/* ---------------- Offertes en facturen ----------------
+   Eén tabel voor drie soorten: offerte, factuur en creditnota. Ze delen
+   dezelfde vorm (klant, regels, bedragen) en een offerte wordt met één klik
+   een factuur.
+
+   Een paar keuzes die het gedrag verklaren:
+
+   - **Een factuur krijgt pas een nummer als hij definitief wordt.** Een
+     factuurnummer moet doorlopend zijn, zonder gaten. Zolang hij concept is
+     mag je hem bewerken en weggooien; daarna niet meer. Een fout in een
+     definitieve factuur herstel je met een creditnota, net als op papier.
+   - **Een offerte krijgt meteen een nummer.** Daar is een gat geen probleem,
+     en de klant kan er meteen naar verwijzen.
+   - **Anders dan op de kassa mag je hier zelf de prijs invullen.** Een offerte
+     gaat juist over een afgesproken prijs, en een regel hoeft geen artikel te
+     zijn ("2 uur montage"). Het artikel vult alleen de prijs alvast in.
+   - **Voorraad afboeken is een keuze per factuur.** Gebeurt alleen bij het
+     definitief maken, en een creditnota boekt het dan ook weer terug.
+   - **De klantgegevens zijn een momentopname**, net als de prijzen op een
+     kassabon. Verandert het adres van het bedrijf, dan blijft een verstuurde
+     factuur kloppen. Een concept volgt het bedrijf nog wel. */
+
+const DOC_SOORTEN = ["offerte", "factuur", "creditnota"];
+const DOC_STATUS = {
+  offerte:    ["concept", "verzonden", "geaccepteerd", "afgewezen"],
+  factuur:    ["concept", "open", "betaald", "gecrediteerd"],
+  creditnota: ["open", "betaald"]
+};
+const DOC_STD = { factuurTermijn: 14, offerteGeldig: 30 };
+
+/* Vandaag als JJJJ-MM-DD, in de tijd van de computer waar de server op
+   draait — niet in UTC, anders is het tussen middernacht en twee uur 's
+   nachts nog gisteren. */
+function vandaag(d){
+  const x = d || new Date();
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+function plusDagen(dag, n){
+  const d = new Date(dag + "T12:00:00");
+  d.setDate(d.getDate() + (Number(n) || 0));
+  return vandaag(d);
+}
+function datumStrikt(waarde, veld, omschrijving){
+  const s = tekst(waarde).trim();
+  if(!s) return "";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(new Date(s + "T12:00:00")))
+    throw new Fout(`${omschrijving} is geen geldige datum.`, 400, veld);
+  return s;
+}
+
+/* Een getal met hoogstens twee decimalen: aantallen mogen hier een komma
+   hebben (1,5 uur werk), bedragen mogen negatief zijn (inruil, korting als
+   aparte regel). */
+function getalStrikt(waarde, veld, omschrijving, { min, max, leegIs } = {}){
+  if(waarde === "" || waarde === null || waarde === undefined){
+    if(leegIs !== undefined) return leegIs;
+    throw new Fout(`Vul ${omschrijving.toLowerCase()} in.`, 400, veld);
+  }
+  const t = String(waarde).trim().replace(/[€\s]/g, "").replace(",", ".");
+  const n = Number(t);
+  if(t === "" || !Number.isFinite(n))
+    throw new Fout(`${omschrijving} moet een getal zijn.`, 400, veld);
+  if(min !== undefined && n < min)
+    throw new Fout(`${omschrijving} moet minstens ${min} zijn.`, 400, veld);
+  if(max !== undefined && n > max)
+    throw new Fout(`${omschrijving} mag hoogstens ${max} zijn.`, 400, veld);
+  return Math.round(n * 100) / 100;
+}
+
+/* Bedragen in hele centen, net als op de kassa. De btw wordt per tarief over
+   het totaal van dat tarief berekend — zo staat het ook op de factuur, en zo
+   rekent de Belastingdienst. Een regel kan negatief zijn (creditnota). */
+function rekenDocument(regels){
+  let exclCent = 0;
+  const perTarief = new Map();
+  for(const r of regels){
+    const rc = naarCent(r.regel);
+    exclCent += rc;
+    perTarief.set(r.btw, (perTarief.get(r.btw) || 0) + rc);
+  }
+  let btwCent = 0;
+  const btwRegels = [];
+  for(const [tarief, grondslag] of [...perTarief.entries()].sort((a, b) => a[0] - b[0])){
+    const b = rondAf(grondslag * tarief / 100);
+    btwCent += b;
+    btwRegels.push({ tarief, grondslag: uitCent(grondslag), btw: uitCent(b) });
+  }
+  return { subtotaal: uitCent(exclCent), btw: uitCent(btwCent),
+           totaal: uitCent(exclCent + btwCent), btwRegels };
+}
+
+function regelBedrag(aantal, prijs, korting){
+  return uitCent(rondAf(naarCent(prijs) * aantal * (100 - korting) / 100));
+}
+
+function rijNaarDocregel(r){
+  return { id: r.id, artikelId: r.artikel_id || null, sku: r.sku || "",
+           omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid || "",
+           prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw,
+           regel: Number(r.regel) };
+}
+
+/* "Te laat" en "verlopen" zijn geen opgeslagen status maar volgen uit de
+   datum: anders zou er elke nacht iets moeten draaien om ze bij te werken. */
+function rijNaarDocument(r, regels){
+  const dag = vandaag();
+  const teLaat = (r.soort === "factuur" && r.status === "open" && r.vervaldatum && r.vervaldatum < dag);
+  const verlopen = (r.soort === "offerte" && ["concept", "verzonden"].includes(r.status) &&
+                    r.vervaldatum && r.vervaldatum < dag);
+  const regelLijst = regels || [];
+  return {
+    id: r.id, soort: r.soort, nr: r.nr || "", status: r.status,
+    datum: r.datum, vervaldatum: r.vervaldatum, referentie: r.referentie || "",
+    bedrijfId: r.bedrijf_id || null, bedrijfNaam: r.bedrijf_naam || "",
+    bedrijfContact: r.bedrijf_contact || "", bedrijfAdres: r.bedrijf_adres || "",
+    bedrijfEmail: r.bedrijf_email || "", bedrijfKvk: r.bedrijf_kvk || "",
+    bedrijfBtw: r.bedrijf_btw || "",
+    voorraadAfboeken: !!r.voorraad_afboeken, afgeboekt: !!r.afgeboekt,
+    subtotaal: Number(r.subtotaal), btw: Number(r.btw), totaal: Number(r.totaal),
+    btwRegels: rekenDocument(regelLijst).btwRegels,
+    opmerking: r.opmerking || "",
+    vanOfferte: r.van_offerte || null, factuurId: r.factuur_id || null, creditVan: r.credit_van || null,
+    aangemaakt: r.aangemaakt, aangemaaktDoor: r.aangemaakt_door, gewijzigd: r.gewijzigd || "",
+    definitiefTijd: r.definitief_tijd || null, verzondenTijd: r.verzonden_tijd || null,
+    betaaldTijd: r.betaald_tijd || null, betaaldDoor: r.betaald_door || null,
+    teLaat: !!teLaat, verlopen: !!verlopen,
+    regels: regelLijst
+  };
+}
+
+function docRegelsBij(ids){
+  const kaart = new Map();
+  for(let i = 0; i < ids.length; i += 500){
+    const deel = ids.slice(i, i + 500);
+    db.prepare(`SELECT * FROM documentregels WHERE document_id IN (${deel.map(() => "?").join(",")})
+                ORDER BY positie, id`).all(...deel)
+      .forEach(r => {
+        if(!kaart.has(r.document_id)) kaart.set(r.document_id, []);
+        kaart.get(r.document_id).push(rijNaarDocregel(r));
+      });
+  }
+  return kaart;
+}
+
+async function documenten({ soort, status, bedrijfId, limiet } = {}){
+  const waar = [], waarden = [];
+  if(soort){
+    /* "factuur" in het overzicht laat ook de creditnota's zien: die horen in
+       dezelfde nummerreeks en in hetzelfde rijtje openstaande bedragen. */
+    if(soort === "facturen"){ waar.push("soort IN ('factuur','creditnota')"); }
+    else { waar.push("soort = ?"); waarden.push(tekst(soort)); }
+  }
+  if(status){ waar.push("status = ?"); waarden.push(tekst(status)); }
+  if(bedrijfId){ waar.push("bedrijf_id = ?"); waarden.push(tekst(bedrijfId)); }
+  const l = Math.min(Math.max(geheel(limiet) || 1000, 1), 100000);
+  const rijen = db.prepare(
+    `SELECT * FROM documenten ${waar.length ? "WHERE " + waar.join(" AND ") : ""}
+     ORDER BY datum DESC, aangemaakt DESC, id DESC LIMIT ?`).all(...waarden, l);
+  const kaart = docRegelsBij(rijen.map(r => r.id));
+  return rijen.map(r => rijNaarDocument(r, kaart.get(r.id) || []));
+}
+
+async function document_(id){
+  const r = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+  if(!r) return null;
+  return rijNaarDocument(r, docRegelsBij([r.id]).get(r.id) || []);
+}
+
+/* De tellers bovenaan het overzicht. Bewust in de database en niet in het
+   scherm: de lijst kan afgekapt zijn, deze telling niet. */
+async function documentTotalen(){
+  const dag = vandaag();
+  const t = db.prepare(
+    `SELECT
+       coalesce(sum(CASE WHEN soort IN ('factuur','creditnota') AND status = 'open' THEN totaal ELSE 0 END),0) openstaand,
+       coalesce(sum(CASE WHEN soort IN ('factuur','creditnota') AND status = 'open' THEN 1 ELSE 0 END),0) nOpen,
+       coalesce(sum(CASE WHEN soort = 'factuur' AND status = 'open' AND vervaldatum <> '' AND vervaldatum < ? THEN totaal ELSE 0 END),0) teLaat,
+       coalesce(sum(CASE WHEN soort = 'factuur' AND status = 'open' AND vervaldatum <> '' AND vervaldatum < ? THEN 1 ELSE 0 END),0) nTeLaat,
+       coalesce(sum(CASE WHEN soort = 'offerte' AND status IN ('concept','verzonden') THEN totaal ELSE 0 END),0) offertesOpen,
+       coalesce(sum(CASE WHEN soort = 'offerte' AND status IN ('concept','verzonden') THEN 1 ELSE 0 END),0) nOffertes,
+       coalesce(sum(CASE WHEN soort = 'factuur' AND status = 'concept' THEN 1 ELSE 0 END),0) nConcept
+     FROM documenten`).get(dag, dag);
+  return {
+    openstaand: cent(t.openstaand), nOpen: Number(t.nOpen) || 0,
+    teLaat: cent(t.teLaat), nTeLaat: Number(t.nTeLaat) || 0,
+    offertesOpen: cent(t.offertesOpen), nOffertes: Number(t.nOffertes) || 0,
+    nConcept: Number(t.nConcept) || 0
+  };
+}
+
+/* Volgnummer per soort en per jaar: F2026-0001, O2026-0001. Een creditnota
+   loopt mee in de factuurreeks — zo hoort het in de administratie. */
+function volgendDocNr(soort, dag){
+  const letter = soort === "offerte" ? "O" : "F";
+  const jaar = String(dag || vandaag()).slice(0, 4);
+  const sleutel = `docnr.${letter}.${jaar}`;
+  let n = (Number(meta(sleutel)) || 0) + 1;
+  /* Vangnet: na het terugzetten van een back-up kan de teller achterlopen
+     op wat er al staat. Dan schuiven we door tot een vrij nummer. */
+  const bezet = db.prepare("SELECT 1 FROM documenten WHERE nr = ?");
+  while(bezet.get(`${letter}${jaar}-${String(n).padStart(4, "0")}`)) n++;
+  zetMeta(sleutel, n);
+  return `${letter}${jaar}-${String(n).padStart(4, "0")}`;
+}
+
+/* De regels uit het verzoek controleren en narekenen. Een artikel is
+   optioneel; staat het er wel bij, dan moet het bestaan. */
+function documentRegels(lijst){
+  const regels = Array.isArray(lijst) ? lijst : [];
+  if(regels.length > 200) throw new Fout("Een document kan hoogstens 200 regels hebben.", 400, "regels");
+  return regels.map((r, i) => {
+    const nr = i + 1;
+    const artikelId = tekst(r && r.artikelId).trim();
+    let a = null;
+    if(artikelId){
+      a = db.prepare("SELECT id, sku, naam, eenheid FROM artikelen WHERE id = ?").get(artikelId);
+      if(!a) throw new Fout(`Het artikel op regel ${nr} bestaat niet meer.`, 400, "regels");
+    }
+    const omschrijving = tekstStrikt(r.omschrijving || (a ? a.naam : ""), "regels",
+                                     `de omschrijving op regel ${nr}`, 300, true);
+    const aantal = getalStrikt(r.aantal, "regels", `Het aantal op regel ${nr}`, { min: 0.01, max: 1000000 });
+    const prijs = getalStrikt(r.prijs, "regels", `De prijs op regel ${nr}`, { min: -10000000, max: 10000000 });
+    const korting = getalStrikt(r.korting, "regels", `De korting op regel ${nr}`, { min: 0, max: 100, leegIs: 0 });
+    const btw = btwVan(r.btw);
+    return {
+      artikelId: a ? a.id : null, sku: a ? a.sku : "",
+      omschrijving, aantal,
+      eenheid: tekstStrikt(r.eenheid !== undefined ? r.eenheid : (a ? a.eenheid : ""), "regels",
+                           `de eenheid op regel ${nr}`, 20, false),
+      prijs, korting, btw, regel: regelBedrag(aantal, prijs, korting)
+    };
+  });
+}
+
+function schrijfRegels(docId, regels){
+  db.prepare("DELETE FROM documentregels WHERE document_id = ?").run(docId);
+  const inR = db.prepare(`INSERT INTO documentregels
+    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
+  regels.forEach((r, i) => inR.run(uid(), docId, i + 1, r.artikelId, r.sku, r.omschrijving,
+                                   r.aantal, r.eenheid, r.prijs, r.korting, r.btw, r.regel));
+  const t = rekenDocument(regels);
+  db.prepare("UPDATE documenten SET subtotaal=?, btw=?, totaal=? WHERE id=?")
+    .run(t.subtotaal, t.btw, t.totaal, docId);
+}
+
+/* Bedrijfsgegevens als momentopname op het document zetten. */
+function zetKlant(docId, b){
+  db.prepare(`UPDATE documenten SET bedrijf_id=?, bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?,
+              bedrijf_email=?, bedrijf_kvk=?, bedrijf_btw=? WHERE id=?`)
+    .run(b ? b.id : null, b ? b.naam : "", b ? b.contactpersoon : "", b ? b.adres : "",
+         b ? b.email : "", b ? b.kvkNummer : "", b ? b.btwNummer : "", docId);
+}
+
+async function zoekBedrijf(id){
+  const s = tekst(id).trim();
+  if(!s) return null;
+  const b = await bedrijf(s);
+  if(!b) throw new Fout("Dat bedrijf bestaat niet (meer).", 400, "bedrijf");
+  return b;
+}
+
+async function standaardTermijn(soort){
+  const i = await inst();
+  return soort === "offerte"
+    ? (Number(i.offerteGeldig) > 0 ? Number(i.offerteGeldig) : DOC_STD.offerteGeldig)
+    : (Number(i.factuurTermijn) >= 0 && i.factuurTermijn !== "" ? Number(i.factuurTermijn) : DOC_STD.factuurTermijn);
+}
+
+async function nieuwDocument(v, door){
+  const soort = tekst(v && v.soort);
+  if(soort !== "offerte" && soort !== "factuur")
+    throw new Fout("Kies offerte of factuur.", 400, "soort");
+  const b = await zoekBedrijf(v.bedrijfId);
+  const regels = documentRegels(v.regels);
+  const dag = datumStrikt(v.datum, "datum", "De datum") || vandaag();
+  const verval = datumStrikt(v.vervaldatum, "vervaldatum", "De vervaldatum") ||
+                 plusDagen(dag, await standaardTermijn(soort));
+  if(verval < dag) throw new Fout("De vervaldatum ligt vóór de datum van het document.", 400, "vervaldatum");
+  return transactie(async () => {
+    const id = uid(), tijd = nu();
+    const nr = soort === "offerte" ? volgendDocNr("offerte", dag) : "";
+    db.prepare(`INSERT INTO documenten
+      (id,soort,nr,status,datum,vervaldatum,referentie,voorraad_afboeken,opmerking,
+       van_offerte,aangemaakt,aangemaakt_door,gewijzigd)
+      VALUES(?,?,?,'concept',?,?,?,?,?,?,?,?,?)`)
+      .run(id, soort, nr, dag, verval,
+           tekstStrikt(v.referentie, "referentie", "de referentie", 120, false),
+           soort === "factuur" && v.voorraadAfboeken ? 1 : 0,
+           tekstStrikt(v.opmerking, "opmerking", "de opmerking", 2000, false),
+           null, tijd, tekst(door) || "—", tijd);
+    zetKlant(id, b);
+    schrijfRegels(id, regels);
+    bumpVersie();
+    return await document_(id);
+  });
+}
+
+/* Bewerken kan zolang er nog niets vastligt: een conceptfactuur, of een
+   offerte die nog niet geaccepteerd of afgewezen is. */
+function magBewerken(d){
+  return (d.soort === "factuur" && d.status === "concept") ||
+         (d.soort === "offerte" && ["concept", "verzonden"].includes(d.status) && !d.factuur_id);
+}
+
+async function wijzigDocument(id, v){
+  const huidig = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+  if(!huidig) throw new Fout("Dit document bestaat niet (meer).", 404);
+  if(!magBewerken(huidig))
+    throw new Fout(huidig.soort === "offerte"
+      ? "Deze offerte ligt vast en kan niet meer bewerkt worden."
+      : "Een definitieve factuur kan niet meer veranderen. Maak een creditnota als er iets niet klopt.", 409);
+  const b = await zoekBedrijf(v.bedrijfId);
+  const regels = documentRegels(v.regels);
+  const dag = datumStrikt(v.datum, "datum", "De datum") || huidig.datum || vandaag();
+  const verval = datumStrikt(v.vervaldatum, "vervaldatum", "De vervaldatum") ||
+                 plusDagen(dag, await standaardTermijn(huidig.soort));
+  if(verval < dag) throw new Fout("De vervaldatum ligt vóór de datum van het document.", 400, "vervaldatum");
+  return transactie(async () => {
+    db.prepare(`UPDATE documenten SET datum=?, vervaldatum=?, referentie=?, voorraad_afboeken=?,
+                opmerking=?, gewijzigd=? WHERE id=?`)
+      .run(dag, verval,
+           tekstStrikt(v.referentie, "referentie", "de referentie", 120, false),
+           huidig.soort === "factuur" && v.voorraadAfboeken ? 1 : 0,
+           tekstStrikt(v.opmerking, "opmerking", "de opmerking", 2000, false),
+           nu(), huidig.id);
+    zetKlant(huidig.id, b);
+    schrijfRegels(huidig.id, regels);
+    bumpVersie();
+    return await document_(huidig.id);
+  });
+}
+
+/* Weggooien kan alleen als het nergens in de administratie meetelt: een
+   conceptfactuur (die heeft nog geen nummer), of een offerte die nog geen
+   factuur is geworden. */
+async function verwijderDocument(id){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort === "factuur" && d.status !== "concept")
+      throw new Fout("Een definitieve factuur kan niet weg — die hoort bij de administratie. " +
+                     "Maak een creditnota om hem ongedaan te maken.", 409);
+    if(d.soort === "creditnota")
+      throw new Fout("Een creditnota kan niet weg — die hoort bij de administratie.", 409);
+    if(d.soort === "offerte" && d.factuur_id)
+      throw new Fout("Van deze offerte is al een factuur gemaakt; hij kan niet meer weg.", 409);
+    db.prepare("DELETE FROM documentregels WHERE document_id = ?").run(d.id);
+    db.prepare("DELETE FROM documenten WHERE id = ?").run(d.id);
+    /* Was dit een conceptfactuur uit een offerte, dan mag die offerte weer
+       opnieuw omgezet worden. */
+    if(d.van_offerte) db.prepare("UPDATE documenten SET factuur_id = NULL WHERE id = ? AND factuur_id = ?")
+                        .run(d.van_offerte, d.id);
+    bumpVersie();
+    return true;
+  });
+}
+
+/* Een factuur definitief maken: nummer erop, klantgegevens vastzetten, en —
+   als dat gekozen is — de voorraad afboeken. Alles of niets: ligt er van één
+   artikel te weinig, dan gebeurt er niets en zegt de melding welk artikel. */
+async function maakDefinitief(id, door){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort !== "factuur") throw new Fout("Alleen een factuur kan definitief gemaakt worden.", 409);
+    if(d.status !== "concept") throw new Fout("Deze factuur is al definitief.", 409);
+    if(!d.bedrijf_id && !d.bedrijf_naam)
+      throw new Fout("Kies eerst voor wie de factuur is.", 400, "bedrijf");
+    const regels = db.prepare("SELECT * FROM documentregels WHERE document_id = ? ORDER BY positie").all(d.id);
+    if(!regels.length) throw new Fout("Er staat nog niets op de factuur.", 400, "regels");
+
+    /* Het bedrijf opnieuw ophalen: het concept kan dagen hebben gelegen. */
+    if(d.bedrijf_id){
+      const b = await bedrijf(d.bedrijf_id);
+      if(b) zetKlant(d.id, b);
+    }
+
+    const wie = tekst(door) || "—";
+    const mutaties = [];
+    const dag = d.datum || vandaag();
+    const nr = volgendDocNr("factuur", dag);
+    if(d.voorraad_afboeken){
+      const nodig = new Map();
+      for(const r of regels){
+        if(!r.artikel_id) continue;
+        if(!Number.isInteger(Number(r.aantal)))
+          throw new Fout(`"${r.omschrijving}" heeft een aantal met een komma. Voorraad gaat in hele stuks — ` +
+                         `pas het aantal aan of zet "voorraad afboeken" uit.`, 400, "regels");
+        nodig.set(r.artikel_id, (nodig.get(r.artikel_id) || 0) + Number(r.aantal));
+      }
+      for(const [artId, n] of nodig){
+        const a = db.prepare("SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?").get(artId);
+        if(!a) throw new Fout("Een artikel op de factuur bestaat niet meer.", 409, "regels");
+        if(a.gearchiveerd)
+          throw new Fout(`"${a.naam}" is gearchiveerd. Zet het terug of zet "voorraad afboeken" uit.`, 409, "regels");
+        if(n > a.aantal)
+          throw new Fout(`Er ${a.aantal === 1 ? "ligt" : "liggen"} maar ${a.aantal} ${a.eenheid || "stuks"} ` +
+                         `van "${a.naam}" (nodig: ${n}). Boek eerst in, of zet "voorraad afboeken" uit.`, 409, "regels");
+      }
+      for(const [artId, n] of nodig){
+        const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
+        mutaties.push(boekVoorBon(a, "uit", n, wie, `Factuur ${nr}`));
+      }
+    }
+    const tijd = nu();
+    db.prepare(`UPDATE documenten SET nr=?, status='open', datum=?, afgeboekt=?, definitief_tijd=?, gewijzigd=?
+                WHERE id=?`)
+      .run(nr, dag, mutaties.length ? 1 : 0, tijd, tijd, d.id);
+    bumpVersie();
+    return { document: await document_(d.id), mutaties };
+  });
+}
+
+/* Status van een offerte zetten: verzonden, geaccepteerd, afgewezen, of terug
+   naar concept. Een offerte waar al een factuur van is gemaakt ligt vast. */
+async function zetOfferteStatus(id, status){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort !== "offerte") throw new Fout("Alleen bij een offerte kies je zelf de status.", 409);
+    if(!DOC_STATUS.offerte.includes(status)) throw new Fout("Onbekende status.", 400, "status");
+    if(d.factuur_id) throw new Fout("Van deze offerte is al een factuur gemaakt.", 409);
+    if(status !== "concept" && !d.bedrijf_id && !d.bedrijf_naam)
+      throw new Fout("Kies eerst voor wie de offerte is.", 400, "bedrijf");
+    const tijd = nu();
+    db.prepare(`UPDATE documenten SET status=?, gewijzigd=?,
+                verzonden_tijd = CASE WHEN ? = 'verzonden' AND verzonden_tijd IS NULL THEN ? ELSE verzonden_tijd END
+                WHERE id=?`).run(status, tijd, status, tijd, d.id);
+    bumpVersie();
+    return await document_(d.id);
+  });
+}
+
+/* Bijhouden dat een document de deur uit is (gemaild of afgedrukt).
+   Een conceptofferte gaat daarmee meteen op "verzonden". */
+async function markeerVerzonden(id){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort === "factuur" && d.status === "concept")
+      throw new Fout("Maak de factuur eerst definitief; een concept heeft nog geen nummer.", 409);
+    const tijd = nu();
+    db.prepare("UPDATE documenten SET verzonden_tijd = coalesce(verzonden_tijd, ?) WHERE id = ?").run(tijd, d.id);
+    if(d.soort === "offerte" && d.status === "concept" && !d.factuur_id)
+      db.prepare("UPDATE documenten SET status = 'verzonden', gewijzigd = ? WHERE id = ?").run(tijd, d.id);
+    bumpVersie();
+    return await document_(d.id);
+  });
+}
+
+/* Van een offerte een conceptfactuur maken met dezelfde klant en regels.
+   De offerte gaat op "geaccepteerd" en onthoudt welke factuur erbij hoort. */
+async function offerteNaarFactuur(id, { voorraadAfboeken, door } = {}){
+  return transactie(async () => {
+    const o = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!o) throw new Fout("Deze offerte bestaat niet (meer).", 404);
+    if(o.soort !== "offerte") throw new Fout("Alleen een offerte kan een factuur worden.", 409);
+    if(o.factuur_id) throw new Fout("Van deze offerte is al een factuur gemaakt.", 409);
+    if(o.status === "afgewezen")
+      throw new Fout("Deze offerte is afgewezen. Zet hem eerst terug als je er toch een factuur van wilt maken.", 409);
+    const regels = db.prepare("SELECT * FROM documentregels WHERE document_id = ? ORDER BY positie").all(o.id);
+    const nieuw = uid(), tijd = nu(), dag = vandaag();
+    const termijn = await standaardTermijn("factuur");
+    /* Een artikel kan sinds de offerte verwijderd zijn; de regel blijft dan
+       staan als losse tekstregel. */
+    const bestaat = db.prepare("SELECT 1 FROM artikelen WHERE id = ?");
+    const metArtikel = regels.some(r => r.artikel_id && bestaat.get(r.artikel_id));
+    db.prepare(`INSERT INTO documenten
+      (id,soort,nr,status,datum,vervaldatum,referentie,voorraad_afboeken,opmerking,
+       van_offerte,aangemaakt,aangemaakt_door,gewijzigd)
+      VALUES(?,'factuur','','concept',?,?,?,?,?,?,?,?,?)`)
+      .run(nieuw, dag, plusDagen(dag, termijn),
+           o.referentie || o.nr,
+           (voorraadAfboeken === undefined ? metArtikel : !!voorraadAfboeken) ? 1 : 0,
+           o.opmerking || "", o.id, tijd, tekst(door) || "—", tijd);
+    const b = o.bedrijf_id ? await bedrijf(o.bedrijf_id) : null;
+    if(b) zetKlant(nieuw, b);
+    else db.prepare(`UPDATE documenten SET bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?, bedrijf_email=?,
+                     bedrijf_kvk=?, bedrijf_btw=? WHERE id=?`)
+           .run(o.bedrijf_naam, o.bedrijf_contact, o.bedrijf_adres, o.bedrijf_email, o.bedrijf_kvk, o.bedrijf_btw, nieuw);
+    schrijfRegels(nieuw, regels.map(r => ({
+      artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
+      sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
+      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel)
+    })));
+    db.prepare("UPDATE documenten SET status='geaccepteerd', factuur_id=?, gewijzigd=? WHERE id=?")
+      .run(nieuw, tijd, o.id);
+    bumpVersie();
+    return { factuur: await document_(nieuw), offerte: await document_(o.id) };
+  });
+}
+
+/* Betaald afvinken, of terugzetten als dat per ongeluk gebeurde. Geldt voor
+   een definitieve factuur, en voor een creditnota (= terugbetaald). */
+async function zetDocumentBetaald(id, betaald, door){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort === "offerte") throw new Fout("Een offerte wordt niet betaald — maak er eerst een factuur van.", 409);
+    if(d.status === "concept") throw new Fout("Maak de factuur eerst definitief.", 409);
+    if(d.status === "gecrediteerd") throw new Fout("Deze factuur is gecrediteerd.", 409);
+    if(betaald) db.prepare("UPDATE documenten SET status='betaald', betaald_tijd=?, betaald_door=? WHERE id=?")
+                  .run(nu(), tekst(door) || "—", d.id);
+    else db.prepare("UPDATE documenten SET status='open', betaald_tijd=NULL, betaald_door=NULL WHERE id=?").run(d.id);
+    bumpVersie();
+    return await document_(d.id);
+  });
+}
+
+/* Een definitieve factuur ongedaan maken. Er komt een creditnota bij met
+   dezelfde regels in min, met een eigen nummer uit de factuurreeks; beide
+   blijven staan. Was er voorraad afgeboekt, dan komt die weer terug. */
+async function crediteer(id, { door, opmerking } = {}){
+  return transactie(async () => {
+    const f = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!f) throw new Fout("Deze factuur bestaat niet (meer).", 404);
+    if(f.soort !== "factuur") throw new Fout("Alleen een factuur kan gecrediteerd worden.", 409);
+    if(f.status === "concept") throw new Fout("Een concept hoeft niet gecrediteerd te worden — gooi hem gewoon weg.", 409);
+    if(f.status === "gecrediteerd") throw new Fout("Deze factuur is al gecrediteerd.", 409);
+    const regels = db.prepare("SELECT * FROM documentregels WHERE document_id = ? ORDER BY positie").all(f.id);
+    const wie = tekst(door) || "—";
+    const id2 = uid(), tijd = nu(), dag = vandaag();
+    const nr = volgendDocNr("creditnota", dag);
+    const mutaties = [];
+    if(f.afgeboekt){
+      const terug = new Map();
+      for(const r of regels) if(r.artikel_id)
+        terug.set(r.artikel_id, (terug.get(r.artikel_id) || 0) + Number(r.aantal));
+      for(const [artId, n] of terug){
+        /* Het artikel kan inmiddels weg zijn; de creditnota klopt dan nog
+           steeds, er valt alleen niets op terug te boeken. */
+        const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
+        if(a) mutaties.push(boekVoorBon(a, "in", n, wie, `Creditnota ${nr} (factuur ${f.nr})`));
+      }
+    }
+    db.prepare(`INSERT INTO documenten
+      (id,soort,nr,status,datum,vervaldatum,referentie,bedrijf_id,bedrijf_naam,bedrijf_contact,bedrijf_adres,
+       bedrijf_email,bedrijf_kvk,bedrijf_btw,voorraad_afboeken,afgeboekt,opmerking,credit_van,
+       aangemaakt,aangemaakt_door,gewijzigd,definitief_tijd)
+      VALUES(?,'creditnota',?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id2, nr, dag, dag, f.nr,
+           f.bedrijf_id, f.bedrijf_naam, f.bedrijf_contact, f.bedrijf_adres, f.bedrijf_email,
+           f.bedrijf_kvk, f.bedrijf_btw, f.voorraad_afboeken, mutaties.length ? 1 : 0,
+           tekstStrikt(opmerking, "opmerking", "de opmerking", 2000, false), f.id,
+           tijd, wie, tijd, tijd);
+    schrijfRegels(id2, regels.map(r => ({
+      artikelId: r.artikel_id, sku: r.sku, omschrijving: r.omschrijving,
+      aantal: Number(r.aantal), eenheid: r.eenheid,
+      prijs: -Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw,
+      regel: cent(-Number(r.regel))
+    })));
+    db.prepare("UPDATE documenten SET status='gecrediteerd', gewijzigd=? WHERE id=?").run(tijd, f.id);
+    bumpVersie();
+    return { creditnota: await document_(id2), factuur: await document_(f.id), mutaties };
+  });
+}
+
+/* Voor de back-up: alles, met regels. */
+async function alleDocumenten(){ return documenten({ limiet: 100000 }); }
+
+/* Uit een back-up terugzetten. Draait binnen de transactie van importeerBackup. */
+function zetDocumentenTerug(lijst, idKaart){
+  db.exec("DELETE FROM documentregels; DELETE FROM documenten;");
+  const inD = db.prepare(`INSERT INTO documenten
+    (id,soort,nr,status,datum,vervaldatum,referentie,bedrijf_id,bedrijf_naam,bedrijf_contact,bedrijf_adres,
+     bedrijf_email,bedrijf_kvk,bedrijf_btw,voorraad_afboeken,afgeboekt,subtotaal,btw,totaal,opmerking,
+     van_offerte,factuur_id,credit_van,aangemaakt,aangemaakt_door,gewijzigd,definitief_tijd,verzonden_tijd,
+     betaald_tijd,betaald_door)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const inR = db.prepare(`INSERT INTO documentregels
+    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const nrs = new Set();
+  const hoogste = new Map();
+  for(const d of (Array.isArray(lijst) ? lijst : [])){
+    if(!d || !DOC_SOORTEN.includes(d.soort)) continue;
+    const id = tekst(d.id) || uid();
+    let nr = tekst(d.nr);
+    if(nr && nrs.has(nr)) nr = "";           // dubbel nummer in een kapotte back-up
+    if(nr) nrs.add(nr);
+    const m = /^([OF])(\d{4})-(\d+)$/.exec(nr);
+    if(m){ const k = `docnr.${m[1]}.${m[2]}`; hoogste.set(k, Math.max(hoogste.get(k) || 0, Number(m[3]))); }
+    const status = DOC_STATUS[d.soort].includes(d.status) ? d.status : DOC_STATUS[d.soort][0];
+    inD.run(id, d.soort, nr, status, tekst(d.datum), tekst(d.vervaldatum), tekst(d.referentie),
+            tekst(d.bedrijfId) || null, tekst(d.bedrijfNaam), tekst(d.bedrijfContact), tekst(d.bedrijfAdres),
+            tekst(d.bedrijfEmail), tekst(d.bedrijfKvk), tekst(d.bedrijfBtw),
+            d.voorraadAfboeken ? 1 : 0, d.afgeboekt ? 1 : 0,
+            cent(d.subtotaal), cent(d.btw), cent(d.totaal), tekst(d.opmerking),
+            tekst(d.vanOfferte) || null, tekst(d.factuurId) || null, tekst(d.creditVan) || null,
+            tekst(d.aangemaakt) || nu(), tekst(d.aangemaaktDoor) || "—", tekst(d.gewijzigd),
+            tekst(d.definitiefTijd) || null, tekst(d.verzondenTijd) || null,
+            tekst(d.betaaldTijd) || null, tekst(d.betaaldDoor) || null);
+    (Array.isArray(d.regels) ? d.regels : []).forEach((r, i) => {
+      const artId = r.artikelId ? (idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId)) : null;
+      inR.run(tekst(r.id) || uid(), id, i + 1, artId, tekst(r.sku), tekst(r.omschrijving),
+              Number(r.aantal) || 0, tekst(r.eenheid), Number(r.prijs) || 0, Number(r.korting) || 0,
+              btwVan(r.btw), cent(r.regel));
+    });
+  }
+  for(const [k, n] of hoogste) if((Number(meta(k)) || 0) < n) zetMeta(k, n);
+  return nrs.size;
+}
+
 /* ---------------- Gebruikers, pincodes en sessies ----------------
    Elke medewerker heeft een eigen pincode van 4 tot 6 cijfers. Die wordt
    nooit als leesbare tekst bewaard: er gaat een willekeurig "zoutje" bij en
@@ -2176,7 +2797,16 @@ async function zetInst(v){
     bonBreedte:          ["58","80"].includes(tekst(v.bonBreedte)) ? tekst(v.bonBreedte) : (huidig.bonBreedte || STD_INST.bonBreedte),
     bedrijfAdres: v.bedrijfAdres === undefined ? huidig.bedrijfAdres : tekst(v.bedrijfAdres).trim().slice(0, 200),
     bedrijfKvk:   v.bedrijfKvk   === undefined ? huidig.bedrijfKvk   : tekst(v.bedrijfKvk).trim().slice(0, 40),
-    bedrijfBtw:   v.bedrijfBtw   === undefined ? huidig.bedrijfBtw   : tekst(v.bedrijfBtw).trim().slice(0, 40)
+    bedrijfBtw:   v.bedrijfBtw   === undefined ? huidig.bedrijfBtw   : tekst(v.bedrijfBtw).trim().slice(0, 40),
+    bedrijfIban:  v.bedrijfIban  === undefined ? (huidig.bedrijfIban || "") : tekst(v.bedrijfIban).trim().toUpperCase().slice(0, 40),
+    bedrijfEmail: v.bedrijfEmail === undefined ? (huidig.bedrijfEmail || "") : tekst(v.bedrijfEmail).trim().slice(0, 120),
+    bedrijfTelefoon: v.bedrijfTelefoon === undefined ? (huidig.bedrijfTelefoon || "") : tekst(v.bedrijfTelefoon).trim().slice(0, 40),
+    factuurTermijn: v.factuurTermijn === undefined || v.factuurTermijn === "" || !(Number(v.factuurTermijn) >= 0)
+      ? (huidig.factuurTermijn ?? STD_INST.factuurTermijn) : Math.min(Math.floor(Number(v.factuurTermijn)), 365),
+    offerteGeldig: v.offerteGeldig === undefined || !(Number(v.offerteGeldig) > 0)
+      ? (huidig.offerteGeldig || STD_INST.offerteGeldig) : Math.min(Math.floor(Number(v.offerteGeldig)), 365),
+    factuurVoet: v.factuurVoet === undefined ? (huidig.factuurVoet || "") : tekst(v.factuurVoet).trim().slice(0, 600),
+    offerteVoet: v.offerteVoet === undefined ? (huidig.offerteVoet || "") : tekst(v.offerteVoet).trim().slice(0, 600)
   };
   return transactie(async () => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }
@@ -2246,6 +2876,8 @@ async function backupJson({ metFotos = true } = {}){
     bedrijven: await bedrijven(),
     /* De bonnen gaan mee. Een back-up terugzetten mag geen dag omzet kosten. */
     verkopen: await verkopen({ limiet: 100000 }),
+    /* Offertes en facturen horen bij de administratie: die gaan ook mee. */
+    documenten: await alleDocumenten(),
     volgnr: Number(meta("volgnr")) || 1,
     verkoopnr: Number(meta("verkoopnr")) || 0,
     inst: await inst()
@@ -2415,11 +3047,17 @@ async function importeerBackup(p){
     }
     zetMeta("verkoopnr", Number(p.verkoopnr) > 0 ? Math.floor(Number(p.verkoopnr)) : hoogsteBon);
 
+    /* Offertes en facturen. Een oudere back-up heeft ze niet; dan laten we
+       staan wat er is, in plaats van de administratie stilletjes leeg te
+       maken met een back-up die er nooit van wist. */
+    if(Array.isArray(p.documenten)) zetDocumentenTerug(p.documenten, idKaart);
+
     zetMeta("volgnr", Number(p.volgnr) > 0 ? Math.floor(Number(p.volgnr)) : n + 1);
     if(p.inst && typeof p.inst === "object")
       zetMeta("inst", JSON.stringify(Object.assign({}, STD_INST, p.inst)));
     bumpVersie();
-    return { artikelen: n, mutaties: await mutatiesTotaal(), verkopen: bonLijst.length };
+    return { artikelen: n, mutaties: await mutatiesTotaal(), verkopen: bonLijst.length,
+             documenten: Array.isArray(p.documenten) ? p.documenten.length : 0 };
   });
 }
 
@@ -2474,6 +3112,8 @@ async function wis(wat){
       db.exec("DELETE FROM verkopen");
       zetMeta("verkoopnr", 0);
     }else if(wat === "alles"){
+      db.exec("DELETE FROM documentregels; DELETE FROM documenten;");
+      db.exec("DELETE FROM meta WHERE sleutel LIKE 'docnr.%'");
       db.exec("DELETE FROM verkopen; DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
       zetMeta("volgnr", 1);
       zetMeta("mutnr", 0);
@@ -2496,6 +3136,9 @@ module.exports = {
   bedrijven, bedrijf, nieuwBedrijf, wijzigBedrijf, verwijderBedrijf,
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
+  DOC_SOORTEN, DOC_STATUS, documenten, document: document_, documentTotalen, nieuwDocument, wijzigDocument,
+  verwijderDocument, maakDefinitief, zetOfferteStatus, markeerVerzonden, offerteNaarFactuur,
+  zetDocumentBetaald, crediteer,
   BETAALWIJZEN, verkopen, verkoop, verkoopTotalen, nieuweVerkoop, retourneerVerkoop, zetVerkoopBetaald, kassaTop,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,

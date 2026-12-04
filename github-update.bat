@@ -1,6 +1,6 @@
 @echo off
 :: Navigeer naar de juiste map
-cd /d "C:\Users\Gebruiker\Desktop\Stakkx"
+cd /d "D:\Claude projects\Stakkx"
 
 :: Vraag de gebruiker om een commit bericht
 set /p commit_message="Typ hier wat je hebt gewijzigd: "

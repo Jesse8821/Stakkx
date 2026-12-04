@@ -10,6 +10,11 @@ stakkx-server/package-lock.json
 # schermafdrukken van de doorlooptest worden elke keer opnieuw gemaakt
 stakkx-server/test/schermen/
 
+# SaaS control-plane: tenant-register en alle tenant-databestanden
+platform/node_modules/
+platform/package-lock.json
+platform/data/
+
 # hulpmappen op de magazijncomputer
 _to_delete/
 _vorige-versie/

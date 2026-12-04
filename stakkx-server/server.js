@@ -151,6 +151,8 @@ function nietVoorBoeker(p, m){
   /* De kassa gaat over geld en is dus helemaal dicht — ook het lezen van de
      bonnen, dat anders onder de GET-regel hieronder door zou glippen. */
   if(p.startsWith("/api/verkopen")) return true;
+  /* Offertes en facturen idem: daar staan prijzen en klanten in. */
+  if(p.startsWith("/api/documenten")) return true;
   if(p.startsWith("/api/backup")) return true;
   if(m === "GET" || m === "HEAD") return false;
   return !BOEKER_MAG_SCHRIJVEN.has(p);
@@ -766,6 +768,87 @@ async function route(req, res, url){
     const uit = await db.zetVerkoopBetaald(deel(3), m === "POST", wie.naam);
     await meld();
     return stuur(res, 200, { verkoop: uit, versie: await db.versie() });
+  }
+
+  /* --- offertes en facturen ---
+     Beheerder en medewerker; een boeker komt hier niet (zie nietVoorBoeker).
+     Wat wel en niet mag met een definitieve factuur bewaakt db.js zelf. */
+  if(p === "/api/documenten" && m === "GET"){
+    const v = url.searchParams;
+    return stuur(res, 200, {
+      documenten: await db.documenten({ soort: v.get("soort"), status: v.get("status"),
+                                        bedrijfId: v.get("bedrijf"), limiet: v.get("limiet") }),
+      totalen: await db.documentTotalen()
+    });
+  }
+
+  if(p === "/api/documenten" && m === "POST"){
+    const d = await db.nieuwDocument(await lees(req), wie.naam);
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+$/.test(p) && m === "GET"){
+    const d = await db.document(deel(3));
+    if(!d) throw new db.Fout("Dit document bestaat niet (meer).", 404);
+    return stuur(res, 200, { document: d });
+  }
+
+  if(/^\/api\/documenten\/[^/]+$/.test(p) && m === "PUT"){
+    const d = await db.wijzigDocument(deel(3), await lees(req));
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+$/.test(p) && m === "DELETE"){
+    await db.verwijderDocument(deel(3));
+    await meld();
+    return stuur(res, 200, { ok: true, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/definitief$/.test(p) && m === "POST"){
+    const uit = await db.maakDefinitief(deel(3), wie.naam);
+    await meld();
+    /* Een factuur kan het laatste stuk van de plank halen; dan hoort de
+       melding net zo goed te vertrekken als bij een gewone uitboeking. */
+    for(const mut of uit.mutaties || []){
+      const a = mut.artikelId ? await db.artikel(mut.artikelId) : null;
+      if(a) webhook.bijBoeking(a, mut).catch(() => {});
+    }
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/status$/.test(p) && m === "POST"){
+    const { status } = await lees(req);
+    const d = await db.zetOfferteStatus(deel(3), status);
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/verzonden$/.test(p) && m === "POST"){
+    const d = await db.markeerVerzonden(deel(3));
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/factuur$/.test(p) && m === "POST"){
+    const body = await lees(req);
+    const uit = await db.offerteNaarFactuur(deel(3), { voorraadAfboeken: body.voorraadAfboeken, door: wie.naam });
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/betaald$/.test(p) && (m === "POST" || m === "DELETE")){
+    const d = await db.zetDocumentBetaald(deel(3), m === "POST", wie.naam);
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  if(/^\/api\/documenten\/[^/]+\/crediteren$/.test(p) && m === "POST"){
+    const { opmerking } = await lees(req);
+    const uit = await db.crediteer(deel(3), { door: wie.naam, opmerking });
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   /* Het webhook-adres uitproberen vanuit de instellingen. Het adres uit het

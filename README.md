@@ -17,6 +17,7 @@ databasebestand op je eigen computer.
 | **Boeken** | Inboeken, uitboeken, telcorrectie en verplaatsen. De acht artikelen die je het laatst boekte staan als snelknop klaar. |
 | **Historie** | Elke mutatie blijft staan, met nummer en naam van wie hem deed. Vergissing? Terugdraaien maakt een tegenboeking — regels verdwijnen nooit. |
 | **Kassa** | Afrekenen met scanner of tegels, contant of pin, korting en wisselgeld, een printbare bon en retourneren. Elke bonregel boekt de voorraad af, dus de historie klopt met de kassalade. |
+| **Offertes & facturen** | Offertes met één klik omzetten naar een factuur, factuurnummers zonder gaten, creditnota's, betaalstatus en "te laat", een A4 om af te drukken of als PDF op te slaan, en mailen. Voorraad afboeken kies je per factuur. |
 | **Bestellijst** | Alles onder het minimum, gegroepeerd per leverancier, met een besteladvies dat de levertijd meerekent. Bestelmail, CSV, printbare pagina, vaste link. |
 | **Grafieken** | Voorraadwaarde over 3, 6 of 12 maanden en verbruik per artikel, met een voorstel voor het minimum. |
 | **Scannen** | Met een USB-scanner of met de camera van je telefoon of tablet. |
@@ -62,7 +63,7 @@ Nederlands.
 ## Magazijn en kassa
 
 Linksboven in het menu staat een schakelaar met twee helften. **Magazijn** is
-alles hierboven; **Kassa** wisselt het hele menu om naar twee schermen:
+alles hierboven; **Kassa** wisselt het hele menu om naar drie schermen:
 
 - **Afrekenen** — links zoeken of scannen (USB-scanner of camera), rechts
   groeit de bon. Wat het vaakst verkocht wordt staat als tegel klaar. Contant
@@ -71,6 +72,11 @@ alles hierboven; **Kassa** wisselt het hele menu om naar twee schermen:
 - **Verkopen** — de bonnen van een dag met omzet, contant, pin en btw. Een
   dagstaat om af te drukken bij het tellen van de lade, een CSV van alle
   bonregels, en per bon: nog eens afdrukken of retourneren.
+- **Offertes & facturen** — voor de zakelijke klanten uit de lijst Bedrijven.
+  Een offerte wordt met één klik een conceptfactuur; een factuur krijgt pas
+  een nummer als je hem definitief maakt, en kan daarna alleen nog met een
+  creditnota ongedaan gemaakt worden. Anders dan op de kassa mag je hier zelf
+  de prijs invullen en regels zonder artikel maken ("2 uur montage").
 
 Een paar keuzes:
 
@@ -171,8 +177,8 @@ bovenaan `public/Stakkx.html`:
 ## Tests
 
 ```bash
-npm test            # migraties, database en server — 104 tests
-npm run test:browser # de echte browser: bediening, overstap, doorloop — 133 tests
+npm test            # migraties, database, server en offertes/facturen
+npm run test:browser # de echte browser: bediening, overstap, doorloop, offertes/facturen
 npm run test:schaal  # 2.000 artikelen en 20.000 mutaties
 ```
 

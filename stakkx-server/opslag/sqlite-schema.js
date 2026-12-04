@@ -435,6 +435,76 @@ const MIGRATIES = [
       kolomErbij(db, "gebruikers", "ai_model",    "ai_model TEXT NOT NULL DEFAULT ''");
       kolomErbij(db, "gebruikers", "ai_sleutel",  "ai_sleutel TEXT NOT NULL DEFAULT ''");
     }
+  },
+  {
+    v: 15,
+    naam: "offertes en facturen",
+    doe(db){
+      /* Offertes, facturen en creditnota's staan samen in één tabel: ze hebben
+         dezelfde vorm (klant, regels, bedragen) en een offerte wordt met één
+         klik een factuur. De klantgegevens zijn een momentopname, net als op
+         een kassabon — verandert het adres van een bedrijf, dan blijft een
+         verstuurde factuur kloppen.
+
+         nr is leeg zolang een factuur concept is. Een factuurnummer moet
+         doorlopend zijn zonder gaten; daarom krijgt een factuur pas een
+         nummer op het moment dat hij definitief wordt, en kan een concept
+         wél weggegooid worden. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS documenten (
+          id                TEXT PRIMARY KEY,
+          soort             TEXT NOT NULL DEFAULT 'factuur',  -- offerte | factuur | creditnota
+          nr                TEXT NOT NULL DEFAULT '',
+          status            TEXT NOT NULL DEFAULT 'concept',
+          datum             TEXT NOT NULL DEFAULT '',          -- JJJJ-MM-DD
+          vervaldatum       TEXT NOT NULL DEFAULT '',          -- factuur: betalen voor · offerte: geldig tot
+          referentie        TEXT NOT NULL DEFAULT '',
+          bedrijf_id        TEXT,
+          bedrijf_naam      TEXT NOT NULL DEFAULT '',
+          bedrijf_contact   TEXT NOT NULL DEFAULT '',
+          bedrijf_adres     TEXT NOT NULL DEFAULT '',
+          bedrijf_email     TEXT NOT NULL DEFAULT '',
+          bedrijf_kvk       TEXT NOT NULL DEFAULT '',
+          bedrijf_btw       TEXT NOT NULL DEFAULT '',
+          voorraad_afboeken INTEGER NOT NULL DEFAULT 0,
+          afgeboekt         INTEGER NOT NULL DEFAULT 0,
+          subtotaal         REAL NOT NULL DEFAULT 0,
+          btw               REAL NOT NULL DEFAULT 0,
+          totaal            REAL NOT NULL DEFAULT 0,
+          opmerking         TEXT NOT NULL DEFAULT '',
+          van_offerte       TEXT,
+          factuur_id        TEXT,
+          credit_van        TEXT,
+          aangemaakt        TEXT NOT NULL DEFAULT '',
+          aangemaakt_door   TEXT NOT NULL DEFAULT '',
+          gewijzigd         TEXT NOT NULL DEFAULT '',
+          definitief_tijd   TEXT,
+          verzonden_tijd    TEXT,
+          betaald_tijd      TEXT,
+          betaald_door      TEXT
+        );
+        CREATE INDEX IF NOT EXISTS ix_doc_soort   ON documenten(soort, status);
+        CREATE INDEX IF NOT EXISTS ix_doc_bedrijf ON documenten(bedrijf_id);
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_doc_nr ON documenten(nr) WHERE nr <> '';
+
+        CREATE TABLE IF NOT EXISTS documentregels (
+          id           TEXT PRIMARY KEY,
+          document_id  TEXT NOT NULL REFERENCES documenten(id) ON DELETE CASCADE,
+          positie      INTEGER NOT NULL DEFAULT 0,
+          artikel_id   TEXT,
+          sku          TEXT NOT NULL DEFAULT '',
+          omschrijving TEXT NOT NULL DEFAULT '',
+          aantal       REAL NOT NULL DEFAULT 0,
+          eenheid      TEXT NOT NULL DEFAULT '',
+          prijs        REAL NOT NULL DEFAULT 0,    -- stuksprijs exclusief btw
+          korting      REAL NOT NULL DEFAULT 0,    -- procent op deze regel
+          btw          INTEGER NOT NULL DEFAULT 21,
+          regel        REAL NOT NULL DEFAULT 0     -- na korting, exclusief btw
+        );
+        CREATE INDEX IF NOT EXISTS ix_docregel_doc ON documentregels(document_id);
+        CREATE INDEX IF NOT EXISTS ix_docregel_art ON documentregels(artikel_id);
+      `);
+    }
   }
 ];
 
