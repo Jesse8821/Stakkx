@@ -216,6 +216,47 @@ async function draai(){
     eisGelijk(vorm(pad("oud.db")), vorm(pad("vers.db")), "vorm van de database");
   });
 
+  await test("een database van versie 15 met klant en factuur migreert netjes (klanten, KOR)", async () => {
+    /* Eerst een gewone database met een klant, een definitieve factuur en
+       een offerte; daarna de kolommen van 16 en 17 eraf halen, zodat het
+       precies een database van versie 15 is. */
+    await db.open(pad("v15.db"));
+    const k = await db.nieuwBedrijf({ naam: "Testbedrijf BV", kvkNummer: "00000000" });
+    const f = await db.nieuwDocument({ soort: "factuur", bedrijfId: k.id,
+      regels: [{ omschrijving: "Test", aantal: 1, prijs: 10, btw: 21 }] }, "Jesse");
+    const nr = (await db.maakDefinitief(f.id, "Jesse")).document.nr;
+    await db.sluit();
+    const d = new DatabaseSync(pad("v15.db"));
+    d.exec(`
+      DROP INDEX ux_bedr_naam_zakelijk;
+      ALTER TABLE bedrijven DROP COLUMN soort;
+      CREATE UNIQUE INDEX ux_bedr_naam ON bedrijven(lower(trim(naam)));
+      ALTER TABLE documenten DROP COLUMN bedrijf_soort;
+      ALTER TABLE documenten DROP COLUMN bedrijf_telefoon;
+      ALTER TABLE documenten DROP COLUMN kor;
+      ALTER TABLE documenten DROP COLUMN werksoort;
+      ALTER TABLE documenten DROP COLUMN budget;
+      UPDATE meta SET waarde = '15' WHERE sleutel = 'schemaversie';
+    `);
+    d.close();
+
+    await db.open(pad("v15.db"));
+    eisGelijk(await db.schemaVersie(), db.SCHEMA_VERSIE, "bijgewerkt naar de nieuwste versie");
+    const kNa = await db.bedrijf(k.id);
+    eisGelijk(kNa.soort, "zakelijk", "een bestaande klant wordt zakelijk");
+    eisGelijk(kNa.kvkNummer, "00000000", "en houdt zijn KVK-nummer");
+    const fNa = await db.document(f.id);
+    eisGelijk(fNa.nr, nr, "de factuur houdt zijn nummer");
+    eisGelijk(fNa.kor, false, "een oude factuur is geen KOR-factuur");
+    eisGelijk(fNa.bedrijfSoort, "zakelijk");
+    eisGelijk(fNa.totaal, 12.1);
+    /* na de migratie mogen twee particulieren dezelfde naam hebben */
+    await db.nieuwBedrijf({ soort: "particulier", naam: "Test Klant" });
+    await db.nieuwBedrijf({ soort: "particulier", naam: "Test Klant" });
+    await eisFout(() => db.nieuwBedrijf({ naam: "Testbedrijf BV" }), "staat al");
+    await db.sluit();
+  });
+
   await test("gegevens van een nieuwere Stakkx geven een duidelijke melding", async () => {
     const d = new DatabaseSync(pad("toekomst.db"));
     d.exec(SCHEMA_V1);

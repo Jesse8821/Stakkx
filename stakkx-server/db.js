@@ -65,7 +65,17 @@ const STD_INST = {
   factuurTermijn: 14,      // dagen tot de vervaldatum
   offerteGeldig: 30,       // dagen dat een offerte geldig is
   factuurVoet: "",         // tekst onderaan elke factuur, bv. betaalinstructie
-  offerteVoet: ""          // tekst onderaan elke offerte, bv. voorwaarden
+  offerteVoet: "",         // tekst onderaan elke offerte, bv. voorwaarden
+  /* Kleineondernemersregeling: geen btw op nieuwe documenten, en de
+     vrijstellingstekst op elke factuur en creditnota. */
+  btwKor: false,
+  /* Extra's voor wie pc's bouwt en repareert (RigRevival): soort werk,
+     PCPartPicker plakken, vaste regels, budget en "PDF delen". */
+  rigFuncties: false,
+  /* Vaste regels die je met één tik op een offerte zet:
+     { omschrijving, prijs, btw, voor: "build" | "dienst" | "beide" } */
+  vasteRegels: [],
+  logoZwarteBalk: false    // logo op een donkere balk bovenaan de PDF
 };
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
@@ -1754,6 +1764,8 @@ function rijNaarDocument(r, regels){
     definitiefTijd: r.definitief_tijd || null, verzondenTijd: r.verzonden_tijd || null,
     betaaldTijd: r.betaald_tijd || null, betaaldDoor: r.betaald_door || null,
     teLaat: !!teLaat, verlopen: !!verlopen,
+    kor: !!r.kor, werksoort: r.werksoort || "",
+    budget: r.budget === null || r.budget === undefined ? null : Number(r.budget),
     regels: regelLijst
   };
 }
@@ -1835,6 +1847,19 @@ function volgendDocNr(soort, dag){
 
 /* De regels uit het verzoek controleren en narekenen. Een artikel is
    optioneel; staat het er wel bij, dan moet het bestaan. */
+/* Onder de KOR reken je geen btw: elke regel gaat dan op 0%. */
+function zonderBtwBijKor(regels, kor){
+  if(!kor) return regels;
+  return regels.map(r => Object.assign({}, r, { btw: 0 }));
+}
+
+/* Soort werk (build of dienst) en het budget van de klant. */
+function werksoortVan(w){ return w === "build" || w === "dienst" ? w : ""; }
+function budgetVan(waarde){
+  const b = getalStrikt(waarde, "budget", "Het budget", { min: 0, max: 10000000, leegIs: null });
+  return b === null ? null : b;
+}
+
 function documentRegels(lijst){
   const regels = Array.isArray(lijst) ? lijst : [];
   if(regels.length > 200) throw new Fout("Een document kan hoogstens 200 regels hebben.", 400, "regels");
@@ -1903,23 +1928,26 @@ async function nieuwDocument(v, door){
   if(soort !== "offerte" && soort !== "factuur")
     throw new Fout("Kies offerte of factuur.", 400, "soort");
   const b = await zoekBedrijf(v.bedrijfId);
-  const regels = documentRegels(v.regels);
+  /* De KOR van dit moment gaat als momentopname op het document. */
+  const kor = (await inst()).btwKor ? 1 : 0;
+  const regels = zonderBtwBijKor(documentRegels(v.regels), kor);
   const dag = datumStrikt(v.datum, "datum", "De datum") || vandaag();
   const verval = datumStrikt(v.vervaldatum, "vervaldatum", "De vervaldatum") ||
                  plusDagen(dag, await standaardTermijn(soort));
   if(verval < dag) throw new Fout("De vervaldatum ligt vóór de datum van het document.", 400, "vervaldatum");
+  const budget = budgetVan(v.budget);
   return transactie(async () => {
     const id = uid(), tijd = nu();
     const nr = soort === "offerte" ? volgendDocNr("offerte", dag) : "";
     db.prepare(`INSERT INTO documenten
       (id,soort,nr,status,datum,vervaldatum,referentie,voorraad_afboeken,opmerking,
-       van_offerte,aangemaakt,aangemaakt_door,gewijzigd)
-      VALUES(?,?,?,'concept',?,?,?,?,?,?,?,?,?)`)
+       van_offerte,aangemaakt,aangemaakt_door,gewijzigd,kor,werksoort,budget)
+      VALUES(?,?,?,'concept',?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, soort, nr, dag, verval,
            tekstStrikt(v.referentie, "referentie", "de referentie", 120, false),
            soort === "factuur" && v.voorraadAfboeken ? 1 : 0,
            tekstStrikt(v.opmerking, "opmerking", "de opmerking", 2000, false),
-           null, tijd, tekst(door) || "—", tijd);
+           null, tijd, tekst(door) || "—", tijd, kor, werksoortVan(v.werksoort), budget);
     zetKlant(id, b);
     schrijfRegels(id, regels);
     bumpVersie();
@@ -1942,19 +1970,22 @@ async function wijzigDocument(id, v){
       ? "Deze offerte ligt vast en kan niet meer bewerkt worden."
       : "Een definitieve factuur kan niet meer veranderen. Maak een creditnota als er iets niet klopt.", 409);
   const b = await zoekBedrijf(v.bedrijfId);
-  const regels = documentRegels(v.regels);
+  /* De KOR blijft wat hij was toen het document gemaakt werd. */
+  const regels = zonderBtwBijKor(documentRegels(v.regels), huidig.kor);
   const dag = datumStrikt(v.datum, "datum", "De datum") || huidig.datum || vandaag();
   const verval = datumStrikt(v.vervaldatum, "vervaldatum", "De vervaldatum") ||
                  plusDagen(dag, await standaardTermijn(huidig.soort));
   if(verval < dag) throw new Fout("De vervaldatum ligt vóór de datum van het document.", 400, "vervaldatum");
+  const budget = v.budget === undefined ? huidig.budget : budgetVan(v.budget);
+  const werksoort = v.werksoort === undefined ? (huidig.werksoort || "") : werksoortVan(v.werksoort);
   return transactie(async () => {
     db.prepare(`UPDATE documenten SET datum=?, vervaldatum=?, referentie=?, voorraad_afboeken=?,
-                opmerking=?, gewijzigd=? WHERE id=?`)
+                opmerking=?, gewijzigd=?, werksoort=?, budget=? WHERE id=?`)
       .run(dag, verval,
            tekstStrikt(v.referentie, "referentie", "de referentie", 120, false),
            huidig.soort === "factuur" && v.voorraadAfboeken ? 1 : 0,
            tekstStrikt(v.opmerking, "opmerking", "de opmerking", 2000, false),
-           nu(), huidig.id);
+           nu(), werksoort, budget, huidig.id);
     zetKlant(huidig.id, b);
     schrijfRegels(huidig.id, regels);
     bumpVersie();
@@ -2097,25 +2128,28 @@ async function offerteNaarFactuur(id, { voorraadAfboeken, door } = {}){
        staan als losse tekstregel. */
     const bestaat = db.prepare("SELECT 1 FROM artikelen WHERE id = ?");
     const metArtikel = regels.some(r => r.artikel_id && bestaat.get(r.artikel_id));
+    /* De factuur krijgt de KOR van vandaag: die bepaalt wat er nu op moet. */
+    const kor = (await inst()).btwKor ? 1 : 0;
     db.prepare(`INSERT INTO documenten
       (id,soort,nr,status,datum,vervaldatum,referentie,voorraad_afboeken,opmerking,
-       van_offerte,aangemaakt,aangemaakt_door,gewijzigd)
-      VALUES(?,'factuur','','concept',?,?,?,?,?,?,?,?,?)`)
+       van_offerte,aangemaakt,aangemaakt_door,gewijzigd,kor,werksoort,budget)
+      VALUES(?,'factuur','','concept',?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(nieuw, dag, plusDagen(dag, termijn),
            o.referentie || o.nr,
            (voorraadAfboeken === undefined ? metArtikel : !!voorraadAfboeken) ? 1 : 0,
-           o.opmerking || "", o.id, tijd, tekst(door) || "—", tijd);
+           o.opmerking || "", o.id, tijd, tekst(door) || "—", tijd,
+           kor, o.werksoort || "", o.budget === undefined ? null : o.budget);
     const b = o.bedrijf_id ? await bedrijf(o.bedrijf_id) : null;
     if(b) zetKlant(nieuw, b);
     else db.prepare(`UPDATE documenten SET bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?, bedrijf_email=?,
                      bedrijf_kvk=?, bedrijf_btw=?, bedrijf_soort=?, bedrijf_telefoon=? WHERE id=?`)
            .run(o.bedrijf_naam, o.bedrijf_contact, o.bedrijf_adres, o.bedrijf_email, o.bedrijf_kvk, o.bedrijf_btw,
                 klantSoort(o.bedrijf_soort), o.bedrijf_telefoon || "", nieuw);
-    schrijfRegels(nieuw, regels.map(r => ({
+    schrijfRegels(nieuw, zonderBtwBijKor(regels.map(r => ({
       artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
       sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
       prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel)
-    })));
+    })), kor));
     db.prepare("UPDATE documenten SET status='geaccepteerd', factuur_id=?, gewijzigd=? WHERE id=?")
       .run(nieuw, tijd, o.id);
     bumpVersie();
@@ -2183,6 +2217,7 @@ async function crediteer(id, { door, opmerking } = {}){
       prijs: -Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw,
       regel: cent(-Number(r.regel))
     })));
+    db.prepare("UPDATE documenten SET kor=?, werksoort=? WHERE id=?").run(f.kor ? 1 : 0, f.werksoort || "", id2);
     db.prepare("UPDATE documenten SET status='gecrediteerd', gewijzigd=? WHERE id=?").run(tijd, f.id);
     bumpVersie();
     return { creditnota: await document_(id2), factuur: await document_(f.id), mutaties };
@@ -2225,6 +2260,9 @@ function zetDocumentenTerug(lijst, idKaart){
             tekst(d.definitiefTijd) || null, tekst(d.verzondenTijd) || null,
             tekst(d.betaaldTijd) || null, tekst(d.betaaldDoor) || null,
             klantSoort(d.bedrijfSoort), tekst(d.bedrijfTelefoon));
+    db.prepare("UPDATE documenten SET kor=?, werksoort=?, budget=? WHERE id=?")
+      .run(d.kor ? 1 : 0, werksoortVan(d.werksoort),
+           d.budget === null || d.budget === undefined || !Number.isFinite(Number(d.budget)) ? null : Number(d.budget), id);
     (Array.isArray(d.regels) ? d.regels : []).forEach((r, i) => {
       const artId = r.artikelId ? (idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId)) : null;
       inR.run(tekst(r.id) || uid(), id, i + 1, artId, tekst(r.sku), tekst(r.omschrijving),
@@ -2781,6 +2819,27 @@ function bonLogoData(v, huidig){
   return s;
 }
 
+/* De lijst met vaste regels uit de instellingen. Lezen is mild (een oude of
+   kapotte waarde wordt gewoon leeg), opslaan is streng met een duidelijke
+   melding. */
+const VASTE_REGEL_VOOR = ["build", "dienst", "beide"];
+function vasteRegelsVan(lijst){
+  try{ return vasteRegelsStrikt(lijst); }catch(e){ return []; }
+}
+function vasteRegelsStrikt(lijst){
+  if(lijst === null || lijst === undefined || lijst === "") return [];
+  if(!Array.isArray(lijst)) throw new Fout("De vaste regels moeten een lijst zijn.", 400, "vasteRegels");
+  if(lijst.length > 40) throw new Fout("Hoogstens 40 vaste regels.", 400, "vasteRegels");
+  return lijst.map((r, i) => {
+    const nr = i + 1;
+    const omschrijving = tekstStrikt(r && r.omschrijving, "vasteRegels", `de omschrijving van vaste regel ${nr}`, 300, true);
+    const prijs = getalStrikt(r.prijs, "vasteRegels", `De prijs van vaste regel ${nr}`,
+                              { min: -10000000, max: 10000000, leegIs: 0 });
+    return { omschrijving, prijs, btw: btwVan(r.btw),
+             voor: VASTE_REGEL_VOOR.includes(r.voor) ? r.voor : "beide" };
+  });
+}
+
 async function zetInst(v){
   const huidig = await inst();
   const w = {
@@ -2825,7 +2884,11 @@ async function zetInst(v){
     offerteGeldig: v.offerteGeldig === undefined || !(Number(v.offerteGeldig) > 0)
       ? (huidig.offerteGeldig || STD_INST.offerteGeldig) : Math.min(Math.floor(Number(v.offerteGeldig)), 365),
     factuurVoet: v.factuurVoet === undefined ? (huidig.factuurVoet || "") : tekst(v.factuurVoet).trim().slice(0, 600),
-    offerteVoet: v.offerteVoet === undefined ? (huidig.offerteVoet || "") : tekst(v.offerteVoet).trim().slice(0, 600)
+    offerteVoet: v.offerteVoet === undefined ? (huidig.offerteVoet || "") : tekst(v.offerteVoet).trim().slice(0, 600),
+    btwKor:         v.btwKor === undefined ? !!huidig.btwKor : !!v.btwKor,
+    rigFuncties:    v.rigFuncties === undefined ? !!huidig.rigFuncties : !!v.rigFuncties,
+    logoZwarteBalk: v.logoZwarteBalk === undefined ? !!huidig.logoZwarteBalk : !!v.logoZwarteBalk,
+    vasteRegels:    v.vasteRegels === undefined ? vasteRegelsVan(huidig.vasteRegels) : vasteRegelsStrikt(v.vasteRegels)
   };
   return transactie(async () => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }

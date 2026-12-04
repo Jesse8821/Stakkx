@@ -233,6 +233,62 @@ async function draai(){
     await db.verwijderBedrijf(tweede.id);
   });
 
+  /* ---------------- KOR, vaste regels en "inbegrepen" ---------------- */
+
+  await test("KOR: een nieuw document krijgt 0% btw, een oud document verandert niet", async () => {
+    const zonder = await db.nieuwDocument({ soort:"factuur", bedrijfId: particulier.id,
+      regels:[{ omschrijving:"Reparatie", aantal:1, prijs:100, btw:21 }] });
+    eisGelijk(zonder.kor, false);
+    eisGelijk(zonder.totaal, 121, "zonder KOR gewoon 21% btw");
+    await db.zetInst(Object.assign({}, await db.inst(), { btwKor: true }));
+    const met = await db.nieuwDocument({ soort:"factuur", bedrijfId: particulier.id,
+      regels:[{ omschrijving:"Reparatie", aantal:1, prijs:100, btw:21 }] });
+    eisGelijk(met.kor, true, "KOR staat als momentopname op het document");
+    eisGelijk(met.regels[0].btw, 0, "onder de KOR geen btw op de regel");
+    eisGelijk(met.totaal, 100, "het bedrag is zonder btw");
+    /* het oude concept bewerken houdt zijn eigen KOR (uit) */
+    const zonder2 = await db.wijzigDocument(zonder.id, Object.assign({}, zonder, { bedrijfId: particulier.id }));
+    eisGelijk(zonder2.kor, false);
+    eisGelijk(zonder2.totaal, 121);
+    const def = (await db.maakDefinitief(met.id, "Jesse")).document;
+    /* KOR later weer uit: de definitieve factuur blijft KOR */
+    await db.zetInst(Object.assign({}, await db.inst(), { btwKor: false }));
+    eisGelijk((await db.document(def.id)).kor, true, "definitieve factuur blijft KOR");
+    const credit = (await db.crediteer(def.id, { door:"Jesse" })).creditnota;
+    eisGelijk(credit.kor, true, "de creditnota spiegelt de KOR van de factuur");
+    eisGelijk(credit.totaal, -100);
+    await db.verwijderDocument(zonder.id);
+  });
+
+  await test("vaste regels: standaard leeg, bewaard en gecontroleerd", async () => {
+    eisGelijk(db.STD_INST.vasteRegels, [], "standaard geen vaste regels");
+    eisGelijk(db.STD_INST.rigFuncties, false, "de extra's staan standaard uit");
+    eisGelijk(db.STD_INST.btwKor, false, "KOR staat standaard uit");
+    const w = await db.zetInst(Object.assign({}, await db.inst(), { rigFuncties: true, vasteRegels: [
+      { omschrijving:"Testlicentie", prijs:"100", btw:21, voor:"build" },
+      { omschrijving:"Testdiagnose", prijs:"25,00", btw:21, voor:"dienst" },
+      { omschrijving:"Testoptimalisatie", prijs:0, btw:21, voor:"raar" }
+    ] }));
+    eisGelijk(w.vasteRegels.map(r => r.prijs), [100, 25, 0]);
+    eisGelijk(w.vasteRegels[2].voor, "beide", "een onbekende keuze wordt 'beide'");
+    eisGelijk((await db.inst()).vasteRegels.length, 3, "bewaard");
+    await eisFout(() => db.zetInst(Object.assign({}, w, { vasteRegels:[{ omschrijving:"", prijs:1 }] })), "omschrijving");
+    await eisFout(() => db.zetInst(Object.assign({}, w, { vasteRegels:[{ omschrijving:"x", prijs:"abc" }] })), "getal");
+    /* andere instellingen opslaan zonder vasteRegels laat de lijst staan */
+    const zonderLijst = Object.assign({}, w); delete zonderLijst.vasteRegels;
+    eisGelijk((await db.zetInst(zonderLijst)).vasteRegels.length, 3);
+  });
+
+  await test("een regel van €0 mag (komt op de offerte als 'inbegrepen')", async () => {
+    const o = await db.nieuwDocument({ soort:"offerte", bedrijfId: particulier.id, regels:[
+      { omschrijving:"Testonderdeel", aantal:1, prijs:"199,00", btw:21 },
+      { omschrijving:"Testoptimalisatie", aantal:1, prijs:0, btw:21 }
+    ] });
+    eisGelijk(o.regels[1].prijs, 0);
+    eisGelijk(o.regels[1].regel, 0);
+    eisGelijk(o.subtotaal, 199);
+  });
+
   await db.sluit();
   rapport("Offertes en facturen");
 }

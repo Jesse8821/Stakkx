@@ -1033,7 +1033,16 @@
       "factuurVoet": "Tekst onderaan elke factuur",
       "offerteVoet": "Tekst onderaan elke offerte",
       "factuurVoetPlaceholder": "bv. Op al onze leveringen zijn onze algemene voorwaarden van toepassing.",
-      "offerteVoetPlaceholder": "bv. Prijzen zijn exclusief btw en onder voorbehoud van beschikbaarheid."
+      "offerteVoetPlaceholder": "bv. Prijzen zijn exclusief btw en onder voorbehoud van beschikbaarheid.",
+      "rigFuncties": "RigRevival-functies",
+      "rigFunctiesHint": "Extra's voor wie pc's bouwt en repareert: Build of Dienst, een PCPartPicker-lijst plakken, vaste regels met één tik, een budgetmelding en \"PDF delen\".",
+      "btwKor": "Kleineondernemersregeling (KOR)",
+      "btwKorHint": "Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.",
+      "vasteRegels": "Vaste regels",
+      "vasteRegelsUitleg": "Regels die je met één tik op een offerte zet, bijvoorbeeld een licentie of het bouwen. Een prijs van 0 komt op de offerte als \"inbegrepen\".",
+      "vasteRegelErbij": "Vaste regel toevoegen",
+      "vasteRegelOmschrijving": "Omschrijving",
+      "vasteRegelVoor": "Voor"
     },
     "importMap": {
       "titel": "Kolommen koppelen",
@@ -1329,7 +1338,7 @@
         "nogGeenNummer": "(concept)",
         "datum": "Datum",
         "vervaldatum": "Vervaldatum",
-        "geldigTot": "Geldig tot",
+        "geldigTot": "Geldig tot en met",
         "referentie": "Referentie",
         "aan": "Factuur aan",
         "voor": "Offerte voor",
@@ -1351,7 +1360,8 @@
         "stempelConcept": "Concept",
         "stempelBetaald": "Betaald",
         "stempelGecrediteerd": "Gecrediteerd",
-        "hetNummer": "het factuurnummer"
+        "hetNummer": "het factuurnummer",
+        "inbegrepen": "inbegrepen"
       },
       "mail": {
         "onderwerp": "{soort} {nr} — {bedrijf}",
@@ -1361,7 +1371,13 @@
         "totaal": "Het totaalbedrag is {bedrag}.",
         "bijlage": "De {soort} zelf vindt u in de bijlage.",
         "groet": "Met vriendelijke groet,"
-      }
+      },
+      "voor_build": "Build",
+      "voor_dienst": "Dienst",
+      "voor_beide": "Beide",
+      "inbegrepen": "inbegrepen",
+      "korKort": "Zonder btw (KOR)",
+      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB"
     }
   },
   "en": {
@@ -2377,7 +2393,16 @@
       "factuurVoet": "Text at the bottom of every invoice",
       "offerteVoet": "Text at the bottom of every quote",
       "factuurVoetPlaceholder": "e.g. Our general terms and conditions apply to all deliveries.",
-      "offerteVoetPlaceholder": "e.g. Prices exclude VAT and are subject to availability."
+      "offerteVoetPlaceholder": "e.g. Prices exclude VAT and are subject to availability.",
+      "rigFuncties": "RigRevival features",
+      "rigFunctiesHint": "Extras for people who build and repair PCs: Build or Service, pasting a PCPartPicker list, fixed lines in one tap, a budget warning and \"Share PDF\".",
+      "btwKor": "Small business scheme (KOR)",
+      "btwKorHint": "New quotes and invoices get 0% VAT, and every invoice and credit note shows the exemption text. Documents that already exist do not change.",
+      "vasteRegels": "Fixed lines",
+      "vasteRegelsUitleg": "Lines you add to a quote with one tap, for example a licence or the build itself. A price of 0 shows on the quote as \"included\".",
+      "vasteRegelErbij": "Add fixed line",
+      "vasteRegelOmschrijving": "Description",
+      "vasteRegelVoor": "For"
     },
     "importMap": {
       "titel": "Map columns",
@@ -2673,7 +2698,7 @@
         "nogGeenNummer": "(draft)",
         "datum": "Date",
         "vervaldatum": "Due date",
-        "geldigTot": "Valid until",
+        "geldigTot": "Valid up to and including",
         "referentie": "Reference",
         "aan": "Bill to",
         "voor": "Quote for",
@@ -2695,7 +2720,8 @@
         "stempelConcept": "Draft",
         "stempelBetaald": "Paid",
         "stempelGecrediteerd": "Credited",
-        "hetNummer": "the invoice number"
+        "hetNummer": "the invoice number",
+        "inbegrepen": "included"
       },
       "mail": {
         "onderwerp": "{soort} {nr} — {bedrijf}",
@@ -2705,7 +2731,13 @@
         "totaal": "The total amount is {bedrag}.",
         "bijlage": "The {soort} itself is attached.",
         "groet": "Kind regards,"
-      }
+      },
+      "voor_build": "Build",
+      "voor_dienst": "Service",
+      "voor_beide": "Both",
+      "inbegrepen": "included",
+      "korKort": "Without VAT (KOR)",
+      "korTekst": "Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB"
     }
   }
 }

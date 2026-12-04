@@ -498,6 +498,21 @@ const MIGRATIES = [
       kolomErbij(db, "documenten", "bedrijf_soort",    "bedrijf_soort TEXT NOT NULL DEFAULT 'zakelijk'");
       kolomErbij(db, "documenten", "bedrijf_telefoon", "bedrijf_telefoon TEXT NOT NULL DEFAULT ''");
     }
+  },
+  {
+    v: 17,
+    naam: "offertes: KOR, soort werk en budget",
+    doe(db){
+      /* kor: stond de kleineondernemersregeling aan toen het document
+         gemaakt werd? Een momentopname, zodat een oude factuur nooit
+         verandert als de instelling later omgaat.
+         werksoort: "build" of "dienst" (leeg = niet gekozen).
+         budget: wat de klant wil uitgeven. Alleen voor jezelf; het komt nooit
+         op de offerte, de PDF of in de mail. */
+      kolomErbij(db, "documenten", "kor",       "kor INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "documenten", "werksoort", "werksoort TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "documenten", "budget",    "budget DOUBLE PRECISION");
+    }
   }
 ];
 

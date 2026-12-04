@@ -1120,6 +1120,18 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .klant-tweede{margin-top:4px}
 .klant-tweede:empty{display:none}
 #ovBedrijf.particulier .bedr-zakelijk{display:none}
+.inst-extra{border:1px solid var(--border);border-radius:var(--radius-s);padding:12px 14px;margin-bottom:16px}
+.inst-extra .hint{margin:4px 0 0 26px}
+.vr-rij{display:grid;grid-template-columns:1fr 92px 74px 104px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.vr-rij .weg{background:none;border:0;color:var(--text-dim);cursor:pointer;min-height:36px}
+@media (max-width:640px){
+  .vr-rij{grid-template-columns:1fr 1fr 1fr 36px}
+  .vr-rij [data-vr="omschrijving"]{grid-column:1 / -1}
+}
+.doc-vast{display:flex;flex-wrap:wrap;gap:6px}
+.doc-vast:empty{display:none}
+.doc-regels td.inbegrepen{color:var(--text-dim);font-style:italic}
+.docblad .d-kor{margin-top:5mm;font-size:9.5pt;font-weight:600}
 .doc-regels{width:100%;border-collapse:collapse;margin:6px 0 4px;table-layout:fixed}
 .doc-regels th{font-size:11.5px;font-weight:650;color:var(--text-dim);text-align:left;padding:4px 4px 6px;white-space:nowrap}
 .doc-regels th.num,.doc-regels td.num{text-align:right}
@@ -2350,6 +2362,18 @@ tbody td{padding:13px 12px}
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.factuurgegevensUitleg">
           Komt op je offertes en facturen te staan, en op een kassabon met een bedrijf eraan gekoppeld.
         </p>
+        <div class="inst-extra" style="max-width:640px">
+          <label class="vinkje"><input type="checkbox" id="setRigFuncties"> <strong data-i18n="instellingen.rigFuncties">RigRevival-functies</strong></label>
+          <div class="hint" data-i18n="instellingen.rigFunctiesHint">Extra's voor wie pc's bouwt en repareert: Build of Dienst, een PCPartPicker-lijst plakken, vaste regels met één tik, een budgetmelding en "PDF delen".</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
+          <div class="hint" data-i18n="instellingen.btwKorHint">Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.</div>
+        </div>
+        <div id="vasteRegelsVak" style="max-width:640px;display:none">
+          <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.vasteRegels">Vaste regels</span></div>
+          <p class="hint" style="margin:0 0 10px" data-i18n="instellingen.vasteRegelsUitleg">Regels die je met één tik op een offerte zet, bijvoorbeeld een licentie of het bouwen. Een prijs van 0 komt op de offerte als "inbegrepen".</p>
+          <div id="vasteRegelsLijst"></div>
+          <button class="btn sm" type="button" id="btnVasteRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="instellingen.vasteRegelErbij">Vaste regel toevoegen</span></button>
+        </div>
         <div class="inp" style="max-width:640px">
           <label data-i18n="instellingen.eigenAdres">Adres</label>
           <input class="field" id="setBedrijfAdres" placeholder="" maxlength="200">
@@ -3276,7 +3300,7 @@ tbody td{padding:13px 12px}
       <datalist id="docArtikelLijst"></datalist>
       <div class="doc-regels-wrap">
         <table class="doc-regels">
-          <th scope="col"ead><tr>
+          <thead><tr>
             <th scope="col" class="c-oms" data-i18n="documenten.omschrijving">Omschrijving</th>
             <th scope="col" class="c-aantal num" data-i18n="documenten.aantal">Aantal</th>
             <th scope="col" class="c-eenh" data-i18n="documenten.eenheid">Eenheid</th>
@@ -3291,6 +3315,7 @@ tbody td{padding:13px 12px}
       </div>
       <div class="err" id="docErrRegels"></div>
       <div class="doc-regelknoppen">
+        <div class="doc-vast" id="docVast"></div>
         <button class="btn sm" type="button" id="docRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.regelErbij">Regel toevoegen</span></button>
       </div>
 
@@ -10472,6 +10497,10 @@ function vulInstFormulier(){
   $("#setOfferteGeldig").value  = i.offerteGeldig || STD_INST.offerteGeldig;
   $("#setFactuurVoet").value  = i.factuurVoet || "";
   $("#setOfferteVoet").value  = i.offerteVoet || "";
+  $("#setRigFuncties").checked = !!i.rigFuncties;
+  $("#setBtwKor").checked = !!i.btwKor;
+  vasteRegelsWerk = (Array.isArray(i.vasteRegels) ? i.vasteRegels : []).map(r => Object.assign({}, r));
+  tekenVasteRegels();
   $("#bestelLink").textContent = location.origin + "/bestellijst";
   tekenMeldingUitleg();
   kleurKeuze = i.accent || STD_INST.accent;
@@ -10659,7 +10688,15 @@ function bouwInstUit(){
     factuurTermijn: $("#setFactuurTermijn").value,
     offerteGeldig:  $("#setOfferteGeldig").value,
     factuurVoet:  $("#setFactuurVoet").value.trim(),
-    offerteVoet:  $("#setOfferteVoet").value.trim()
+    offerteVoet:  $("#setOfferteVoet").value.trim(),
+    rigFuncties:  $("#setRigFuncties").checked,
+    btwKor:       $("#setBtwKor").checked,
+    /* Een regel zonder omschrijving is nog in de maak: niet meesturen. */
+    vasteRegels:  vasteRegelsWerk
+      .filter(r => String(r.omschrijving || "").trim())
+      .map(r => ({ omschrijving: String(r.omschrijving).trim(),
+                   prijs: Number.isFinite(leesGetal(r.prijs)) ? leesGetal(r.prijs) : 0,
+                   btw: Number(r.btw), voor: r.voor }))
   };
   // leeg ondertitelveld betekent: verbergen
   if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";
@@ -10706,7 +10743,7 @@ const INST_AUTO_INPUT_VELDEN = [
   "#setFactuurVoet","#setOfferteVoet"
 ];
 const INST_AUTO_CHANGE_VELDEN = [
-  "#setSessie","#setBonLettergrootte","#setBonBreedte",
+  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setRigFuncties","#setBtwKor",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
 INST_AUTO_INPUT_VELDEN.forEach(s => $(s).addEventListener("input", planInstAutoOpslaan));
@@ -10726,6 +10763,53 @@ $("#btnInstReset").addEventListener("click", () => {
       }catch(e){ meldFout(e); }
     });
 });
+
+/* ---- Vaste regels: een lijstje in de instellingen ---- */
+let vasteRegelsWerk = [];
+function tekenVasteRegels(){
+  $("#vasteRegelsVak").style.display = $("#setRigFuncties").checked ? "" : "none";
+  const voorOpties = v => ["build", "dienst", "beide"].map(x =>
+    `<option value="${x}"${x === v ? " selected" : ""}>${esc(vertaal("documenten.voor_" + x))}</option>`).join("");
+  const btwOpties = t => [21, 9, 0].map(x =>
+    `<option value="${x}"${x === Number(t) ? " selected" : ""}>${x}%</option>`).join("");
+  $("#vasteRegelsLijst").innerHTML = vasteRegelsWerk.map((r, i) => `
+    <div class="vr-rij" data-i="${i}">
+      <input class="field" data-vr="omschrijving" maxlength="300" value="${esc(r.omschrijving || "")}"
+             placeholder="${esc(vertaal("instellingen.vasteRegelOmschrijving"))}" aria-label="${esc(vertaal("instellingen.vasteRegelOmschrijving"))}">
+      <input class="field num" data-vr="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
+             placeholder="0,00" aria-label="${esc(vertaal("documenten.prijsExcl"))}">
+      <select class="field" data-vr="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(r.btw === undefined ? BTW_STD : r.btw)}</select>
+      <select class="field" data-vr="voor" aria-label="${esc(vertaal("instellingen.vasteRegelVoor"))}">${voorOpties(r.voor || "beide")}</select>
+      <button type="button" class="weg" data-vr-weg title="${esc(vertaal("documenten.regelWeg"))}"
+              aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>`).join("");
+}
+$("#vasteRegelsLijst").addEventListener("input", e => {
+  const vak = e.target.closest("[data-vr]"), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  vasteRegelsWerk[Number(rij.dataset.i)][vak.dataset.vr] = vak.value;
+  planInstAutoOpslaan();
+});
+$("#vasteRegelsLijst").addEventListener("change", e => {
+  const vak = e.target.closest("select[data-vr]"), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  vasteRegelsWerk[Number(rij.dataset.i)][vak.dataset.vr] = vak.dataset.vr === "btw" ? Number(vak.value) : vak.value;
+  planInstAutoOpslaan();
+});
+$("#vasteRegelsLijst").addEventListener("click", e => {
+  const rij = e.target.closest("[data-i]");
+  if(!rij || !e.target.closest("[data-vr-weg]")) return;
+  vasteRegelsWerk.splice(Number(rij.dataset.i), 1);
+  tekenVasteRegels();
+  planInstAutoOpslaan();
+});
+$("#btnVasteRegelErbij").addEventListener("click", () => {
+  vasteRegelsWerk.push({ omschrijving: "", prijs: "", btw: $("#setBtwKor").checked ? 0 : BTW_STD, voor: "beide" });
+  tekenVasteRegels();
+  const laatste = $(`#vasteRegelsLijst [data-i="${vasteRegelsWerk.length - 1}"] [data-vr="omschrijving"]`);
+  if(laatste) laatste.focus();
+});
+$("#setRigFuncties").addEventListener("change", tekenVasteRegels);
 
 /* ---------------- Instellingen ---------------- */
 function tekenWisSub(){
@@ -10955,9 +11039,42 @@ function docTermijn(soort){
 
 function docArtikelLabel(a){ return `${a.naam} · ${a.sku}`; }
 
+/* KOR: een bestaand document houdt wat het had, een nieuw volgt de
+   instelling van nu. Onder de KOR gaat elke regel op 0% btw. */
+let docKorNu = false;
 function legeDocRegel(){
-  return { artikelId: null, sku: "", omschrijving: "", aantal: 1, eenheid: "", prijs: "", korting: 0, btw: BTW_STD };
+  return { artikelId: null, sku: "", omschrijving: "", aantal: 1, eenheid: "", prijs: "", korting: 0,
+           btw: docKorNu ? 0 : BTW_STD };
 }
+const rigAan = () => !!(db.inst && db.inst.rigFuncties);
+
+/* Soort werk in de editor; bepaalt welke vaste regels als knop verschijnen. */
+let docWerksoortNu = "";
+function vasteRegelsVoorNu(){
+  const lijst = Array.isArray(db.inst && db.inst.vasteRegels) ? db.inst.vasteRegels : [];
+  return lijst.filter(r => !docWerksoortNu || r.voor === "beide" || r.voor === docWerksoortNu);
+}
+function tekenDocVast(){
+  const vak = $("#docVast");
+  if(!rigAan()){ vak.innerHTML = ""; return; }
+  vak.innerHTML = vasteRegelsVoorNu().map(r => {
+    const i = db.inst.vasteRegels.indexOf(r);
+    return `<button class="btn sm" type="button" data-vast="${i}">+ ${esc(r.omschrijving.length > 40
+      ? r.omschrijving.slice(0, 38) + "…" : r.omschrijving)}</button>`;
+  }).join("");
+}
+$("#docVast").addEventListener("click", e => {
+  const b = e.target.closest("[data-vast]");
+  if(!b) return;
+  const r = db.inst.vasteRegels[Number(b.dataset.vast)];
+  if(!r) return;
+  const nieuw = Object.assign(legeDocRegel(), { omschrijving: r.omschrijving, prijs: Number(r.prijs) || 0,
+                                                 btw: docKorNu ? 0 : btwVan(r) });
+  /* Het lege beginvak vervangen in plaats van eronder te zetten. */
+  const leeg = docWerk.findIndex(x => !String(x.omschrijving || "").trim() && !x.artikelId && !String(x.prijs ?? "").trim());
+  if(leeg > -1) docWerk.splice(leeg, 1, nieuw); else docWerk.push(nieuw);
+  tekenDocRegels();
+});
 
 function openDocEditor(soort, d){
   $("#docId").value = d ? d.id : "";
@@ -10976,6 +11093,7 @@ function openDocEditor(soort, d){
   $("#docAfboekenVak").style.display = factuur ? "" : "none";
   $("#docAfboekenHint").style.display = factuur ? "" : "none";
   $("#docAfboeken").checked = d ? !!d.voorraadAfboeken : true;
+  docKorNu = d ? !!d.kor : !!(db.inst && db.inst.btwKor);
   docWerk = d && d.regels.length
     ? d.regels.map(r => Object.assign({}, r))
     : [legeDocRegel()];
@@ -10983,6 +11101,7 @@ function openDocEditor(soort, d){
     .map(a => `<option value="${esc(docArtikelLabel(a))}"></option>`).join("");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   $("#docWeg").style.display = d && docMagWeg(d) ? "" : "none";
+  tekenDocVast();
   tekenDocRegels();
   sluit("#ovDocBekijk");
   open_("#ovDocument");
@@ -11006,6 +11125,17 @@ function docRegelBedrag(r){
   return uitCent(rondAf(naarCent(prijs) * aantal * (100 - k) / 100));
 }
 
+/* Een regel van precies €0 (bv. "Optimaliseren voor gamen") staat op de
+   offerte als "inbegrepen" in plaats van €0,00. Een lege prijs is nog niet
+   ingevuld en telt niet. */
+function docRegelInbegrepen(r){
+  const p = typeof r.prijs === "number" ? r.prijs : leesGetal(r.prijs);
+  return Number.isFinite(p) && p === 0 && String(r.prijs ?? "").trim() !== "";
+}
+function docBedragTekst(r){
+  return docRegelInbegrepen(r) ? vertaal("documenten.inbegrepen") : euro(docRegelBedrag(r));
+}
+
 function docSommen(regels){
   let excl = 0;
   const perTarief = new Map();
@@ -11026,6 +11156,12 @@ function docSommen(regels){
 
 function tekenDocSommen(){
   const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
+  if(docKorNu){
+    $("#docSommen").innerHTML = `
+      <div class="tot"><span>${esc(vertaal("documenten.totaal"))}</span><span>${esc(euro(s.totaal))}</span></div>
+      <div class="hint" style="margin:4px 0 0">${esc(vertaal("documenten.korKort"))}</div>`;
+    return;
+  }
   $("#docSommen").innerHTML = `
     <div><span>${esc(vertaal("documenten.subtotaal"))}</span><span>${esc(euro(s.subtotaal))}</span></div>
     ${s.btwRegels.map(b => `<div><span>${esc(vertaal("documenten.btwOver", { tarief: b.tarief, bedrag: euro(b.grondslag) }))}</span>
@@ -11034,7 +11170,7 @@ function tekenDocSommen(){
 }
 
 function tekenDocRegels(){
-  const btwOpties = t => [21, 9, 0].map(x =>
+  const btwOpties = t => (docKorNu ? [0] : [21, 9, 0]).map(x =>
     `<option value="${x}"${x === Number(t) ? " selected" : ""}>${x}%</option>`).join("");
   $("#docRegels").innerHTML = docWerk.map((r, i) => `
     <tr data-i="${i}">
@@ -11055,7 +11191,7 @@ function tekenDocRegels(){
       <td class="c-korting"><input class="field num" data-v="korting" inputmode="decimal" value="${esc(Number(r.korting) ? invoerGetal(r.korting) : "")}"
           aria-label="${esc(vertaal("documenten.kortingPct"))}" placeholder="0"></td>
       <td class="c-btw"><select class="field" data-v="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(btwVan(r))}</select></td>
-      <td class="c-bedrag num" data-bedrag>${esc(euro(docRegelBedrag(r)))}</td>
+      <td class="c-bedrag num${docRegelInbegrepen(r) ? " inbegrepen" : ""}" data-bedrag>${esc(docBedragTekst(r))}</td>
       <td><button type="button" class="weg" data-weg title="${esc(vertaal("documenten.regelWeg"))}"
                   aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button></td>
     </tr>`).join("");
@@ -11086,7 +11222,9 @@ $("#docRegels").addEventListener("input", e => {
   const veld = vak.dataset.v;
   if(veld === "omschrijving" && koppelArtikelAanRegel(i, vak.value)) return;
   docWerk[i][veld] = veld === "btw" ? Number(vak.value) : vak.value;
-  tr.querySelector("[data-bedrag]").textContent = euro(docRegelBedrag(docWerk[i]));
+  const cel = tr.querySelector("[data-bedrag]");
+  cel.textContent = docBedragTekst(docWerk[i]);
+  cel.classList.toggle("inbegrepen", docRegelInbegrepen(docWerk[i]));
   tekenDocSommen();
 });
 $("#docRegels").addEventListener("change", e => {
@@ -11311,6 +11449,9 @@ function docHtml(d){
   const L = k => vertaal("documenten.a4." + k);
   const factuurAchtig = d.soort !== "offerte";
   const metKorting = d.regels.some(r => Number(r.korting));
+  /* Onder de KOR staat er geen btw op: geen kolom, geen btw-regels. */
+  const kor = !!d.kor;
+  const inbegrepen = r => Number(r.prijs) === 0;
   const titel = vertaal("documenten.a4.titel_" + d.soort);
 
   const eigenRegels = [i.bedrijfAdres, [i.bedrijfTelefoon, i.bedrijfEmail].filter(Boolean).join(" · ")]
@@ -11328,14 +11469,15 @@ function docHtml(d){
   const regels = d.regels.map(r => `<tr>
       <td>${esc(r.omschrijving)}${r.sku ? `<div class="sku">${esc(r.sku)}</div>` : ""}</td>
       <td class="num">${esc(getalLos(r.aantal))}${r.eenheid ? " " + esc(r.eenheid) : ""}</td>
-      <td class="num">${esc(euro(r.prijs))}</td>
+      <td class="num">${esc(inbegrepen(r) ? L("inbegrepen") : euro(r.prijs))}</td>
       ${metKorting ? `<td class="num">${Number(r.korting) ? esc(getalLos(r.korting)) + "%" : ""}</td>` : ""}
-      <td class="num">${esc(r.btw)}%</td>
-      <td class="num">${esc(euro(r.regel))}</td>
+      ${kor ? "" : `<td class="num">${esc(r.btw)}%</td>`}
+      <td class="num">${esc(inbegrepen(r) ? L("inbegrepen") : euro(r.regel))}</td>
     </tr>`).join("");
 
   const s = d.btwRegels && d.btwRegels.length ? d : Object.assign({}, d, docSommen(d.regels));
-  const sommen = `
+  const sommen = kor ? `
+    <div class="tot"><span>${esc(L("totaal"))}</span><span>${esc(euro(d.totaal))}</span></div>` : `
     <div class="dim"><span>${esc(L("subtotaal"))}</span><span>${esc(euro(d.subtotaal))}</span></div>
     ${(s.btwRegels || []).map(b => `<div class="dim"><span>${esc(vertaal("documenten.btwOver",
         { tarief: b.tarief, bedrag: euro(b.grondslag) }))}</span><span>${esc(euro(b.btw))}</span></div>`).join("")}
@@ -11393,12 +11535,13 @@ function docHtml(d){
       <thead><tr>
         <th scope="col">${esc(L("omschrijving"))}</th><th scope="col" class="num">${esc(L("aantal"))}</th><th scope="col" class="num">${esc(L("prijs"))}</th>
         ${metKorting ? `<th scope="col" class="num">${esc(L("korting"))}</th>` : ""}
-        <th scope="col" class="num">${esc(L("btw"))}</th><th scope="col" class="num">${esc(L("bedrag"))}</th>
+        ${kor ? "" : `<th scope="col" class="num">${esc(L("btw"))}</th>`}<th scope="col" class="num">${esc(L("bedrag"))}</th>
       </tr></thead>
       <tbody>${regels || `<tr><td colspan="6" class="d-dim">${esc(L("geenRegels"))}</td></tr>`}</tbody>
     </table>
     <div class="d-sommen">${sommen}</div>
     ${d.opmerking ? `<div class="d-tekst">${esc(d.opmerking)}</div>` : ""}
+    ${kor && factuurAchtig ? `<div class="d-kor">${esc(vertaal("documenten.korTekst"))}</div>` : ""}
     ${betaal ? `<div class="d-betaal">${esc(betaal)}</div>` : ""}
     ${voet ? `<div class="d-tekst d-dim">${esc(voet)}</div>` : ""}
     <div class="d-voet">${onderregel}</div>
