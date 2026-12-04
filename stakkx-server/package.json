@@ -1,6 +1,6 @@
 {
   "name": "stakkx-server",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Stakkx magazijnbeheer met kassa — server met SQLite-database, voor meerdere computers tegelijk",
   "main": "server.js",

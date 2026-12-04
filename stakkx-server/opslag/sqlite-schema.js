@@ -539,6 +539,15 @@ const MIGRATIES = [
       kolomErbij(db, "documenten", "werksoort", "werksoort TEXT NOT NULL DEFAULT ''");
       kolomErbij(db, "documenten", "budget",    "budget REAL");
     }
+  },
+  {
+    v: 18,
+    naam: "artikelen zonder voorraad (diensten, arbeid)",
+    doe(db){
+      /* geen_voorraad = 1: van dit artikel wordt geen aantal bijgehouden.
+         Het is altijd te verkopen en komt nooit op de bestellijst. */
+      kolomErbij(db, "artikelen", "geen_voorraad", "geen_voorraad INTEGER NOT NULL DEFAULT 0");
+    }
   }
 ];
 

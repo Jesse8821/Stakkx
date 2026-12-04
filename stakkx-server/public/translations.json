@@ -114,7 +114,8 @@
     "status": {
       "opVoorraad": "Op voorraad",
       "laag": "Laag",
-      "nietOpVoorraad": "Niet op voorraad"
+      "nietOpVoorraad": "Niet op voorraad",
+      "geenVoorraad": "Geen voorraad"
     },
     "rollen": {
       "beheerder": "Beheerder",
@@ -344,6 +345,8 @@
       "fotoTeGroot": "Die foto is erg groot (max 12 MB). Maak er een kleinere van.",
       "fotoNietGelezen": "Deze foto kon niet worden ingelezen.",
       "aantalVastTitel": "Wijzig de voorraad via het scherm Boeken, zodat het in de historie komt",
+      "geenVoorraad": "Geen voorraad bijhouden (bv. dienst of arbeid)",
+      "geenVoorraadHint": "Dit artikel is altijd te verkopen, wordt nooit afgeboekt en komt niet op de bestellijst.",
       "vulSkuIn": "Vul een SKU / artikelnummer in.",
       "vulOmschrijvingIn": "Vul een omschrijving in.",
       "skuBestaatAl": "Er bestaat al een artikel met SKU {sku}. Kies een ander artikelnummer.",
@@ -855,6 +858,7 @@
       "eigenKleurMet": "Eigen kleur {kleur}",
       "artikelnummers": "Artikelnummers",
       "voorvoegsel": "Voorvoegsel",
+      "geenVoorvoegsel": "Geen voorvoegsel (alleen cijfers)",
       "beginnenBij": "Beginnen bij nummer",
       "volgendKrijgt": "Volgend nieuw artikel krijgt:",
       "nummeringVraag": "Waarom slaat de nummering soms een stukje over?",
@@ -1550,7 +1554,8 @@
     "status": {
       "opVoorraad": "In stock",
       "laag": "Low",
-      "nietOpVoorraad": "Out of stock"
+      "nietOpVoorraad": "Out of stock",
+      "geenVoorraad": "No stock tracked"
     },
     "rollen": {
       "beheerder": "Administrator",
@@ -1780,6 +1785,8 @@
       "fotoTeGroot": "That photo is very large (max 12 MB). Please use a smaller one.",
       "fotoNietGelezen": "This photo could not be read.",
       "aantalVastTitel": "Change the stock level on the Movements screen, so it appears in the history",
+      "geenVoorraad": "Don't track stock (e.g. a service or labour)",
+      "geenVoorraadHint": "This item can always be sold, is never deducted and never appears on the order list.",
       "vulSkuIn": "Enter an SKU / item number.",
       "vulOmschrijvingIn": "Enter a description.",
       "skuBestaatAl": "An item with SKU {sku} already exists. Choose a different item number.",
@@ -2291,6 +2298,7 @@
       "eigenKleurMet": "Custom colour {kleur}",
       "artikelnummers": "Item numbers",
       "voorvoegsel": "Prefix",
+      "geenVoorvoegsel": "No prefix (numbers only)",
       "beginnenBij": "Start at number",
       "volgendKrijgt": "The next new item gets:",
       "nummeringVraag": "Why does the numbering sometimes skip a bit?",

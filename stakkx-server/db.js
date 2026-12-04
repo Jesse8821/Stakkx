@@ -318,7 +318,7 @@ function uid(){
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
   besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie`;
+  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie, geen_voorraad`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -328,6 +328,8 @@ function rijNaarArtikel(r){
     aantal: r.aantal, min: r.min, eenheid: r.eenheid,
     verpakking: Number(r.verpakking) || 0,
     notitie: r.notitie || "",
+    /* Geen voorraad bijhouden (diensten, arbeid): altijd te verkopen. */
+    geenVoorraad: !!r.geen_voorraad,
     leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
     inkoop:  r.inkoop  === null ? "" : r.inkoop,
     verkoop: r.verkoop === null ? "" : r.verkoop,
@@ -369,7 +371,7 @@ function barcodeVrij(bc, behalveId){
 async function volgendeSku(prefixOverride){
   const i = await inst();
   const pre = tekst(prefixOverride !== undefined && prefixOverride !== null && prefixOverride !== ""
-    ? prefixOverride : i.skuPrefix) || STD_INST.skuPrefix;
+    ? prefixOverride : (i.skuPrefix == null ? STD_INST.skuPrefix : i.skuPrefix));
   const start = Math.max(1, Number(i.skuStart) || STD_INST.skuStart);
   let n = start + Math.max(0, (Number(meta("volgnr")) || 1) - 1);
   let s;
@@ -408,6 +410,7 @@ function velden(v, strikt){
     bestelaantal: nietNeg(v.bestelaantal),
     verpakking:   nietNeg(v.verpakking),
     notitie:      tekst(v.notitie).slice(0, 2000),
+    geenVoorraad: !!v.geenVoorraad,
     inkoop:       bedrag(v.inkoop),
     verkoop:      bedrag(v.verkoop),
     btw:          btwVan(v.btw)
@@ -428,6 +431,7 @@ function velden(v, strikt){
     bestelaantal: geheelStrikt(v.bestelaantal, "bestelaantal", "Het bestelaantal"),
     verpakking:   geheelStrikt(v.verpakking, "verpakking", "Het aantal per verpakking"),
     notitie:      tekstStrikt(v.notitie, "notitie", "de notitie", 2000, false),
+    geenVoorraad: !!v.geenVoorraad,
     inkoop:       bedragStrikt(v.inkoop, "inkoop", "De inkoopprijs"),
     verkoop:      bedragStrikt(v.verkoop, "verkoop", "De verkoopprijs"),
     btw
@@ -477,15 +481,15 @@ async function nieuwArtikel(v, door){
     const w = velden(v, true);
     controleer(w, null);
     const id = uid();
-    const aantal = geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
+    const aantal = w.geenVoorraad ? 0 : geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
     const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.min,
+       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,geen_voorraad)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.geenVoorraad ? 0 : w.min,
            w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie,
-           w.inkoop, w.verkoop, w.btw, nu());
+           w.inkoop, w.verkoop, w.btw, nu(), w.geenVoorraad ? 1 : 0);
     zetFoto(id, v.foto);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
@@ -507,9 +511,10 @@ async function wijzigArtikel(id, v){
     const lev = bepaalLeverancier(v);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
       "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
-      notitie=?, inkoop=?, verkoop=?, btw=? WHERE id=?`)
-      .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.min, w.eenheid,
-           lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw, id);
+      notitie=?, inkoop=?, verkoop=?, btw=?, geen_voorraad=? WHERE id=?`)
+      .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.geenVoorraad ? 0 : w.min, w.eenheid,
+           lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw,
+           w.geenVoorraad ? 1 : 0, id);
     zetFoto(id, v.foto);
     bumpVersie();
     return await artikel(id);
@@ -836,10 +841,12 @@ async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naar
 
   return transactie(async () => {
     const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd, verpakking, ' +
-                         'magazijn, stelling, vak FROM artikelen WHERE id = ?').get(artikelId);
+                         'magazijn, stelling, vak, geen_voorraad FROM artikelen WHERE id = ?').get(artikelId);
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     if(r.gearchiveerd)
       throw new Fout(`"${r.naam}" is gearchiveerd. Zet het artikel eerst weer op actief als je erop wilt boeken.`, 409);
+    if(r.geen_voorraad && t !== "verplaatsing")
+      throw new Fout(`Van "${r.naam}" wordt geen voorraad bijgehouden; daar valt niets op te boeken.`, 409);
 
     /* --- verplaatsen: het aantal blijft gelijk, alleen de plek verandert --- */
     if(t === "verplaatsing"){
@@ -1112,7 +1119,7 @@ async function verbruikPerDag(dagen){
    scherm, maar dan op de server — zodat een dagelijks bestand en een vaste
    link precies hetzelfde laten zien. */
 async function bestellijst(){
-  const arts = (await artikelen()).filter(a => !a.gearchiveerd);
+  const arts = (await artikelen()).filter(a => !a.gearchiveerd && !a.geenVoorraad);
   const levs = new Map((await leveranciers()).map(l => [l.id, l]));
   const perDag = await verbruikPerDag(90);
   return arts
@@ -1453,6 +1460,9 @@ async function verkoopTotalen({ van, tot } = {}){
    samen lukken, of er verandert niets. Daarom niet via boek() — die opent
    zijn eigen transactie. */
 function boekVoorBon(artikelRij, type, aantal, door, notitie){
+  /* Van een artikel zonder voorraad (dienst, arbeid) houden we niets bij. */
+  const gv = db.prepare("SELECT geen_voorraad FROM artikelen WHERE id = ?").get(artikelRij.id);
+  if(gv && gv.geen_voorraad) return null;
   const van = artikelRij.aantal;
   const naar = type === "uit" ? van - aantal : van + aantal;
   db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, artikelRij.id);
@@ -1461,6 +1471,8 @@ function boekVoorBon(artikelRij, type, aantal, door, notitie){
     type, aantal, van, naar, door: tekst(door) || "—", notitie
   });
 }
+
+function voegMutatieToe(lijst, m){ if(m) lijst.push(m); }
 
 /* Een korting geldt over de hele bon, inclusief btw. De btw schuift
    evenredig mee: geef je 10% korting, dan draag je ook over 10% minder af.
@@ -1505,7 +1517,7 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
     let brutoExclCent = 0, brutoBtwCent = 0;
     for(const r of lijst){
       const a = db.prepare(
-        "SELECT id, sku, naam, aantal, eenheid, verkoop, btw, gearchiveerd FROM artikelen WHERE id = ?")
+        "SELECT id, sku, naam, aantal, eenheid, verkoop, btw, gearchiveerd, geen_voorraad FROM artikelen WHERE id = ?")
         .get(tekst(r && r.artikelId));
       if(!a) throw new Fout("Een artikel op de bon bestaat niet meer — haal die regel weg.", 404);
       if(a.gearchiveerd)
@@ -1515,7 +1527,7 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
       if(n <= 0) throw new Fout(`Het aantal bij "${a.naam}" moet groter dan 0 zijn.`, 400, "aantal");
 
       const al = geteld.get(a.id) || 0;
-      if(al + n > a.aantal)
+      if(!a.geen_voorraad && al + n > a.aantal)
         throw new Fout(`Er ${a.aantal === 1 ? "ligt" : "liggen"} maar ${a.aantal} ` +
                        `${a.eenheid || "stuks"} van "${a.naam}". Boek eerst in, of pas het aantal aan.`, 409);
       geteld.set(a.id, al + n);
@@ -1566,7 +1578,7 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
       /* de voorraad in dezelfde beweging bij; de rij is hierboven al gelezen,
          dus we pakken hem opnieuw voor de juiste beginstand */
       const vers = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(k.a.id);
-      mutaties.push(boekVoorBon(vers, "uit", k.n, wie, `Kassa — bon ${nr}`));
+      voegMutatieToe(mutaties, boekVoorBon(vers, "uit", k.n, wie, `Kassa — bon ${nr}`));
     }
     bumpVersie();
     /* De mutaties gaan mee terug zodat de server kan zien of er iets door het
@@ -2057,8 +2069,9 @@ async function maakDefinitief(id, door){
         nodig.set(r.artikel_id, (nodig.get(r.artikel_id) || 0) + Number(r.aantal));
       }
       for(const [artId, n] of nodig){
-        const a = db.prepare("SELECT id, sku, naam, aantal, eenheid, gearchiveerd FROM artikelen WHERE id = ?").get(artId);
+        const a = db.prepare("SELECT id, sku, naam, aantal, eenheid, gearchiveerd, geen_voorraad FROM artikelen WHERE id = ?").get(artId);
         if(!a) throw new Fout("Een artikel op de factuur bestaat niet meer.", 409, "regels");
+        if(a.geen_voorraad) continue;
         if(a.gearchiveerd)
           throw new Fout(`"${a.naam}" is gearchiveerd. Zet het terug of zet "voorraad afboeken" uit.`, 409, "regels");
         if(n > a.aantal)
@@ -2067,7 +2080,7 @@ async function maakDefinitief(id, door){
       }
       for(const [artId, n] of nodig){
         const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
-        mutaties.push(boekVoorBon(a, "uit", n, wie, `Factuur ${nr}`));
+        voegMutatieToe(mutaties, boekVoorBon(a, "uit", n, wie, `Factuur ${nr}`));
       }
     }
     const tijd = nu();
@@ -2240,7 +2253,7 @@ async function crediteer(id, { door, opmerking } = {}){
         /* Het artikel kan inmiddels weg zijn; de creditnota klopt dan nog
            steeds, er valt alleen niets op terug te boeken. */
         const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
-        if(a) mutaties.push(boekVoorBon(a, "in", n, wie, `Creditnota ${nr} (factuur ${f.nr})`));
+        if(a) voegMutatieToe(mutaties, boekVoorBon(a, "in", n, wie, `Creditnota ${nr} (factuur ${f.nr})`));
       }
     }
     db.prepare(`INSERT INTO documenten
@@ -2935,7 +2948,8 @@ async function zetInst(v){
     ondertitel: v.ondertitel === undefined ? huidig.ondertitel : tekst(v.ondertitel).trim(),
     thema:      v.thema === "licht" ? "licht" : "donker",
     accent:     /^#[0-9a-fA-F]{6}$/.test(tekst(v.accent)) ? tekst(v.accent) : STD_INST.accent,
-    skuPrefix:  tekst(v.skuPrefix).trim()  || STD_INST.skuPrefix,
+    /* Een lege string is een bewuste keuze: nummers zonder voorvoegsel. */
+    skuPrefix:  v.skuPrefix === "" ? "" : (tekst(v.skuPrefix).trim() || STD_INST.skuPrefix),
     skuStart:   Number(v.skuStart) > 0 ? Math.floor(Number(v.skuStart)) : huidig.skuStart,
     lbMagazijn: tekst(v.lbMagazijn).trim() || STD_INST.lbMagazijn,
     lbStelling: tekst(v.lbStelling).trim() || STD_INST.lbStelling,
@@ -3089,8 +3103,8 @@ async function importeerBackup(p){
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
        bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,
-       besteld_notitie,gearchiveerd,gearchiveerd_tijd)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+       besteld_notitie,gearchiveerd,gearchiveerd_tijd,geen_voorraad)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -3117,7 +3131,8 @@ async function importeerBackup(p){
               b ? tekst(b.door) : null,
               b ? tekst(b.notitie) : null,
               a.gearchiveerd ? 1 : 0,
-              a.gearchiveerd ? (tekst(a.gearchiveerdTijd) || nu()) : null);
+              a.gearchiveerd ? (tekst(a.gearchiveerdTijd) || nu()) : null,
+              a.geenVoorraad ? 1 : 0);
       if(a.foto && /^data:image\//.test(String(a.foto))) zetFoto(id, a.foto);
       n++;
     }

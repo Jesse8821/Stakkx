@@ -2558,6 +2558,7 @@ tbody td{padding:13px 12px}
             <div class="inp">
               <label data-i18n="instellingen.voorvoegsel">Voorvoegsel</label>
               <input class="field mono" id="setPrefix" placeholder="SF-" maxlength="10">
+              <label class="vinkje" style="margin-top:6px"><input type="checkbox" id="setGeenPrefix"> <span data-i18n="instellingen.geenVoorvoegsel">Geen voorvoegsel (alleen cijfers)</span></label>
             </div>
             <div class="inp">
               <label data-i18n="instellingen.beginnenBij">Beginnen bij nummer</label>
@@ -2882,6 +2883,13 @@ tbody td{padding:13px 12px}
           <label id="lblVak">Vak</label>
           <input class="field" id="artVak" placeholder="bijv. 3">
         </div>
+      </div>
+      <label class="vinkje" style="margin:0 0 6px">
+        <input type="checkbox" id="artGeenVoorraad">
+        <span data-i18n="artikel.geenVoorraad">Geen voorraad bijhouden (bv. dienst of arbeid)</span>
+      </label>
+      <div class="hint" id="artGeenVoorraadHint" style="margin:0 0 10px;display:none" data-i18n="artikel.geenVoorraadHint">
+        Dit artikel is altijd te verkopen, wordt nooit afgeboekt en komt niet op de bestellijst.
       </div>
       <div class="grid3">
         <div class="inp">
@@ -3603,7 +3611,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.2";
+const STAKKX_VERSIE = "1.0.3";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -3808,7 +3816,7 @@ async function synchroniseer(){
   const oudeInst = JSON.stringify(db.inst);
   verwerkState(s);
   if(document.querySelectorAll(".overlay.open").length){ verversNodig = true; return true; }
-  if(JSON.stringify(db.inst) !== oudeInst){ pasInstellingenToe(); vulInstFormulier(); }
+  if(JSON.stringify(db.inst) !== oudeInst){ pasInstellingenToe(); if(!instFormulierBezig()) vulInstFormulier(); }
   alles();
   return true;
 }
@@ -3857,6 +3865,7 @@ function locatie(a){
   return [a.magazijn, a.stelling, a.vak].filter(x => String(x||"").trim() !== "").join("-") || "—";
 }
 function status(a){
+  if(a.geenVoorraad) return "ok";          // dienst/arbeid: nooit op of laag
   const n = Number(a.aantal)||0, m = Number(a.min)||0;
   if(n <= 0) return "out";
   if(m > 0 && n <= m) return "low";
@@ -3874,6 +3883,7 @@ function statLabel(s){
   return vertaal("status." + ({ ok:"opVoorraad", low:"laag", out:"nietOpVoorraad" }[s] || s));
 }
 function statPill(a){
+  if(a.geenVoorraad) return `<span class="pill">${esc(vertaal("status.geenVoorraad"))}</span>`;
   const s = status(a);
   return `<span class="pill ${s}">${esc(statLabel(s))}</span>`;
 }
@@ -5173,9 +5183,15 @@ $("#btnKiek").addEventListener("click", () => {
 
 window.addEventListener("beforeunload", stopFotoCam);
 
+/* Het voorvoegsel voor artikelnummers. Leeg ("") is een bewuste keuze:
+   dan bestaan de nummers alleen uit cijfers. */
+function skuVoorvoegsel(i){
+  i = i || db.inst || STD_INST;
+  return i.skuPrefix == null ? STD_INST.skuPrefix : String(i.skuPrefix);
+}
 function vrijeSku(prefixOverride){
   const i = db.inst || STD_INST;
-  const pre = (prefixOverride != null ? prefixOverride : i.skuPrefix) || STD_INST.skuPrefix;
+  const pre = prefixOverride != null ? prefixOverride : skuVoorvoegsel(i);
   const start = Math.max(1, Number(i.skuStart) || STD_INST.skuStart);
   let n = start + Math.max(0, (Number(db.volgnr) || 1) - 1);
   let s;
@@ -5238,13 +5254,26 @@ function openArtikel(id){
   $("#artErr").classList.remove("show");
   wisVeldFouten(ART_VAKKEN);
   wisFoutBijTypen(ART_VAKKEN);
+  $("#artGeenVoorraad").checked = !!(a && a.geenVoorraad);
   $("#artAantal").disabled = !!a;
   $("#artAantal").title = a ? vertaal("artikel.aantalVastTitel") : "";
+  pasGeenVoorraadToe();
   // Verberg prijssuggestie bij openen van artikel
   if($("#prijsSuggestie")) $("#prijsSuggestie").style.display = "none";
   open_("#ovArtikel");
   focusStraks("#artNaam");
 }
+
+/* Geen voorraad bijhouden: aantal en minimum doen dan niet mee. */
+function pasGeenVoorraadToe(){
+  const uit = $("#artGeenVoorraad").checked;
+  const bestaand = !!$("#artId").value;
+  $("#artAantal").disabled = uit || bestaand;
+  $("#artMin").disabled = uit;
+  if(uit){ $("#artAantal").value = ""; $("#artMin").value = ""; }
+  $("#artGeenVoorraadHint").style.display = uit ? "" : "none";
+}
+$("#artGeenVoorraad").addEventListener("change", pasGeenVoorraadToe);
 
 /* --- Event listener voor prijs overnemen knop --- */
 $("#btnPrijsOvernemen").addEventListener("click", () => {
@@ -5510,6 +5539,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     stelling:  $("#artStel").value.trim(),
     vak:       $("#artVak").value.trim(),
     min:       Math.max(0, Math.floor(Number($("#artMin").value)||0)),
+    geenVoorraad: $("#artGeenVoorraad").checked,
     eenheid:   $("#artEenheid").value.trim() || vertaal("artikel.eenheidStuks"),
     leverancierId: $("#artLev").value,
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
@@ -5619,14 +5649,14 @@ async function openDetail(id){
       </div>
       <div class="dt-kern">
         <div class="dt-groot">
-          <span class="n">${a.aantal}</span>
+          ${a.geenVoorraad ? `<span class="e">${esc(vertaal("status.geenVoorraad"))}</span>` : `<span class="n">${a.aantal}</span>
           <span class="e">${esc(vertaal("artikel.opVoorraadEenheid", { eenheid: a.eenheid || "" }))}</span>
-          <span style="margin-left:auto;display:flex;gap:6px">
+          <span style="margin-left:auto;display:flex;gap:6px">`}${a.geenVoorraad ? "" : `
             <button class="btn sm" title="${esc(vertaal("artikel.eenErbij"))}" aria-label="${esc(vertaal("artikel.eenErbijLabel", { eenheid: a.eenheid || vertaal("artikel.stukKort") }))}"
               onclick="snelBoekEen('${esc(a.id)}','in')">+1</button>
             <button class="btn sm" title="${esc(vertaal("artikel.eenEraf"))}" aria-label="${esc(vertaal("artikel.eenErafLabel", { eenheid: a.eenheid || vertaal("artikel.stukKort") }))}"
               onclick="snelBoekEen('${esc(a.id)}','uit')"${a.aantal <= 0 ? " disabled" : ""}>−1</button>
-          </span>
+          </span>`}
         </div>
         <div class="dt-onder">
           ${esc(vertaal("artikel.minimumIs", { min: a.min || 0 }))}${a.min
@@ -5993,7 +6023,7 @@ function tekenVoorraad(){
         </div>
       </td>
       <td><span class="loc">${esc(locatie(a))}</span></td>
-      <td class="num"><strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span></td>
+      <td class="num">${a.geenVoorraad ? `<span style="color:var(--text-dim)">—</span>` : `<strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span>`}</td>
       <td class="num" style="color:var(--text-dim)">${a.min || "—"}</td>
       <td class="num prijs-alleen">${a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "<span style='color:var(--text-dim)'>—</span>"}</td>
       <td class="num prijs-alleen">${waardeVan(a) > 0 ? euro(waardeVan(a)) : "<span style='color:var(--text-dim)'>—</span>"}</td>
@@ -6255,7 +6285,8 @@ function vulBoekSelect(behoud){
   const huidig = behoud || sel.value;
   const q = $("#boekZoek").value.trim().toLowerCase();
 
-  let lijst = actieveArtikelen().sort((a,b) => a.naam.localeCompare(b.naam, landInstelling()));
+  let lijst = actieveArtikelen().filter(a => !a.geenVoorraad)
+    .sort((a,b) => a.naam.localeCompare(b.naam, landInstelling()));
   if(q){
     lijst = lijst.filter(a =>
       [a.sku, a.naam, a.barcode, locatie(a), a.leverancier]
@@ -6608,7 +6639,7 @@ function snelArtikelen(){
     if(!m.artikelId || gezien.has(m.artikelId)) continue;
     gezien.add(m.artikelId);
     const a = db.artikelen.find(x => x.id === m.artikelId);
-    if(!a || a.gearchiveerd) continue;      // gearchiveerd kun je niet boeken
+    if(!a || a.gearchiveerd || a.geenVoorraad) continue;      // gearchiveerd / zonder voorraad kun je niet boeken
     uit.push(a);
     if(uit.length >= SNEL_MAX) break;
   }
@@ -7590,7 +7621,7 @@ function bonErbij(id, aantal){
 
   const regel = bon.find(r => r.artikelId === id);
   const al = regel ? regel.aantal : 0;
-  const voorraad = Math.max(0, Number(a.aantal) || 0);
+  const voorraad = kasVoorraad(a);
   const wil = al + Math.max(1, Math.floor(Number(aantal) || 1));
   const mag = Math.min(wil, voorraad);
   if(mag <= al)
@@ -7630,7 +7661,7 @@ function bonOpschonen(){
   bon = bon.filter(r => !!kasArtikel(r.artikelId));
   for(const r of bon){
     const a = kasArtikel(r.artikelId);
-    const max = a.gearchiveerd ? 0 : Math.max(0, Number(a.aantal) || 0);
+    const max = a.gearchiveerd ? 0 : kasVoorraad(a);
     if(r.aantal > max){ r.aantal = max; bijgesteld = true; }
   }
   bon = bon.filter(r => r.aantal > 0);
@@ -7674,26 +7705,34 @@ function kasTegels(){
     .slice(0, 24);
 }
 
+/* Hoeveel er hoogstens op de bon mag. Zonder voorraad: onbeperkt. */
+function kasVoorraad(a){
+  return a.geenVoorraad ? Infinity : Math.max(0, Number(a.aantal) || 0);
+}
+function kasVoorraadTekst(a){
+  return a.geenVoorraad ? vertaal("status.geenVoorraad")
+    : vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) });
+}
 function kasTegelHtml(a){
-  const kan = Number(a.aantal) > 0;
+  const kan = kasVoorraad(a) > 0;
   return `<button type="button" class="kas-tegel" data-art="${esc(a.id)}"${kan ? "" : " disabled"}>
     <span class="nm">${esc(a.naam)}</span>
     <span class="aa${kan ? "" : " op"}">${kan
-      ? esc(vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) }))
+      ? esc(kasVoorraadTekst(a))
       : esc(vertaal("status.nietOpVoorraad"))}</span>
     <span class="pr">${esc(euro(kasPrijs(a)))}</span>
   </button>`;
 }
 
 function kasTrefferHtml(a){
-  const kan = kasVerkoopbaar(a) && Number(a.aantal) > 0;
+  const kan = kasVerkoopbaar(a) && kasVoorraad(a) > 0;
   const reden = !(Number(a.verkoop) > 0) ? vertaal("kassa.zonderPrijs")
-              : Number(a.aantal) > 0 ? "" : vertaal("status.nietOpVoorraad");
+              : kasVoorraad(a) > 0 ? "" : vertaal("status.nietOpVoorraad");
   return `<button type="button" class="kas-treffer" data-art="${esc(a.id)}"${kan ? "" : " disabled"}>
     <span style="min-width:0">
       <span class="nm">${esc(a.naam)}</span>
       <span class="mt"><span class="sku">${esc(a.sku)}</span>
-        <span>${esc(vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) }))}</span>
+        <span>${esc(kasVoorraadTekst(a))}</span>
         ${reden ? `<span style="color:var(--danger)">${esc(reden)}</span>` : ""}</span>
     </span>
     <span class="pr">${Number(a.verkoop) > 0 ? esc(euro(kasPrijs(a))) : "—"}</span>
@@ -7735,7 +7774,7 @@ function tekenBon(){
       const stuk = kasPrijs(a);
       const regelC = naarCent(a.verkoop) * r.aantal;
       const inclC = regelC + rondAf(regelC * btwVan(a) / 100);
-      const rest = Math.max(0, (Number(a.aantal) || 0) - r.aantal);
+      const rest = kasVoorraad(a) - r.aantal;
       return `<div class="bonregel">
         <div>
           <div class="nm">${esc(a.naam)}</div>
@@ -7750,7 +7789,7 @@ function tekenBon(){
                   aria-label="${esc(vertaal("boeken.eenMeer"))}"${rest > 0 ? "" : " disabled"}>${ico("plus", "ic-s")}</button>
           <button type="button" class="bon-knop weg" data-bon="weg" data-art="${esc(a.id)}"
                   aria-label="${esc(vertaal("kassa.regelWeg"))}">${ico("kruis", "ic-s")}</button>
-          <span class="rest">${esc(vertaal("kassa.nogOpVoorraad", { aantal: getalLos(rest) }))}</span>
+          ${a.geenVoorraad ? "" : `<span class="rest">${esc(vertaal("kassa.nogOpVoorraad", { aantal: getalLos(rest) }))}</span>`}
         </div>
       </div>`;
     }).join("");
@@ -8700,7 +8739,7 @@ $("#btnScanBoek").addEventListener("click", () => {
 
 async function snelBoekEen(id, type){
   const a = db.artikelen.find(x => x.id === id);
-  if(!a) return;
+  if(!a || a.geenVoorraad) return;
   if(type === "uit" && a.aantal <= 0) return toast(vertaal("boeken.voorraadAlNul"), "err");
 
   let r;
@@ -10839,7 +10878,9 @@ function vulInstFormulier(){
   $("#setBedrijf").value = i.bedrijf === STD_INST.bedrijf ? "" : (i.bedrijf||"");
   $("#setOnder").value   = i.ondertitel === STD_INST.ondertitel ? "" : (i.ondertitel||"");
   $("#setPrefix").value  = i.skuPrefix === STD_INST.skuPrefix ? "" : (i.skuPrefix||"");
-  $("#setStart").value   = "";
+  $("#setGeenPrefix").checked = i.skuPrefix === "";
+  $("#setPrefix").disabled = i.skuPrefix === "";
+  $("#setStart").value   = Number(i.skuStart) > 0 && Number(i.skuStart) !== STD_INST.skuStart ? String(i.skuStart) : "";
   $("#setLbMag").value   = i.lbMagazijn === STD_INST.lbMagazijn ? "" : (i.lbMagazijn||"");
   $("#setLbStel").value  = i.lbStelling === STD_INST.lbStelling ? "" : (i.lbStelling||"");
   $("#setLbVak").value   = i.lbVak === STD_INST.lbVak ? "" : (i.lbVak||"");
@@ -10963,12 +11004,17 @@ function tekenBonVoorbeeld(){
   .forEach(s => $(s).addEventListener("change", tekenBonVoorbeeld));
 
 function tekenSkuVoorbeeld(){
-  const pre = $("#setPrefix").value.trim() || (db.inst.skuPrefix || STD_INST.skuPrefix);
+  const pre = $("#setGeenPrefix").checked ? "" : ($("#setPrefix").value.trim() || STD_INST.skuPrefix);
   const st  = Number($("#setStart").value);
   const basis = Number.isFinite(st) && st > 0 ? st : null;
   $("#skuVoorbeeld").textContent = basis ? pre + basis : vrijeSku(pre);
 }
 ["#setPrefix","#setStart"].forEach(s => $(s).addEventListener("input", tekenSkuVoorbeeld));
+$("#setGeenPrefix").addEventListener("change", e => {
+  $("#setPrefix").disabled = e.target.checked;
+  tekenSkuVoorbeeld();
+  planInstAutoOpslaan();
+});
 
 /* Toggle voor automatische nummering */
 const autoNummeringToggle = $("#autoNummeringAan");
@@ -11007,7 +11053,7 @@ $("#btnVolgnr").addEventListener("click", () => {
   const veld = $("#setVolgend");
   const n = Math.floor(Number(veld.value));
   if(!Number.isFinite(n) || n < 1) return toast(vertaal("instellingen.nummerVanafEen"), "err");
-  const pre = db.inst.skuPrefix || STD_INST.skuPrefix;
+  const pre = skuVoorvoegsel();
   const bestaat = db.artikelen.some(a => String(a.sku).toLowerCase() === (pre + n).toLowerCase());
   bevestig(vertaal("instellingen.tellerAanpassen"),
     vertaal("instellingen.tellerVraag", { sku: pre + n }) +
@@ -11037,7 +11083,7 @@ function bouwInstUit(){
     ondertitel: $("#setOnder").value.trim() || STD_INST.ondertitel,
     thema:      (document.querySelector('input[name="thema"]:checked')||{}).value || "donker",
     accent:     kleurKeuze,
-    skuPrefix:  $("#setPrefix").value.trim() || STD_INST.skuPrefix,
+    skuPrefix:  $("#setGeenPrefix").checked ? "" : ($("#setPrefix").value.trim() || STD_INST.skuPrefix),
     skuStart:   Number.isFinite(start) && start > 0 ? Math.floor(start) : (db.inst.skuStart || STD_INST.skuStart),
     lbMagazijn: $("#setLbMag").value.trim()  || STD_INST.lbMagazijn,
     lbStelling: $("#setLbStel").value.trim() || STD_INST.lbStelling,
@@ -11096,7 +11142,17 @@ function bouwInstUit(){
    en geen toast getoond, zodat typen niet onderbroken wordt; de knop
    hieronder blijft ook werken voor wie liever meteen expliciet opslaat. */
 let instAutoTimer = null;
+let instLaatstGewijzigd = 0;
+/* Typt iemand in de instellingen (of is er net iets gewijzigd), dan mag een
+   seintje van de server het formulier niet opnieuw invullen: anders
+   verdwijnt wat je net typte (bv. het voorvoegsel of het beginnummer). */
+function instFormulierBezig(){
+  const f = document.activeElement;
+  if(f && f.id && /^set[A-Z]/.test(f.id)) return true;
+  return Date.now() - instLaatstGewijzigd < 5000;
+}
 function planInstAutoOpslaan(){
+  instLaatstGewijzigd = Date.now();
   clearTimeout(instAutoTimer);
   instAutoTimer = setTimeout(() => { slaInstOp({ toon:false, herlaadFormulier:false }); }, 800);
 }
