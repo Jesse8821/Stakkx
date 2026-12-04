@@ -277,6 +277,53 @@ OFFERTES & FACTUREN
   Wie erbij mag: beheerders en medewerkers, net als de kassa. Een bedrijf
   waar offertes of facturen op staan kan niet meer weg uit de lijst.
 
+  KLANTEN: PARTICULIER OF ZAKELIJK (Stakkx-v2.html)
+  In de nieuwe versie heet de lijst Bedrijven "Klanten". Bij een nieuwe
+  klant kies je Particulier of Zakelijk. Een particulier heeft alleen naam,
+  telefoon, e-mail en adres; KVK, btw-nummer en contactpersoon horen bij
+  zakelijk. Twee particulieren met dezelfde naam mogen; in de keuzelijst
+  staat dan de telefoon of plaats erachter, zodat je de goede kiest.
+
+  KOR (kleineondernemersregeling)
+  Gebruik je de KOR, zet dan bij Instellingen > Personalisatie >
+  Factuurgegevens het vinkje "Kleineondernemersregeling (KOR)" aan. Nieuwe
+  offertes en facturen krijgen dan geen btw, en op een factuur en
+  creditnota staat "Factuur vrijgesteld van OB o.g.v. artikel 25
+  Wet OB". Wat al bestond blijft zoals het was.
+
+  EXTRA'S VOOR PC-BOUW EN REPARATIE
+  Ook bij Factuurgegevens: het vinkje "RigRevival-functies" (staat
+  standaard uit). Aan geeft dit in het offertescherm:
+  - Werksoort: Build of Dienst. Bij een build kun je een budget invullen;
+    gaat het totaal erboven, dan zie je een rode melding. Het budget komt
+    niet op de offerte.
+  - Vaste regels: knoppen voor regels die je vaak gebruikt (bijvoorbeeld
+    een Windows-licentie of bouwkosten). Die lijst vul je zelf in bij
+    Factuurgegevens, met prijs, btw en of hij bij Build, Dienst of beide
+    hoort. Een regel van €0 staat op de offerte als "inbegrepen".
+  - PCPartPicker-lijst plakken: plak de lijst (tekst of markdown) en druk
+    op "Omzetten naar regels". Elk onderdeel wordt een regel met prijs,
+    zonder winkelnaam. Een onderdeel zonder prijs krijgt een rode rand;
+    sla je toch op, dan wordt dat €0 ("inbegrepen").
+  - PDF delen: een PDF van de offerte, factuur of creditnota. Op een
+    telefoon met https kun je hem meteen delen (WhatsApp, mail); via gewoon
+    http op de wifi thuis wordt hij gedownload. Met "Logo op zwarte balk"
+    staat je logo bovenaan op een zwarte balk.
+  - Opnieuw: een verlopen offerte kun je met één knop opnieuw maken. Dat
+    wordt een nieuwe conceptofferte met een nieuw nummer en de datum van
+    vandaag; kijk de prijzen even na. De oude blijft staan.
+
+  BEWAREN: 7 JAAR
+  Definitieve facturen en creditnota's moet je 7 jaar bewaren. Daarom:
+  - "Alles wissen" kan niet zolang die er zijn. Download eerst een
+    back-up als je een kopie wilt.
+  - Een back-up terugzetten lukt alleen als elke definitieve factuur en
+    creditnota van nu erin zit, met hetzelfde nummer en totaal. Anders
+    wordt er niets teruggezet.
+  - Bij "Definitief maken" krijg je een waarschuwing als je KVK-nummer,
+    adres of IBAN nog leeg is. Zorg dat je KVK-inschrijving en btw (of KOR)
+    geregeld zijn voordat je echte facturen stuurt.
+
 
 -------------------------------------------------------------------------------
 8. WAT ER WAAR STAAT

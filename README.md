@@ -17,7 +17,7 @@ databasebestand op je eigen computer.
 | **Boeken** | Inboeken, uitboeken, telcorrectie en verplaatsen. De acht artikelen die je het laatst boekte staan als snelknop klaar. |
 | **Historie** | Elke mutatie blijft staan, met nummer en naam van wie hem deed. Vergissing? Terugdraaien maakt een tegenboeking — regels verdwijnen nooit. |
 | **Kassa** | Afrekenen met scanner of tegels, contant of pin, korting en wisselgeld, een printbare bon en retourneren. Elke bonregel boekt de voorraad af, dus de historie klopt met de kassalade. |
-| **Offertes & facturen** | Offertes met één klik omzetten naar een factuur, factuurnummers zonder gaten, creditnota's, betaalstatus en "te laat", een A4 om af te drukken of als PDF op te slaan, en mailen. Voorraad afboeken kies je per factuur. |
+| **Offertes & facturen** | Offertes met één klik omzetten naar een factuur, factuurnummers zonder gaten, creditnota's, betaalstatus en "te laat", een A4 om af te drukken of als PDF op te slaan, en mailen. Voorraad afboeken kies je per factuur. Klanten zijn particulier of zakelijk, KOR kan aan, en definitieve facturen blijven 7 jaar bewaard. Met een vinkje in Instellingen: vaste regels, build of dienst met budget, een PCPartPicker-lijst plakken, PDF delen en "Opnieuw" voor een verlopen offerte. |
 | **Bestellijst** | Alles onder het minimum, gegroepeerd per leverancier, met een besteladvies dat de levertijd meerekent. Bestelmail, CSV, printbare pagina, vaste link. |
 | **Grafieken** | Voorraadwaarde over 3, 6 of 12 maanden en verbruik per artikel, met een voorstel voor het minimum. |
 | **Scannen** | Met een USB-scanner of met de camera van je telefoon of tablet. |
@@ -72,7 +72,8 @@ alles hierboven; **Kassa** wisselt het hele menu om naar drie schermen:
 - **Verkopen** — de bonnen van een dag met omzet, contant, pin en btw. Een
   dagstaat om af te drukken bij het tellen van de lade, een CSV van alle
   bonregels, en per bon: nog eens afdrukken of retourneren.
-- **Offertes & facturen** — voor de zakelijke klanten uit de lijst Bedrijven.
+- **Offertes & facturen** — voor de klanten uit de lijst Klanten (particulier
+  of zakelijk; in de oude versie heet die lijst Bedrijven).
   Een offerte wordt met één klik een conceptfactuur; een factuur krijgt pas
   een nummer als je hem definitief maakt, en kan daarna alleen nog met een
   creditnota ongedaan gemaakt worden. Anders dan op de kassa mag je hier zelf
