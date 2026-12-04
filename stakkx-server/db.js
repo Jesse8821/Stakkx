@@ -3010,6 +3010,20 @@ async function backupJson({ metFotos = true } = {}){
    in de plaats. In één transactie, dus een half gelukte import bestaat niet. */
 async function importeerBackup(p){
   if(!p || !Array.isArray(p.artikelen)) throw new Fout("Dit bestand is geen Stakkx-back-up.");
+  /* Een back-up zonder documenten laat de documenten staan. Mét documenten
+     vervangt hij ze allemaal: dan moet elke definitieve factuur en
+     creditnota van nu er ongewijzigd in zitten (zelfde id, nummer en totaal). */
+  if(Array.isArray(p.documenten)){
+    const inBackup = new Map(p.documenten.filter(d => d && d.id).map(d => [tekst(d.id), d]));
+    const mist = definitieveDocumenten().filter(d => {
+      const b = inBackup.get(d.id);
+      return !b || tekst(b.nr) !== tekst(d.nr) || Math.abs(Number(b.totaal) - Number(d.totaal)) > 0.005;
+    });
+    if(mist.length)
+      throw new Fout(`Deze back-up mist definitieve facturen of creditnota's die je 7 jaar moet bewaren ` +
+        `(${mist.slice(0, 5).map(d => d.nr).join(", ")}${mist.length > 5 ? ", …" : ""}). ` +
+        `Er is niets teruggezet. Kies een nieuwere back-up.`, 409, "bewaarplicht");
+  }
   return transactie(async () => {
     /* Artikelen, foto's en historie gaan eruit en komen uit de back-up terug.
        De gebruikerslijst blijft staan: pincodes en rollen zijn geen
@@ -3236,7 +3250,18 @@ async function importeerRijen(rijen){
 
 /* ---------------- Wissen ---------------- */
 
+/* Bewaarplicht: definitieve facturen en creditnota's moeten 7 jaar bewaard
+   blijven. Wat al definitief is mag daarom niet zomaar verdwijnen, ook niet
+   via "Alles wissen" of het terugzetten van een oudere back-up. */
+function definitieveDocumenten(){
+  return db.prepare(`SELECT id, nr, totaal FROM documenten
+    WHERE soort = 'creditnota' OR (soort = 'factuur' AND status <> 'concept')`).all();
+}
+const BEWAAR_WISSEN = "Je hebt definitieve facturen of creditnota's. Die moet je 7 jaar bewaren, " +
+  "daarom kan \u201cAlles wissen\u201d niet. Wil je een kopie? Gebruik \u201cBack-up downloaden\u201d.";
+
 async function wis(wat){
+  if(wat === "alles" && definitieveDocumenten().length) throw new Fout(BEWAAR_WISSEN, 409, "bewaarplicht");
   return transactie(async () => {
     if(wat === "historie"){
       db.exec("DELETE FROM mutaties");
@@ -3270,7 +3295,7 @@ module.exports = {
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,
   leveranciers, leverancier, nieuweLeverancier, wijzigLeverancier, verwijderLeverancier,
   KLANT_SOORTEN, bedrijven, bedrijf, nieuwBedrijf, wijzigBedrijf, verwijderBedrijf,
-  volgendeSku, zetVolgendNummer, foto,
+  volgendeSku, zetVolgendNummer, foto, definitieveDocumenten,
   boek, boekEen, zetBesteld,
   DOC_SOORTEN, DOC_STATUS, documenten, document: document_, documentTotalen, nieuwDocument, wijzigDocument,
   verwijderDocument, maakDefinitief, zetOfferteStatus, markeerVerzonden, offerteNaarFactuur, offerteOpnieuw,

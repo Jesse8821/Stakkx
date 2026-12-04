@@ -1044,7 +1044,9 @@
       "vasteRegelOmschrijving": "Omschrijving",
       "vasteRegelVoor": "Voor",
       "logoZwarteBalk": "Logo op zwarte balk",
-      "logoZwarteBalkHint": "Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon)."
+      "logoZwarteBalkHint": "Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon).",
+      "bewaarplichtWissen": "Je hebt definitieve facturen of creditnota's. Die moet je 7 jaar bewaren, daarom kan Alles wissen niet. Wil je een kopie? Gebruik Back-up downloaden.",
+      "bewaarplichtTerugzetten": "Deze back-up mist definitieve facturen of creditnota's die je 7 jaar moet bewaren. Er is niets teruggezet. Kies een nieuwere back-up."
     },
     "importMap": {
       "titel": "Kolommen koppelen",
@@ -1397,7 +1399,11 @@
       "pdfFout": "De PDF-bibliotheek kon niet geladen worden. Ververs de pagina en probeer het opnieuw.",
       "pdfGedownload": "{naam} is gedownload.",
       "opnieuw": "Opnieuw",
-      "opnieuwGemaakt": "Offerte {nr} gemaakt als kopie van {oud}. Kijk de prijzen even na."
+      "opnieuwGemaakt": "Offerte {nr} gemaakt als kopie van {oud}. Kijk de prijzen even na.",
+      "letAdres": "adres",
+      "definitiefLetOp": "Let op: bij Instellingen → Factuurgegevens is nog leeg: {velden}. Een echte factuur heeft deze gegevens nodig. Zorg ook dat je inschrijving bij de KVK en je btw (of KOR) geregeld zijn.",
+      "letKvk": "KVK-nummer",
+      "letIban": "IBAN"
     }
   },
   "en": {
@@ -2424,7 +2430,9 @@
       "vasteRegelOmschrijving": "Description",
       "vasteRegelVoor": "For",
       "logoZwarteBalk": "Logo on a black bar",
-      "logoZwarteBalkHint": "For a logo made for a dark background: the PDF gets a black bar at the top with your logo on it. It is the same logo as on the receipt (Personalisation → Receipt)."
+      "logoZwarteBalkHint": "For a logo made for a dark background: the PDF gets a black bar at the top with your logo on it. It is the same logo as on the receipt (Personalisation → Receipt).",
+      "bewaarplichtWissen": "You have final invoices or credit notes. You must keep those for 7 years, so Erase everything is not possible. Want a copy? Use Download backup.",
+      "bewaarplichtTerugzetten": "This backup is missing final invoices or credit notes that you must keep for 7 years. Nothing was restored. Choose a newer backup."
     },
     "importMap": {
       "titel": "Map columns",
@@ -2777,7 +2785,11 @@
       "pdfFout": "The PDF library could not be loaded. Refresh the page and try again.",
       "pdfGedownload": "{naam} has been downloaded.",
       "opnieuw": "Again",
-      "opnieuwGemaakt": "Quote {nr} created as a copy of {oud}. Check the prices."
+      "opnieuwGemaakt": "Quote {nr} created as a copy of {oud}. Check the prices.",
+      "letAdres": "address",
+      "definitiefLetOp": "Note: still empty under Settings → Invoice details: {velden}. A real invoice needs these details. Also make sure your Chamber of Commerce (KVK) registration and VAT (or KOR) are arranged.",
+      "letKvk": "KVK number",
+      "letIban": "IBAN"
     }
   }
 }

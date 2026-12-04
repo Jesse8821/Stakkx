@@ -1142,6 +1142,8 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .doc-budget-melding{margin-top:8px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--danger-bg);
   color:var(--danger);font-size:13.5px}
 .doc-budget-melding:empty{display:none}
+.cf-let{margin-top:10px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--warn-bg);
+  color:var(--text);font-size:13.5px}
 .doc-vast:empty{display:none}
 .doc-regels td.inbegrepen{color:var(--text-dim);font-style:italic}
 .docblad .d-kor{margin-top:5mm;font-size:9.5pt;font-weight:600}
@@ -2938,7 +2940,7 @@ tbody td{padding:13px 12px}
 <div class="overlay" id="ovConfirm">
   <div class="modal" style="max-width:420px">
     <div class="modal-head"><h3 id="cfTitel" data-i18n="algemeen.bevestigen">Bevestigen</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
-    <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p></div>
+    <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p><p id="cfLet" class="cf-let" hidden></p></div>
     <div class="modal-foot">
       <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn danger" id="cfOk" data-i18n="algemeen.bevestigen">Bevestigen</button>
@@ -4763,9 +4765,12 @@ function melding(titel, inhoud){
 }
 
 let cfActie = null;
-function bevestig(titel, tekst, actie){
+function bevestig(titel, tekst, actie, letOp){
   $("#cfTitel").textContent = titel;
   $("#cfTekst").textContent = tekst;
+  /* letOp: een waarschuwing die niet tegenhoudt, maar wel opvalt */
+  $("#cfLet").textContent = letOp || "";
+  $("#cfLet").hidden = !letOp;
   cfActie = actie;
   open_("#ovConfirm");
 }
@@ -8746,7 +8751,10 @@ $("#fileJson").addEventListener("change", e => {
           await synchroniseer();
           pasInstellingenToe(); vulInstFormulier();
           toast(vertaal("instellingen.backupTeruggezet", { aantal: r.artikelen }), "ok", 5000);
-        }catch(ex){ meldFout(ex); }
+        }catch(ex){
+          if(ex && ex.veld === "bewaarplicht") return toast(vertaal("instellingen.bewaarplichtTerugzetten"), "err", 9000);
+          meldFout(ex);
+        }
       });
   };
   r.readAsText(f);
@@ -10866,7 +10874,10 @@ async function wisGegevens(wat, melding){
     await synchroniseer();
     haalTellingen();
     toast(melding, "ok");
-  }catch(e){ meldFout(e); }
+  }catch(e){
+    if(e && e.veld === "bewaarplicht") return toast(vertaal("instellingen.bewaarplichtWissen"), "err", 9000);
+    meldFout(e);
+  }
 }
 
 $("#btnWisHist").addEventListener("click", () => bevestig(vertaal("instellingen.historieWissen"),
@@ -11544,6 +11555,11 @@ $("#dbActies").addEventListener("click", async e => {
     if(actie === "definitief"){
       const tekst = vertaal(d.voorraadAfboeken ? "documenten.definitiefVraagAfboeken" : "documenten.definitiefVraag",
                             { bedrag: euro(d.totaal), klant: d.bedrijfNaam || "—" });
+      /* Bewaarplicht en factuureisen: ontbreken KVK, adres of IBAN, dan
+         waarschuwen — niet tegenhouden. */
+      const leeg = [["bedrijfKvk", "documenten.letKvk"], ["bedrijfAdres", "documenten.letAdres"], ["bedrijfIban", "documenten.letIban"]]
+        .filter(([k]) => !String(db.inst[k] || "").trim()).map(([, v]) => vertaal(v));
+      const letOp = leeg.length ? vertaal("documenten.definitiefLetOp", { velden: leeg.join(", ") }) : "";
       return bevestig(vertaal("documenten.maakDefinitief"), tekst, async () => {
         try{
           const r = await docActie("definitief");
@@ -11551,7 +11567,7 @@ $("#dbActies").addEventListener("click", async e => {
           toonDocument(r.document);
           toast(vertaal("documenten.isDefinitief", { nr: r.document.nr }), "ok", 5000);
         }catch(err){ meldFout(err); }
-      });
+      }, letOp);
     }
     if(actie === "betaald" || actie === "onbetaald"){
       const r = await docActie("betaald", undefined, actie === "betaald" ? "POST" : "DELETE");

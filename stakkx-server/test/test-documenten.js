@@ -190,6 +190,37 @@ async function draai(){
     eisGelijk((await db.documenten({})).length, n);
   });
 
+  await test("bewaarplicht: met definitieve facturen kan Alles wissen niet", async () => {
+    eis((await db.definitieveDocumenten()).length > 0, "er zijn al definitieve facturen");
+    const n = (await db.documenten({})).length;
+    await eisFout(() => db.wis("alles"), "7 jaar bewaren");
+    eisGelijk((await db.documenten({})).length, n, "alles staat er nog");
+    await db.wis("historie");   // wat geen documenten raakt mag nog wel
+  });
+
+  await test("bewaarplicht: een back-up terugzetten kan alleen als elke definitieve factuur erin zit", async () => {
+    const oud = await db.backupJson({ metFotos:false });
+    const f = await db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, regels:[{ omschrijving:"Testdienst", aantal:1, prijs:25 }] });
+    const def = (await db.maakDefinitief(f.id)).document;
+    await eisFout(() => db.importeerBackup(JSON.parse(JSON.stringify(oud))), def.nr);
+    eisGelijk((await db.document(f.id)).nr, def.nr, "de factuur staat er nog");
+
+    const nieuw = await db.backupJson({ metFotos:false });
+    const geknoeid = JSON.parse(JSON.stringify(nieuw));
+    geknoeid.documenten.find(d => d.id === f.id).totaal = 1;
+    await eisFout(() => db.importeerBackup(geknoeid), "7 jaar");
+    const ander = JSON.parse(JSON.stringify(nieuw));
+    ander.documenten.find(d => d.id === f.id).nr = "F1999-0001";
+    await eisFout(() => db.importeerBackup(ander), "7 jaar");
+
+    await db.importeerBackup(JSON.parse(JSON.stringify(nieuw)));   // compleet: mag
+    eisGelijk((await db.document(f.id)).totaal, def.totaal);
+    /* een concept mag wel ontbreken */
+    const c = await db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, regels:[{ omschrijving:"Testconcept", aantal:1, prijs:5 }] });
+    await db.importeerBackup(JSON.parse(JSON.stringify(nieuw)));
+    eisGelijk(await db.document(c.id).catch(() => null), null, "het concept is weg, zoals de back-up zegt");
+  });
+
   await test("instellingen voor facturen worden bewaard", async () => {
     const i = await db.inst();
     const w = await db.zetInst(Object.assign({}, i, { bedrijfIban:"nl91 abna 0417 1643 00", factuurTermijn: 30, factuurVoet:"Graag binnen 30 dagen." }));

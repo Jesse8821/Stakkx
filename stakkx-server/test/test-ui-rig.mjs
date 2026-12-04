@@ -321,6 +321,45 @@ await test("een verlopen offerte krijgt de knop Opnieuw en wordt een nieuwe offe
   await p.keyboard.press("Escape");
 });
 
+await test("Definitief maken waarschuwt als KVK of adres nog leeg is, maar houdt niet tegen", async () => {
+  const c = await db.nieuwDocument({ soort: "factuur", bedrijfId: klantId,
+    regels: [{ omschrijving: "Testdienst", aantal: 1, prijs: 25, btw: 0 }] }, "Jesse");
+  await p.waitForFunction(() => !docBezig);
+  await p.evaluate(() => haalDocumenten());
+  await p.waitForFunction(id => docLijst.some(d => d.id === id), c.id);
+  await p.evaluate(id => openDocMetId(id), c.id);
+  await p.waitForSelector("#ovDocBekijk.open");
+  await p.click('#dbActies [data-actie="definitief"]');
+  await p.waitForSelector("#ovConfirm.open");
+  const let_ = await p.textContent("#cfLet");
+  eis(await p.isVisible("#cfLet"), "waarschuwing zichtbaar");
+  eis(let_.includes("KVK-nummer") && let_.includes("adres") && !let_.includes("IBAN"), "noemt wat leeg is: " + let_);
+  eis(let_.includes("btw"), "noemt KVK-inschrijving en btw");
+  await p.click("#cfOk");
+  await p.waitForFunction(id => docInBeeld && docInBeeld.id === id && docInBeeld.status === "open", c.id);
+  /* en bij een gewone vraag staat er geen waarschuwing */
+  await p.evaluate(() => bevestig("Test", "Testvraag", null));
+  eis(!(await p.isVisible("#cfLet")), "geen waarschuwing bij een andere vraag");
+  await p.click("#ovConfirm .modal-foot [data-close]");
+  await p.waitForSelector("#ovConfirm.open", { state: "detached" }).catch(() => {});
+  await p.keyboard.press("Escape");
+});
+
+await test("Alles wissen wordt geweigerd zolang er definitieve facturen zijn", async () => {
+  await p.evaluate(() => { ga("instellingen"); toonInstSectie("database"); });
+  await p.waitForSelector("#btnWisAlles", { state: "visible" });
+  await p.click("#btnWisAlles");
+  await p.waitForSelector("#ovConfirm.open");
+  await p.click("#cfOk");
+  const t = await p.waitForSelector("#toasts .toast.err", { state: "attached" });
+  const tekst = await t.textContent();
+  eis(tekst.includes("7 jaar") && tekst.includes("Back-up downloaden"), "melding: " + tekst);
+  eis((await db.definitieveDocumenten()).length > 0, "de facturen staan er nog");
+  /* de browser meldt de geweigerde aanvraag (409) zelf in de console; die hoort hierbij */
+  for(let i = consoleFouten.length - 1; i >= 0; i--) if(consoleFouten[i].includes("409")) consoleFouten.splice(i, 1);
+  await p.evaluate(() => ga("documenten"));
+});
+
 await test("geen fouten in de console", async () => {
   eis(consoleFouten.length === 0, consoleFouten.join(" | "));
 });
