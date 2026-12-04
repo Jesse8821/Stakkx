@@ -39,7 +39,7 @@ function eis(v, m){ if(!v) throw new Error(m || "verwachting klopt niet"); }
 
 const s = await server.start(0);
 await new Promise(r => s.once("listening", r));
-const URL = "http://127.0.0.1:" + s.address().port + "/Stakkx-v2.html";
+const URL = "http://127.0.0.1:" + s.address().port + "/";
 
 await db.voegGebruikerToe("Jesse", "1234", "beheerder");
 await db.zetInst(Object.assign({}, await db.inst(), {

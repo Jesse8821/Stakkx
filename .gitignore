@@ -28,3 +28,6 @@ graphify-out/
 
 # releases worden met maak-release.bat gemaakt en op GitHub gezet, niet in git
 release/
+
+# tijdelijke bestanden van gedeelde schijven
+.fuse_hidden*

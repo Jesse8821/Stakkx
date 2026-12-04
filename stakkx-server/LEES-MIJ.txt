@@ -277,7 +277,7 @@ OFFERTES & FACTUREN
   Wie erbij mag: beheerders en medewerkers, net als de kassa. Een bedrijf
   waar offertes of facturen op staan kan niet meer weg uit de lijst.
 
-  KLANTEN: PARTICULIER OF ZAKELIJK (Stakkx-v2.html)
+  KLANTEN: PARTICULIER OF ZAKELIJK
   In de nieuwe versie heet de lijst Bedrijven "Klanten". Bij een nieuwe
   klant kies je Particulier of Zakelijk. Een particulier heeft alleen naam,
   telefoon, e-mail en adres; KVK, btw-nummer en contactpersoon horen bij

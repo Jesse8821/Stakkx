@@ -957,7 +957,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .naamknop:active{transform:translateY(1px)}
 /* Het rondje met de eerste letter van je naam. Er stond wel een regel voor
    .naamknop .rond en .profiel .rond, maar niet voor .rond zelf — daardoor was
-   de letter op het pincodescherm ("J jesse") kale tekst zonder rondje. */
+   de letter op het pincodescherm ("S sanne") kale tekst zonder rondje. */
 .rond{
   width:32px;height:32px;border-radius:50%;background:var(--accent-dim);color:var(--accent-tekst);
   display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 auto;
@@ -1110,6 +1110,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   padding:8px 14px;cursor:pointer;min-height:36px}
 .doc-tabs button+button{border-left:1px solid var(--border)}
 .doc-tabs button[aria-pressed="true"]{background:var(--accent-dim);color:var(--accent-tekst);font-weight:650}
+.doc-tabs[hidden]{display:none}
 .pill.concept{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}
 .pill.info{background:var(--accent-dim);color:var(--accent-tekst)}
 .doc-soort{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text-dim)}
@@ -1117,6 +1118,42 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .doc-kop{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px}
 .doc-klant{display:flex;gap:8px;align-items:stretch}
 .doc-klant select{flex:1;min-width:0}
+.klant-tweede{margin-top:4px}
+.klant-tweede:empty{display:none}
+#ovBedrijf.particulier .bedr-zakelijk{display:none}
+.inst-extra{border:1px solid var(--border);border-radius:var(--radius-s);padding:12px 14px;margin-bottom:16px}
+.inst-extra .hint{margin:4px 0 0 26px}
+.vr-rij{display:grid;grid-template-columns:minmax(0,1fr) 92px 74px 104px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.vr-rij .weg,.ws-rij .weg{background:none;border:0;color:var(--text-dim);cursor:pointer;min-height:36px}
+#vasteRegelsLijst.zonder-soort .vr-rij{grid-template-columns:minmax(0,1fr) 92px 74px 36px}
+#vasteRegelsLijst.zonder-soort [data-vr="voor"]{display:none}
+.ws-rij{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;gap:6px 12px;align-items:center;margin-bottom:6px}
+.ws-rij .vinkje{margin:0;white-space:nowrap}
+.vr-rij>*,.ws-rij>*{min-width:0}
+#werksoortenVak{margin-bottom:10px}
+@media (max-width:640px){
+  .vr-rij{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 36px}
+  .vr-rij [data-vr="omschrijving"]{grid-column:1 / -1}
+}
+.doc-vast{display:flex;flex-wrap:wrap;gap:6px}
+.doc-rig{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 18px;margin-bottom:12px}
+.doc-rig[hidden]{display:none}
+.doc-budget-vak{margin:0;max-width:220px}
+.doc-budget-vak[hidden]{display:none}
+.doc-pcpp{flex:1 1 320px;margin:0}
+.doc-pcpp[hidden]{display:none}
+.doc-pcpp textarea{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+.doc-pcpp-knop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
+#docPcppMelding.fout{color:var(--danger)}
+.doc-regels input.zonder-prijs{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.doc-budget-melding{margin-top:8px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--danger-bg);
+  color:var(--danger);font-size:13.5px}
+.doc-budget-melding:empty{display:none}
+.cf-let{margin-top:10px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--warn-bg);
+  color:var(--text);font-size:13.5px}
+.doc-vast:empty{display:none}
+.doc-regels td.inbegrepen{color:var(--text-dim);font-style:italic}
+.docblad .d-kor{margin-top:5mm;font-size:9.5pt;font-weight:600}
 .doc-regels{width:100%;border-collapse:collapse;margin:6px 0 4px;table-layout:fixed}
 .doc-regels th{font-size:11.5px;font-weight:650;color:var(--text-dim);text-align:left;padding:4px 4px 6px;white-space:nowrap}
 .doc-regels th.num,.doc-regels td.num{text-align:right}
@@ -1309,6 +1346,243 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   .doc-regels{min-width:720px}
   .docblad{padding:8mm 7mm;font-size:9pt}
 }
+/* Op een telefoon wordt elke regel een blokje: omschrijving over de hele
+   breedte, daaronder aantal, eenheid, prijs en dan korting, btw, bedrag.
+   Zo hoeft niemand zijwaarts te schuiven. */
+@media(max-width:640px){
+  .doc-regels-wrap{overflow-x:visible}
+  .doc-regels{min-width:0;table-layout:auto}
+  .doc-regels thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .doc-regels,.doc-regels tbody{display:block}
+  .doc-regels tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 30px;
+    grid-template-areas:"oms oms oms weg" "aantal eenh prijs ." "korting btw bedrag .";
+    gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--border)}
+  .doc-regels tr:last-child{border-bottom:0}
+  .doc-regels td[class],.doc-regels td{display:block;padding:0;width:auto;min-width:0}
+  .doc-regels td.c-oms{grid-area:oms}.doc-regels td.c-weg{grid-area:weg}
+  .doc-regels td.c-aantal{grid-area:aantal}.doc-regels td.c-eenh{grid-area:eenh}.doc-regels td.c-prijs{grid-area:prijs}
+  .doc-regels td.c-korting{grid-area:korting}.doc-regels td.c-btw{grid-area:btw}
+  .doc-regels td.c-bedrag{grid-area:bedrag;padding-top:0;align-self:end;line-height:34px}
+  .doc-regels td[data-label]::before{content:attr(data-label);display:block;font-size:11.5px;font-weight:650;
+    color:var(--text-dim);margin-bottom:3px;line-height:1.3;text-align:left;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;font-style:normal}
+  .doc-regels td.c-bedrag::before{text-align:right}
+}
+
+/* ==== opmaak ==== */
+/* =====================================================================
+   Stakkx — rustiger opmaak
+   Zelfde blauw, zelfde systeemletter, donker standaard en licht blijft.
+   Het doel: minder lagen, minder kaders en minder hoofdletters, zodat het
+   belangrijkste vanzelf opvalt.
+   ===================================================================== */
+
+/* ---------- Basis: één vlak, minder randen ---------- */
+:root{
+  --bg:#0f1419;
+  --surface:#151b22;
+  --surface-2:#1c242d;
+  --border:#232c36;
+  --rij-lijn:#1e2730;
+  --rij-hover:#18202a;
+  --sch-1:none;
+  --radius:12px;
+}
+html[data-thema="licht"]{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-2:#f1f3f6;
+  --border:#e3e7ec;
+  --rij-lijn:#edf0f4;
+  --rij-hover:#f7f9fb;
+  --sch-1:none;
+}
+body{font-size:14.5px}
+
+/* ---------- Zijbalk: rustig, één niveau ---------- */
+.sidebar{width:228px;background:var(--bg);border-right:1px solid var(--border)}
+.brand{padding:22px 20px 14px;border-bottom:0}
+.brand h1{font-size:18px;gap:9px}
+.brand .dot{width:10px;height:10px;border-radius:3px;box-shadow:none}
+.brand p{font-size:10.5px;letter-spacing:.5px;opacity:.6;margin-top:1px;padding-left:19px}
+
+/* Magazijn / Chat / Kassa: een stille schakelaar, niet nog een rij knoppen */
+.moduswrap{padding:6px 14px 0}
+.modus{background:var(--surface-2);border:0;padding:3px;gap:2px;border-radius:10px}
+.modusknop{font-size:12.5px;padding:6px 2px;border-radius:7px;gap:5px;font-weight:600}
+.modusknop .ic-s{display:none}
+.modusknop.actief{background:var(--surface);color:var(--text);
+  box-shadow:0 1px 2px rgba(0,0,0,.25)}
+html[data-thema="licht"] .modusknop.actief{box-shadow:0 1px 2px rgba(23,43,77,.12)}
+
+/* Zoeken: een vlak zonder harde rand */
+.zoekwrap{padding:12px 14px 6px}
+.zoekwrap .field{background:var(--surface-2);border-color:transparent;font-size:13.5px;
+  padding:8px 11px;min-height:36px}
+.zoekwrap .field:hover{border-color:var(--border)}
+.zoekwrap .field:focus{border-color:var(--accent)}
+#navZoekLijst.open{left:14px}
+
+/* Menu: actief = licht vlak met een accentstreepje, geen fel blauw blok */
+nav{padding:8px 14px 12px}
+.nav-btn{padding:8px 10px;font-size:14px;border-radius:8px;position:relative;color:var(--text-dim)}
+.nav-btn:hover{background:var(--surface-2);color:var(--text)}
+.nav-btn.active,html[data-thema="licht"] .nav-btn.active{
+  background:var(--surface-2);color:var(--text);font-weight:600}
+.nav-btn.active .ic{color:var(--accent-tekst)}
+.nav-btn.active::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;
+  border-radius:0 3px 3px 0;background:var(--accent)}
+.nav-btn .badge{font-size:11px;padding:0 6px;line-height:18px;border-radius:9px;
+  background:var(--danger-bg);color:var(--danger)}
+.nav-kop{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;padding:14px 10px 6px}
+
+/* Voet: alleen je naam; verbinding als klein lampje */
+.sidebar-foot{padding:10px 14px 14px;border-top:1px solid var(--border);gap:4px}
+.verb{font-size:11.5px;padding:2px 4px}
+.profiel{border:0;background:none;padding:8px 6px;border-radius:9px}
+.profiel:hover{background:var(--surface-2)}
+.page-instellingen-open .profiel{background:var(--surface-2)}
+.profiel-onder{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+.profiel-inst{display:none}
+
+/* ---------- Pagina ---------- */
+main{padding:30px 36px 64px;max-width:1320px}
+.page-head{margin-bottom:24px}
+.page-head h2{font-size:24px;font-weight:650;letter-spacing:-.5px}
+.page-head .sub{font-size:13.5px;margin-top:3px}
+
+/* ---------- Knoppen ---------- */
+.btn{box-shadow:none;border-color:var(--border);background:var(--surface);font-weight:550}
+.btn:hover{background:var(--surface-2);border-color:var(--veldrand)}
+.btn.primary{border-color:var(--accent);background:var(--accent)}
+.btn.sm{border-color:var(--border)}
+
+/* ---------- Kaarten ---------- */
+.card{box-shadow:none;border-color:var(--border);padding:20px 22px}
+.card > .toolbar strong, .card > strong{font-size:15px;font-weight:620}
+
+/* ---------- Dashboard: tellers als één rustige strook ---------- */
+.stats{gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  margin-bottom:20px;overflow:hidden;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.stat{background:none;border:0;border-radius:0;box-shadow:none;padding:18px 22px;
+  border-left:1px solid var(--border)}
+.stat:first-child{border-left:0}
+.stat::after{display:none}
+.stat::before{left:auto;right:22px;top:24px;bottom:auto;width:8px;height:8px;border-radius:50%}
+.stat:not(.w):not(.d):not(.g)::before{display:none}
+.stat .lbl{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+.stat .val{font-size:30px;font-weight:650;margin-top:4px;letter-spacing:-.8px}
+.stat .note{font-size:12.5px}
+
+/* Aandacht nodig: gewone kaart, de status zit in de rijen zelf */
+.card.aandacht,.card.aandacht.urgent,.card.aandacht.ok{
+  border-left:1px solid var(--border);background:var(--surface)}
+.card.aandacht .toolbar strong{font-size:15px;font-weight:620}
+.card.aandacht #iconAandacht{color:var(--warn)}
+.card.aandacht.urgent #iconAandacht{color:var(--danger)}
+.card.aandacht.ok #iconAandacht{color:var(--ok)}
+
+/* grafiek-uitleg hoeft niet zo nadrukkelijk */
+#trendWrap + .hint{opacity:.8}
+
+/* ---------- Tabellen ---------- */
+thead th{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:550;
+  padding:10px 12px;border-bottom:1px solid var(--border)}
+tbody td{padding:13px 12px}
+.card[style*="padding:6px"]{padding:4px 8px!important}
+
+/* SKU en barcode zijn opzoekgegevens, geen blikvangers */
+.sku{color:var(--text-dim);font-weight:500}
+.mono{font-size:12.5px}
+.naamcel .mono,.naamcel small{color:var(--text-dim)}
+/* lege fotoplaatsjes weglaten; een echte foto blijft staan */
+.mini.leeg{display:none}
+
+/* Locatie: zacht label zonder rand */
+.loc{border:0;background:var(--surface-2);color:var(--text);font-size:12px;padding:3px 8px}
+
+/* Status: een gekleurd bolletje met tekst in plaats van een gekleurd blok */
+.pill{background:none!important;border:0!important;padding:0;font-size:13px;font-weight:550;
+  letter-spacing:0;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.pill.ok{color:var(--text-dim)}
+.pill.ok::before{background:var(--ok)}
+.pill.besteld{color:var(--accent-tekst);font-size:12.5px}
+.pill.besteld::before{display:none}
+.pill.archief,.pill.terugdraaiing{color:var(--text-dim);font-size:12px}
+.pill.ai{color:var(--accent-tekst);font-size:12px}
+
+/* Type van een boeking: alleen kleur in de tekst */
+.type-tag{background:none!important;border:0!important;padding:0;font-size:13px;font-weight:600}
+.type-cor{color:var(--text-dim)}
+
+/* Selectiebalk: zelfde rust, alleen het accent als rand */
+.balk{background:var(--surface);border-color:var(--accent)}
+
+/* ---------- Boeken: één duidelijke flow ---------- */
+#boekGrid{grid-template-columns:minmax(0,420px) 1fr!important;gap:20px!important}
+/* soort boeking als één schakelaar met vier standen */
+#page-boeken .mut:not(#boekEenheidKeuze){grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
+  background:var(--surface-2);padding:3px;border-radius:10px;margin-bottom:18px}
+#page-boeken .mut label{border:0;background:none;min-height:40px;padding:6px 4px;font-size:13px;
+  border-radius:8px;color:var(--text-dim)}
+#page-boeken .mut label>span{flex-direction:column;gap:3px}
+#page-boeken .mut label:hover{color:var(--text)}
+#page-boeken .mut input:checked+span{color:var(--text)}
+#page-boeken .mut label:has(input:checked){background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);
+  color:var(--text)}
+#page-boeken .mut label:has(input:checked) .ic-s{color:var(--accent-tekst)}
+#page-boeken #boekEenheidKeuze label{min-height:36px}
+/* uitlegteksten die je na één keer kent, weg */
+#boekSnelVak .hint,#page-boeken .inp:has(#boekDoor) .hint{display:none}
+/* "uitgevoerd door" is informatie, geen invulveld */
+#boekDoor{background:none!important;border:0;padding:0;min-height:0}
+#page-boeken .inp{margin-bottom:16px}
+#btnBoek{min-height:44px;font-size:14.5px}
+.snelchip{background:var(--surface-2);border-color:transparent}
+
+/* ---------- Velden ---------- */
+.field{border-color:var(--veldrand)}
+.inp label{font-weight:550}
+
+/* ---------- Overige hoofdletterkopjes ---------- */
+.scheiding span,.dt-vak h4,.account-rol{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600}
+.profiel-onder{text-transform:none}
+
+/* ---------- Vensters ---------- */
+.modal{border-color:var(--border)}
+.modal-head{border-bottom-color:var(--border)}
+.dt-vak{border:0}
+
+/* ---------- Smal scherm ---------- */
+@media(max-width:860px){
+  .sidebar{width:100%;background:var(--surface)}
+  .brand{padding:10px 0 10px 14px}
+  .brand p{display:none}
+  .zoekwrap{padding:8px 0}
+  .moduswrap{padding:0 12px 8px}
+  .modusknop{font-size:13px;padding:7px 4px}
+  .modusknop .ic-s{display:inline-block}
+  nav{padding:0 12px 9px}
+  .nav-btn{padding:7px 12px}
+  .nav-btn.active::before{display:none}
+  .nav-btn.active{background:var(--surface-2)}
+  .sidebar-foot{border-top:0;padding:8px 12px 8px 0}
+  .profiel{padding:4px}
+  main{padding:20px 15px 50px}
+  #boekGrid{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:560px){
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stat{padding:13px 12px}
+  .stat::before{right:10px;top:16px}
+  .stat .val{font-size:22px}
+  .stat .lbl{font-size:12px;padding-right:12px}
+  .stat .note{display:none}
+  #page-boeken .mut:not(#boekEenheidKeuze){grid-template-columns:repeat(2,minmax(0,1fr))}
+  main{padding:16px 12px 46px}
+}
+
 </style>
 </head>
 <body>
@@ -1438,7 +1712,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.personalisatie">Personalisatie</span></button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
       <button class="nav-btn inst-btn" data-inst="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.leveranciers">Leveranciers</span></button>
-      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Bedrijven</span></button>
+      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Klanten</span></button>
       <button class="nav-btn inst-btn" data-inst="meldingen"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
       <button class="nav-btn inst-btn" data-inst="api"><svg class="ic" aria-hidden="true"><use href="#i-etiket"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
       <button class="nav-btn inst-btn" data-inst="database"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
@@ -1808,7 +2082,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
             <th class="nosort" scope="col" data-i18n="tabel.wanneer">Wanneer</th>
             <th class="nosort" scope="col" data-i18n="verkopen.regels">Regels</th>
             <th class="nosort" scope="col" data-i18n="verkopen.betaalwijze">Betaald met</th>
-            <th class="nosort" scope="col" data-i18n="verkopen.bedrijf">Bedrijf</th>
+            <th class="nosort" scope="col" data-i18n="verkopen.bedrijf">Klant</th>
             <th class="nosort" scope="col" data-i18n="tabel.door">Door</th>
             <th class="nosort num" scope="col" data-i18n="verkopen.totaal">Totaal</th>
             <th class="nosort" scope="col"></th>
@@ -2141,6 +2415,28 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.factuurgegevensUitleg">
           Komt op je offertes en facturen te staan, en op een kassabon met een bedrijf eraan gekoppeld.
         </p>
+        <div class="inst-extra" style="max-width:640px">
+          <label class="vinkje"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
+          <div class="hint" data-i18n="instellingen.btwKorHint">Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setLogoZwarteBalk"> <strong data-i18n="instellingen.logoZwarteBalk">Logo op zwarte balk</strong></label>
+          <div class="hint" data-i18n="instellingen.logoZwarteBalkHint">Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon).</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setPdfDelen"> <strong data-i18n="instellingen.pdfDelen">Knop "PDF delen"</strong></label>
+          <div class="hint" data-i18n="instellingen.pdfDelenHint">Bij een offerte, factuur of creditnota een knop om een PDF te maken en te delen (bijvoorbeeld via WhatsApp of mail).</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setPcppPlakken"> <strong data-i18n="instellingen.pcppPlakken">PCPartPicker-lijst plakken</strong></label>
+          <div class="hint" data-i18n="instellingen.pcppPlakkenHint">Een vak in de offerte waar je een lijst uit PCPartPicker plakt. Elk onderdeel wordt een regel met prijs, zonder winkelnaam.</div>
+        </div>
+        <div id="werksoortenVak" style="max-width:640px">
+          <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.werksoorten">Soorten werk</span></div>
+          <p class="hint" style="margin:0 0 10px" data-i18n="instellingen.werksoortenUitleg">Bijvoorbeeld Build, Dienst of Reparatie. Op een offerte kies je de soort, en vaste regels kun je aan een soort koppelen. Vink "Budget" aan als je bij die soort het budget van de klant wilt invullen; boven het budget krijg je een melding. Geen soorten nodig? Laat de lijst leeg.</p>
+          <div id="werksoortenLijst"></div>
+          <button class="btn sm" type="button" id="btnWerksoortErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="instellingen.werksoortErbij">Soort toevoegen</span></button>
+        </div>
+        <div id="vasteRegelsVak" style="max-width:640px">
+          <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.vasteRegels">Vaste regels</span></div>
+          <p class="hint" style="margin:0 0 10px" data-i18n="instellingen.vasteRegelsUitleg">Regels die je met één tik op een offerte zet, bijvoorbeeld een licentie of het bouwen. Een prijs van 0 komt op de offerte als "inbegrepen".</p>
+          <div id="vasteRegelsLijst"></div>
+          <button class="btn sm" type="button" id="btnVasteRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="instellingen.vasteRegelErbij">Vaste regel toevoegen</span></button>
+        </div>
         <div class="inp" style="max-width:640px">
           <label data-i18n="instellingen.eigenAdres">Adres</label>
           <input class="field" id="setBedrijfAdres" placeholder="" maxlength="200">
@@ -2337,10 +2633,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       </div>
       <div class="card inst-sectie" data-inst="bedrijven" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n="instellingen.bedrijvenUitleg">
-          Bedrijven die zakelijk bij je kopen. Bij het afrekenen kies je een bedrijf uit deze lijst —
-          handig voor een factuur of om op rekening te verkopen.
+          Particulieren en bedrijven die bij je kopen. Je kiest een klant uit deze lijst bij een offerte,
+          een factuur of bij het afrekenen.
         </p>
-        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Bedrijf toevoegen</button>
+        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Klant toevoegen</button>
         <div id="bedrLijst"></div>
       </div>
       <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
@@ -2690,7 +2986,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 <div class="overlay" id="ovConfirm">
   <div class="modal" style="max-width:420px">
     <div class="modal-head"><h3 id="cfTitel" data-i18n="algemeen.bevestigen">Bevestigen</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
-    <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p></div>
+    <div class="modal-body"><p id="cfTekst" style="color:var(--text-dim);font-size:14px"></p><p id="cfLet" class="cf-let" hidden></p></div>
     <div class="modal-foot">
       <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn danger" id="cfOk" data-i18n="algemeen.bevestigen">Bevestigen</button>
@@ -2848,17 +3144,23 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 <div class="overlay" id="ovBedrijf">
   <div class="modal">
     <div class="modal-head">
-      <h3 id="bedrTitel" data-i18n="bedrijf.nieuw">Nieuw bedrijf</h3>
+      <h3 id="bedrTitel" data-i18n="bedrijf.nieuw">Nieuwe klant</h3>
       <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="bedrId">
       <div class="inp">
-        <label data-i18n="bedrijf.naam">Naam *</label>
-        <input class="field" id="bedrNaam" placeholder="bv. Voorbeeld BV" data-i18n-plh="bedrijf.naamPlaceholder">
+        <div class="doc-tabs" role="group" aria-label="Soort klant" data-i18n-label="bedrijf.soortLabel" id="bedrSoort">
+          <button type="button" data-soort="particulier" aria-pressed="true" data-i18n="bedrijf.particulier">Particulier</button>
+          <button type="button" data-soort="zakelijk" aria-pressed="false" data-i18n="bedrijf.zakelijk">Zakelijk</button>
+        </div>
+      </div>
+      <div class="inp">
+        <label for="bedrNaam" id="bedrNaamLbl">Naam *</label>
+        <input class="field" id="bedrNaam" placeholder="bv. Voorbeeld BV">
       </div>
       <div class="grid2">
-        <div class="inp">
+        <div class="inp bedr-zakelijk">
           <label data-i18n="bedrijf.contactpersoon">Contactpersoon</label>
           <input class="field" id="bedrContact" placeholder="bv. Marja de Wit" data-i18n-plh="leverancier.contactPlaceholder">
         </div>
@@ -2875,7 +3177,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
         <label data-i18n="bedrijf.adres">Adres</label>
         <input class="field" id="bedrAdres" placeholder="bv. Hoofdstraat 1, 1234 AB Plaatsnaam" data-i18n-plh="bedrijf.adresPlaceholder">
       </div>
-      <div class="grid2">
+      <div class="grid2 bedr-zakelijk">
         <div class="inp">
           <label data-i18n="bedrijf.kvk">KVK-nummer</label>
           <input class="field mono" id="bedrKvk" placeholder="12345678">
@@ -2977,8 +3279,9 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <div class="hint" data-i18n="kassa.kortingHint">Gaat van het totaal af; de btw schuift evenredig mee.</div>
         </div>
         <div class="inp">
-          <label><span data-i18n="kassa.bedrijf">Bedrijf</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+          <label><span data-i18n="kassa.bedrijf">Klant</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
           <select class="field" id="afBedrijf"></select>
+          <div class="hint klant-tweede" id="afKlantInfo"></div>
           <div class="hint" data-i18n="kassa.bedrijfHint">Voor een factuur op naam van een bedrijf. Verplicht bij "Op rekening".</div>
         </div>
         <div class="mut">
@@ -3032,13 +3335,31 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
     <div class="modal-head"><h3 id="docTitel">Nieuwe factuur</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <input type="hidden" id="docId"><input type="hidden" id="docSoort">
+      <div class="doc-rig" id="docExtra" hidden>
+        <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort"></div>
+        <div class="inp doc-budget-vak" id="docBudgetVak">
+          <label for="docBudget" data-i18n="documenten.budget">Budget van de klant</label>
+          <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
+          <div class="hint" data-i18n="documenten.budgetHint">Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.</div>
+        </div>
+        <div class="inp doc-pcpp" id="docPcppVak">
+          <label for="docPcpp" data-i18n="documenten.pcppPlakken">PCPartPicker-lijst plakken</label>
+          <textarea class="field" id="docPcpp" rows="3" spellcheck="false"
+                    placeholder="CPU: … (€199.00 @ …)" data-i18n-plh="documenten.pcppPlaceholder"></textarea>
+          <div class="doc-pcpp-knop">
+            <button class="btn sm" type="button" id="docPcppOmzetten" data-i18n="documenten.pcppOmzetten">Omzetten naar regels</button>
+            <span class="hint" id="docPcppMelding" role="status"></span>
+          </div>
+        </div>
+      </div>
       <div class="doc-kop">
         <div class="inp">
           <label for="docBedrijf" data-i18n="documenten.klant">Klant</label>
           <div class="doc-klant">
             <select class="field" id="docBedrijf"></select>
-            <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuw bedrijf" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuw bedrijf"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuwe klant" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuwe klant"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
           </div>
+          <div class="hint klant-tweede" id="docKlantInfo"></div>
           <div class="err" id="docErrBedrijf"></div>
         </div>
         <div class="inp">
@@ -3059,7 +3380,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       <datalist id="docArtikelLijst"></datalist>
       <div class="doc-regels-wrap">
         <table class="doc-regels">
-          <th scope="col"ead><tr>
+          <thead><tr>
             <th scope="col" class="c-oms" data-i18n="documenten.omschrijving">Omschrijving</th>
             <th scope="col" class="c-aantal num" data-i18n="documenten.aantal">Aantal</th>
             <th scope="col" class="c-eenh" data-i18n="documenten.eenheid">Eenheid</th>
@@ -3074,6 +3395,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       </div>
       <div class="err" id="docErrRegels"></div>
       <div class="doc-regelknoppen">
+        <div class="doc-vast" id="docVast"></div>
         <button class="btn sm" type="button" id="docRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="documenten.regelErbij">Regel toevoegen</span></button>
       </div>
 
@@ -3086,7 +3408,10 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
           <label class="vinkje" id="docAfboekenVak"><input type="checkbox" id="docAfboeken"> <span data-i18n="documenten.voorraadAfboeken">Voorraad afboeken bij definitief maken</span></label>
           <div class="hint" id="docAfboekenHint" data-i18n="documenten.voorraadAfboekenHint">Alleen regels met een artikel. Een creditnota boekt het later weer terug.</div>
         </div>
-        <div class="doc-sommen" id="docSommen"></div>
+        <div>
+          <div class="doc-sommen" id="docSommen"></div>
+          <div class="doc-budget-melding" id="docBudgetMelding" role="status"></div>
+        </div>
       </div>
     </div>
     <div class="modal-foot doc-foot">
@@ -3108,6 +3433,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
     <div class="modal-foot doc-foot">
       <div class="links" id="dbActies"></div>
       <button class="btn" id="dbMail"><svg class="ic-s" aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="documenten.mailen">Mailen</span></button>
+      <button class="btn" id="dbPdf" hidden><svg class="ic-s" aria-hidden="true"><use href="#i-document"/></svg> <span data-i18n="documenten.pdfDelen">PDF delen</span></button>
       <button class="btn" id="dbPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> <span data-i18n="documenten.afdrukkenPdf">Afdrukken / PDF</span></button>
       <button class="btn primary" data-close data-i18n="algemeen.klaar">Klaar</button>
     </div>
@@ -3177,7 +3503,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
       </p>
       <div class="inp">
         <label data-i18n="login.jeNaam">Je naam</label>
-        <input class="field" id="eersteNaam" placeholder="bv. Jesse" data-i18n-plh="login.naamPlaceholder">
+        <input class="field" id="eersteNaam" placeholder="bv. Sanne" data-i18n-plh="login.naamPlaceholder">
       </div>
       <div class="inp">
         <label data-i18n="login.pincodeCijfers">Pincode (4–6 cijfers)</label>
@@ -3197,6 +3523,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 
 <div id="toasts"></div>
 
+<script src="partpicker.js"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -4484,9 +4811,12 @@ function melding(titel, inhoud){
 }
 
 let cfActie = null;
-function bevestig(titel, tekst, actie){
+function bevestig(titel, tekst, actie, letOp){
   $("#cfTitel").textContent = titel;
   $("#cfTekst").textContent = tekst;
+  /* letOp: een waarschuwing die niet tegenhoudt, maar wel opvalt */
+  $("#cfLet").textContent = letOp || "";
+  $("#cfLet").hidden = !letOp;
   cfActie = actie;
   open_("#ovConfirm");
 }
@@ -8467,7 +8797,10 @@ $("#fileJson").addEventListener("change", e => {
           await synchroniseer();
           pasInstellingenToe(); vulInstFormulier();
           toast(vertaal("instellingen.backupTeruggezet", { aantal: r.artikelen }), "ok", 5000);
-        }catch(ex){ meldFout(ex); }
+        }catch(ex){
+          if(ex && ex.veld === "bewaarplicht") return toast(vertaal("instellingen.bewaarplichtTerugzetten"), "err", 9000);
+          meldFout(ex);
+        }
       });
   };
   r.readAsText(f);
@@ -9563,13 +9896,57 @@ function tekenLeveranciers(){
 
 function bedrijfVan(id){ return db.bedrijven.find(b => b.id === id) || null; }
 
+/* Plaats uit een adres: het stuk na de postcode ("1234 AB Plaats"), anders
+   het laatste stuk na een komma. */
+function klantPlaats(adres){
+  const s = String(adres || "");
+  const m = s.match(/\d{4}\s?[A-Za-z]{2}\s+([^,]+)/);
+  if(m) return m[1].trim();
+  const delen = s.split(",").map(x => x.trim()).filter(Boolean);
+  return delen.length > 1 ? delen[delen.length - 1] : "";
+}
+/* De tweede regel bij een klant: soort, telefoon en plaats, zodat twee
+   mensen met dezelfde naam uit elkaar te houden zijn. */
+function klantTweedeRegel(b){
+  if(!b) return "";
+  return [vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"),
+          b.telefoon, klantPlaats(b.adres) || b.email].filter(Boolean).join(" · ");
+}
+/* In een keuzelijst kan geen echte tweede regel; bij een particulier of een
+   dubbele naam zetten we telefoon of plaats achter de naam. */
+function klantOptieTekst(b){
+  const naam = b.naam.trim().toLowerCase();
+  const dubbel = db.bedrijven.filter(x => x.naam.trim().toLowerCase() === naam).length > 1;
+  const extra = (b.soort === "particulier" || dubbel) ? (b.telefoon || klantPlaats(b.adres) || b.email) : "";
+  return extra ? `${b.naam} — ${extra}` : b.naam;
+}
 function vulBedrijfSelect(sel, gekozen){
   const el = $(sel);
   if(!el) return;
   el.innerHTML = `<option value="">${esc(vertaal("bedrijf.geenGekozen"))}</option>` +
-    db.bedrijven.map(b => `<option value="${esc(b.id)}">${esc(b.naam)}</option>`).join("");
+    db.bedrijven.map(b => `<option value="${esc(b.id)}">${esc(klantOptieTekst(b))}</option>`).join("");
   el.value = gekozen && db.bedrijven.some(b => b.id === gekozen) ? gekozen : "";
+  tekenKlantInfo(sel);
 }
+function tekenKlantInfo(sel){
+  const el = $(sel);
+  const vak = sel === "#docBedrijf" ? $("#docKlantInfo") : sel === "#afBedrijf" ? $("#afKlantInfo") : null;
+  if(!el || !vak) return;
+  vak.textContent = klantTweedeRegel(bedrijfVan(el.value));
+}
+$("#docBedrijf").addEventListener("change", () => tekenKlantInfo("#docBedrijf"));
+$("#afBedrijf").addEventListener("change", () => tekenKlantInfo("#afBedrijf"));
+
+let bedrSoortNu = "particulier";
+function zetBedrSoort(soort){
+  bedrSoortNu = soort === "zakelijk" ? "zakelijk" : "particulier";
+  $$("#bedrSoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.soort === bedrSoortNu ? "true" : "false"));
+  $("#ovBedrijf").classList.toggle("particulier", bedrSoortNu === "particulier");
+  const zak = bedrSoortNu === "zakelijk";
+  $("#bedrNaamLbl").textContent = vertaal(zak ? "bedrijf.bedrijfsnaam" : "bedrijf.naam");
+  $("#bedrNaam").placeholder = vertaal(zak ? "bedrijf.naamPlaceholder" : "bedrijf.naamPlaceholderParticulier");
+}
+$$("#bedrSoort button").forEach(b => b.addEventListener("click", () => zetBedrSoort(b.dataset.soort)));
 
 function openBedrijf(id){
   const b = id ? bedrijfVan(id) : null;
@@ -9583,6 +9960,8 @@ function openBedrijf(id){
   $("#bedrKvk").value      = b ? b.kvkNummer : "";
   $("#bedrBtw").value      = b ? b.btwNummer : "";
   $("#bedrNotitie").value  = b ? b.notitie : "";
+  /* Een nieuwe klant is standaard particulier: dat komt het vaakst voor. */
+  zetBedrSoort(b ? b.soort : "particulier");
   $("#bedrErr").classList.remove("show");
   $("#bedrWeg").style.display = b && beheerder() ? "" : "none";
   open_("#ovBedrijf");
@@ -9595,6 +9974,7 @@ $("#bedrOk").addEventListener("click", async () => {
   err.classList.remove("show");
   const id = $("#bedrId").value;
   const body = {
+    soort:          bedrSoortNu,
     naam:           $("#bedrNaam").value.trim(),
     contactpersoon: $("#bedrContact").value.trim(),
     email:          $("#bedrEmail").value.trim(),
@@ -9659,7 +10039,7 @@ function tekenBedrijven(){
       <th class="nosort num" scope="col">${esc(vertaal("verkopen.titel"))}</th><th class="nosort" scope="col"></th>
     </tr></thead>
     <tbody>${db.bedrijven.map(b => `<tr data-bedrijf="${esc(b.id)}">
-      <td><strong>${esc(b.naam)}</strong>${b.kvkNummer
+      <td><strong>${esc(b.naam)}</strong> <span class="pill concept">${esc(vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"))}</span>${b.kvkNummer
         ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(vertaal("bedrijf.kvkKort", { nummer: b.kvkNummer }))}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(b.contactpersoon || "—")}${
         b.telefoon ? `<div style="font-size:12px">${esc(b.telefoon)}</div>` : ""}</td>
@@ -10316,6 +10696,14 @@ function vulInstFormulier(){
   $("#setOfferteGeldig").value  = i.offerteGeldig || STD_INST.offerteGeldig;
   $("#setFactuurVoet").value  = i.factuurVoet || "";
   $("#setOfferteVoet").value  = i.offerteVoet || "";
+  $("#setPdfDelen").checked = i.pdfDelen !== false;
+  $("#setPcppPlakken").checked = !!i.pcppPlakken;
+  werksoortenWerk = (Array.isArray(i.werksoorten) ? i.werksoorten : []).map(w => Object.assign({}, w));
+  tekenWerksoorten();
+  $("#setBtwKor").checked = !!i.btwKor;
+  $("#setLogoZwarteBalk").checked = !!i.logoZwarteBalk;
+  vasteRegelsWerk = (Array.isArray(i.vasteRegels) ? i.vasteRegels : []).map(r => Object.assign({}, r));
+  tekenVasteRegels();
   $("#bestelLink").textContent = location.origin + "/bestellijst";
   tekenMeldingUitleg();
   kleurKeuze = i.accent || STD_INST.accent;
@@ -10382,7 +10770,7 @@ function tekenBonVoorbeeld(){
   db.inst = bonVoorbeeldInst();
   try{
     vak.innerHTML = bonHtml({
-      nr: 1042, tijd: new Date().toISOString(), door: (ikBenHet && ikBenHet.naam) || "Jesse",
+      nr: 1042, tijd: new Date().toISOString(), door: (ikBenHet && ikBenHet.naam) || "Kassa",
       soort: "verkoop", betaalwijze: "contant", gegeven: null, wisselgeld: null,
       subtotaal: 2.00, korting: 0, totaal: 2.18,
       regels: [{ naam: "Houdbare volle melk", aantal: 1, prijs: 2.00, regel: 2.00, btw: 9 }]
@@ -10503,7 +10891,20 @@ function bouwInstUit(){
     factuurTermijn: $("#setFactuurTermijn").value,
     offerteGeldig:  $("#setOfferteGeldig").value,
     factuurVoet:  $("#setFactuurVoet").value.trim(),
-    offerteVoet:  $("#setOfferteVoet").value.trim()
+    offerteVoet:  $("#setOfferteVoet").value.trim(),
+    pdfDelen:     $("#setPdfDelen").checked,
+    pcppPlakken:  $("#setPcppPlakken").checked,
+    /* Een soort zonder naam is nog in de maak: niet meesturen. */
+    werksoorten:  werksoortenWerk.filter(w => String(w.naam || "").trim())
+      .map(w => ({ id: w.id, naam: String(w.naam).trim(), budget: !!w.budget })),
+    btwKor:       $("#setBtwKor").checked,
+    logoZwarteBalk: $("#setLogoZwarteBalk").checked,
+    /* Een regel zonder omschrijving is nog in de maak: niet meesturen. */
+    vasteRegels:  vasteRegelsWerk
+      .filter(r => String(r.omschrijving || "").trim())
+      .map(r => ({ omschrijving: String(r.omschrijving).trim(),
+                   prijs: Number.isFinite(leesGetal(r.prijs)) ? leesGetal(r.prijs) : 0,
+                   btw: Number(r.btw), voor: r.voor }))
   };
   // leeg ondertitelveld betekent: verbergen
   if($("#setOnder").value.trim() === "" && $("#setOnder").dataset.gewist === "1") nieuw.ondertitel = "";
@@ -10550,7 +10951,7 @@ const INST_AUTO_INPUT_VELDEN = [
   "#setFactuurVoet","#setOfferteVoet"
 ];
 const INST_AUTO_CHANGE_VELDEN = [
-  "#setSessie","#setBonLettergrootte","#setBonBreedte",
+  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setPdfDelen","#setPcppPlakken","#setBtwKor","#setLogoZwarteBalk",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
 INST_AUTO_INPUT_VELDEN.forEach(s => $(s).addEventListener("input", planInstAutoOpslaan));
@@ -10571,6 +10972,100 @@ $("#btnInstReset").addEventListener("click", () => {
     });
 });
 
+/* ---- Soorten werk: een lijstje in de instellingen ---- */
+let werksoortenWerk = [];
+function nieuwWerksoortId(){
+  let id;
+  do{ id = "s" + Math.random().toString(36).slice(2, 8); }while(werksoortenWerk.some(w => w.id === id));
+  return id;
+}
+function tekenWerksoorten(){
+  $("#werksoortenLijst").innerHTML = werksoortenWerk.map((w, i) => `
+    <div class="ws-rij" data-i="${i}">
+      <input class="field" data-ws="naam" maxlength="40" value="${esc(w.naam || "")}"
+             placeholder="${esc(vertaal("instellingen.werksoortNaam"))}" aria-label="${esc(vertaal("instellingen.werksoortNaam"))}">
+      <label class="vinkje"><input type="checkbox" data-ws="budget"${w.budget ? " checked" : ""}> <span>${esc(vertaal("instellingen.werksoortBudget"))}</span></label>
+      <button type="button" class="weg" data-ws-weg title="${esc(vertaal("instellingen.werksoortWeg"))}"
+              aria-label="${esc(vertaal("instellingen.werksoortWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>`).join("");
+  tekenVasteRegels();
+}
+$("#werksoortenLijst").addEventListener("input", e => {
+  const vak = e.target.closest('[data-ws="naam"]'), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  werksoortenWerk[Number(rij.dataset.i)].naam = vak.value;
+  tekenVasteRegels();
+  planInstAutoOpslaan();
+});
+$("#werksoortenLijst").addEventListener("change", e => {
+  const vak = e.target.closest('[data-ws="budget"]'), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  werksoortenWerk[Number(rij.dataset.i)].budget = vak.checked;
+  planInstAutoOpslaan();
+});
+$("#werksoortenLijst").addEventListener("click", e => {
+  const rij = e.target.closest("[data-i]");
+  if(!rij || !e.target.closest("[data-ws-weg]")) return;
+  const weg = werksoortenWerk.splice(Number(rij.dataset.i), 1)[0];
+  /* vaste regels van die soort gelden weer voor alle soorten */
+  vasteRegelsWerk.forEach(r => { if(weg && r.voor === weg.id) r.voor = ""; });
+  tekenWerksoorten();
+  planInstAutoOpslaan();
+});
+$("#btnWerksoortErbij").addEventListener("click", () => {
+  werksoortenWerk.push({ id: nieuwWerksoortId(), naam: "", budget: false });
+  tekenWerksoorten();
+  const laatste = $(`#werksoortenLijst [data-i="${werksoortenWerk.length - 1}"] [data-ws="naam"]`);
+  if(laatste) laatste.focus();
+});
+
+/* ---- Vaste regels: een lijstje in de instellingen ---- */
+let vasteRegelsWerk = [];
+function tekenVasteRegels(){
+  const soorten = werksoortenWerk.filter(w => String(w.naam || "").trim());
+  const voorOpties = v => [`<option value=""${!v ? " selected" : ""}>${esc(vertaal("instellingen.vasteRegelAlle"))}</option>`]
+    .concat(soorten.map(w => `<option value="${esc(w.id)}"${w.id === v ? " selected" : ""}>${esc(w.naam)}</option>`)).join("");
+  $("#vasteRegelsLijst").classList.toggle("zonder-soort", !soorten.length);
+  const btwOpties = t => [21, 9, 0].map(x =>
+    `<option value="${x}"${x === Number(t) ? " selected" : ""}>${x}%</option>`).join("");
+  $("#vasteRegelsLijst").innerHTML = vasteRegelsWerk.map((r, i) => `
+    <div class="vr-rij" data-i="${i}">
+      <input class="field" data-vr="omschrijving" maxlength="300" value="${esc(r.omschrijving || "")}"
+             placeholder="${esc(vertaal("instellingen.vasteRegelOmschrijving"))}" aria-label="${esc(vertaal("instellingen.vasteRegelOmschrijving"))}">
+      <input class="field num" data-vr="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
+             placeholder="0,00" aria-label="${esc(vertaal("documenten.prijsExcl"))}">
+      <select class="field" data-vr="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(r.btw === undefined ? BTW_STD : r.btw)}</select>
+      <select class="field" data-vr="voor" aria-label="${esc(vertaal("instellingen.vasteRegelVoor"))}">${voorOpties(r.voor || "")}</select>
+      <button type="button" class="weg" data-vr-weg title="${esc(vertaal("documenten.regelWeg"))}"
+              aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>`).join("");
+}
+$("#vasteRegelsLijst").addEventListener("input", e => {
+  const vak = e.target.closest("[data-vr]"), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  vasteRegelsWerk[Number(rij.dataset.i)][vak.dataset.vr] = vak.value;
+  planInstAutoOpslaan();
+});
+$("#vasteRegelsLijst").addEventListener("change", e => {
+  const vak = e.target.closest("select[data-vr]"), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  vasteRegelsWerk[Number(rij.dataset.i)][vak.dataset.vr] = vak.dataset.vr === "btw" ? Number(vak.value) : vak.value;
+  planInstAutoOpslaan();
+});
+$("#vasteRegelsLijst").addEventListener("click", e => {
+  const rij = e.target.closest("[data-i]");
+  if(!rij || !e.target.closest("[data-vr-weg]")) return;
+  vasteRegelsWerk.splice(Number(rij.dataset.i), 1);
+  tekenVasteRegels();
+  planInstAutoOpslaan();
+});
+$("#btnVasteRegelErbij").addEventListener("click", () => {
+  vasteRegelsWerk.push({ omschrijving: "", prijs: "", btw: $("#setBtwKor").checked ? 0 : BTW_STD, voor: "" });
+  tekenVasteRegels();
+  const laatste = $(`#vasteRegelsLijst [data-i="${vasteRegelsWerk.length - 1}"] [data-vr="omschrijving"]`);
+  if(laatste) laatste.focus();
+});
+
 /* ---------------- Instellingen ---------------- */
 function tekenWisSub(){
   $("#wisSub").textContent = vertaal("instellingen.wisSub",
@@ -10584,7 +11079,10 @@ async function wisGegevens(wat, melding){
     await synchroniseer();
     haalTellingen();
     toast(melding, "ok");
-  }catch(e){ meldFout(e); }
+  }catch(e){
+    if(e && e.veld === "bewaarplicht") return toast(vertaal("instellingen.bewaarplichtWissen"), "err", 9000);
+    meldFout(e);
+  }
 }
 
 $("#btnWisHist").addEventListener("click", () => bevestig(vertaal("instellingen.historieWissen"),
@@ -10799,9 +11297,119 @@ function docTermijn(soort){
 
 function docArtikelLabel(a){ return `${a.naam} · ${a.sku}`; }
 
+/* KOR: een bestaand document houdt wat het had, een nieuw volgt de
+   instelling van nu. Onder de KOR gaat elke regel op 0% btw. */
+let docKorNu = false;
 function legeDocRegel(){
-  return { artikelId: null, sku: "", omschrijving: "", aantal: 1, eenheid: "", prijs: "", korting: 0, btw: BTW_STD };
+  return { artikelId: null, sku: "", omschrijving: "", aantal: 1, eenheid: "", prijs: "", korting: 0,
+           btw: docKorNu ? 0 : BTW_STD };
 }
+/* Soorten werk uit de instellingen, en wat er bij de huidige soort hoort. */
+const werksoortenNu = () => Array.isArray(db.inst && db.inst.werksoorten) ? db.inst.werksoorten : [];
+const pcppAan = () => !!(db.inst && db.inst.pcppPlakken);
+
+/* Soort werk in de editor; bepaalt welke vaste regels als knop verschijnen
+   en of er een budgetvak bij hoort. */
+let docWerksoortNu = "";
+const budgetBijSoortNu = () => werksoortenNu().some(w => w.id === docWerksoortNu && w.budget);
+function tekenDocWerksoortKnoppen(){
+  const soorten = werksoortenNu();
+  $("#docWerksoort").hidden = !soorten.length;
+  $("#docWerksoort").innerHTML = soorten.map(w =>
+    `<button type="button" data-werk="${esc(w.id)}" aria-pressed="false">${esc(w.naam)}</button>`).join("");
+  $("#docExtra").hidden = !soorten.length && !pcppAan();
+  $("#docPcppVak").hidden = !pcppAan();
+}
+function zetDocWerksoort(w){
+  docWerksoortNu = String(w || "");
+  $$("#docWerksoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.werk === docWerksoortNu ? "true" : "false"));
+  $("#docBudgetVak").hidden = !budgetBijSoortNu();
+  tekenDocVast();
+  tekenBudgetMelding();
+}
+$("#docWerksoort").addEventListener("click", e => {
+  const b = e.target.closest("[data-werk]");
+  if(b) zetDocWerksoort(b.dataset.werk);
+});
+
+/* Budget: is het totaal hoger dan wat de klant wil uitgeven, dan zegt een
+   rustige melding hoeveel. Alleen in de editor; het budget komt nergens op. */
+function budgetUitVeld(){
+  const pp = window.StakkxPartPicker;
+  const c = pp ? pp.leesBedrag($("#docBudget").value) : null;
+  return c === null ? "" : c / 100;
+}
+function tekenBudgetMelding(){
+  const vak = $("#docBudgetMelding");
+  const budget = Number(budgetUitVeld() || NaN);
+  if(!budgetBijSoortNu() || !Number.isFinite(budget) || budget <= 0){ vak.textContent = ""; return; }
+  const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
+  const over = uitCent(naarCent(s.totaal) - naarCent(budget));
+  vak.textContent = over > 0 ? vertaal("documenten.bovenBudget", { bedrag: euro(over), budget: euro(budget) }) : "";
+}
+$("#docBudget").addEventListener("input", tekenBudgetMelding);
+
+/* ---- PCPartPicker-lijst plakken ----
+   De lezer staat in partpicker.js (ook getest zonder browser). Alleen het
+   onderdeel en de prijs komen mee, nooit de winkel. De nieuwe regels komen
+   vóór de vaste regels (bouwen, licentie); de prijzen blijven aan te passen. */
+function zonderPrijsTeller(){
+  return docWerk.filter(r => r.geenPrijs && String(r.prijs ?? "").trim() === "").length;
+}
+$("#docPcppOmzetten").addEventListener("click", () => {
+  const melding = $("#docPcppMelding");
+  melding.classList.remove("fout");
+  const pp = window.StakkxPartPicker;
+  const gelezen = pp ? pp.leesPartPicker($("#docPcpp").value) : [];
+  if(!gelezen.length){
+    melding.textContent = vertaal("documenten.pcppNiets");
+    melding.classList.add("fout");
+    return;
+  }
+  const nieuw = gelezen.map(g => Object.assign(legeDocRegel(), {
+    omschrijving: g.omschrijving.slice(0, 300), aantal: g.aantal,
+    prijs: g.geenPrijs ? "" : g.prijs / 100, geenPrijs: g.geenPrijs
+  }));
+  const vaste = new Set(((db.inst && db.inst.vasteRegels) || []).map(r => r.omschrijving));
+  const leeg = r => !String(r.omschrijving || "").trim() && !r.artikelId && !String(r.prijs ?? "").trim();
+  docWerk = docWerk.filter(r => !leeg(r));
+  const eersteVaste = docWerk.findIndex(r => vaste.has(String(r.omschrijving || "").trim()));
+  if(eersteVaste > -1) docWerk.splice(eersteVaste, 0, ...nieuw);
+  else docWerk.push(...nieuw);
+  tekenDocRegels();
+  $("#docPcpp").value = "";
+  const zonder = gelezen.filter(g => g.geenPrijs).length;
+  melding.textContent = vertaalAantal("documenten.pcppGelezen", gelezen.length) +
+    (zonder ? " " + vertaal("documenten.pcppZonderPrijs", { aantal: zonder }) : "");
+  melding.classList.toggle("fout", zonder > 0);
+});
+function vasteRegelsVoorNu(){
+  const lijst = Array.isArray(db.inst && db.inst.vasteRegels) ? db.inst.vasteRegels : [];
+  const ids = new Set(werksoortenNu().map(w => w.id));
+  /* Geen soort gekozen, of een regel voor alle soorten (of voor een soort
+     die niet meer bestaat): dan staat hij erbij. */
+  return lijst.filter(r => !docWerksoortNu || !r.voor || r.voor === docWerksoortNu || !ids.has(r.voor));
+}
+function tekenDocVast(){
+  const vak = $("#docVast");
+  vak.innerHTML = vasteRegelsVoorNu().map(r => {
+    const i = db.inst.vasteRegels.indexOf(r);
+    return `<button class="btn sm" type="button" data-vast="${i}">+ ${esc(r.omschrijving.length > 40
+      ? r.omschrijving.slice(0, 38) + "…" : r.omschrijving)}</button>`;
+  }).join("");
+}
+$("#docVast").addEventListener("click", e => {
+  const b = e.target.closest("[data-vast]");
+  if(!b) return;
+  const r = db.inst.vasteRegels[Number(b.dataset.vast)];
+  if(!r) return;
+  const nieuw = Object.assign(legeDocRegel(), { omschrijving: r.omschrijving, prijs: Number(r.prijs) || 0,
+                                                 btw: docKorNu ? 0 : btwVan(r) });
+  /* Het lege beginvak vervangen in plaats van eronder te zetten. */
+  const leeg = docWerk.findIndex(x => !String(x.omschrijving || "").trim() && !x.artikelId && !String(x.prijs ?? "").trim());
+  if(leeg > -1) docWerk.splice(leeg, 1, nieuw); else docWerk.push(nieuw);
+  tekenDocRegels();
+});
 
 function openDocEditor(soort, d){
   $("#docId").value = d ? d.id : "";
@@ -10820,6 +11428,11 @@ function openDocEditor(soort, d){
   $("#docAfboekenVak").style.display = factuur ? "" : "none";
   $("#docAfboekenHint").style.display = factuur ? "" : "none";
   $("#docAfboeken").checked = d ? !!d.voorraadAfboeken : true;
+  docKorNu = d ? !!d.kor : !!(db.inst && db.inst.btwKor);
+  tekenDocWerksoortKnoppen();
+  $("#docBudget").value = d && d.budget !== null && d.budget !== undefined ? invoerBedrag(d.budget) : "";
+  /* Nieuw: de eerste soort uit de lijst. Een bestaand document zonder
+     keuze blijft leeg (dan verschijnen alle vaste regels). */
   docWerk = d && d.regels.length
     ? d.regels.map(r => Object.assign({}, r))
     : [legeDocRegel()];
@@ -10827,6 +11440,7 @@ function openDocEditor(soort, d){
     .map(a => `<option value="${esc(docArtikelLabel(a))}"></option>`).join("");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   $("#docWeg").style.display = d && docMagWeg(d) ? "" : "none";
+  zetDocWerksoort(d ? d.werksoort : (werksoortenNu()[0] || {}).id || "");
   tekenDocRegels();
   sluit("#ovDocBekijk");
   open_("#ovDocument");
@@ -10850,6 +11464,17 @@ function docRegelBedrag(r){
   return uitCent(rondAf(naarCent(prijs) * aantal * (100 - k) / 100));
 }
 
+/* Een regel van precies €0 (bv. "Optimaliseren voor gamen") staat op de
+   offerte als "inbegrepen" in plaats van €0,00. Een lege prijs is nog niet
+   ingevuld en telt niet. */
+function docRegelInbegrepen(r){
+  const p = typeof r.prijs === "number" ? r.prijs : leesGetal(r.prijs);
+  return Number.isFinite(p) && p === 0 && String(r.prijs ?? "").trim() !== "";
+}
+function docBedragTekst(r){
+  return docRegelInbegrepen(r) ? vertaal("documenten.inbegrepen") : euro(docRegelBedrag(r));
+}
+
 function docSommen(regels){
   let excl = 0;
   const perTarief = new Map();
@@ -10869,7 +11494,14 @@ function docSommen(regels){
 }
 
 function tekenDocSommen(){
+  tekenBudgetMelding();
   const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
+  if(docKorNu){
+    $("#docSommen").innerHTML = `
+      <div class="tot"><span>${esc(vertaal("documenten.totaal"))}</span><span>${esc(euro(s.totaal))}</span></div>
+      <div class="hint" style="margin:4px 0 0">${esc(vertaal("documenten.korKort"))}</div>`;
+    return;
+  }
   $("#docSommen").innerHTML = `
     <div><span>${esc(vertaal("documenten.subtotaal"))}</span><span>${esc(euro(s.subtotaal))}</span></div>
     ${s.btwRegels.map(b => `<div><span>${esc(vertaal("documenten.btwOver", { tarief: b.tarief, bedrag: euro(b.grondslag) }))}</span>
@@ -10878,7 +11510,7 @@ function tekenDocSommen(){
 }
 
 function tekenDocRegels(){
-  const btwOpties = t => [21, 9, 0].map(x =>
+  const btwOpties = t => (docKorNu ? [0] : [21, 9, 0]).map(x =>
     `<option value="${x}"${x === Number(t) ? " selected" : ""}>${x}%</option>`).join("");
   $("#docRegels").innerHTML = docWerk.map((r, i) => `
     <tr data-i="${i}">
@@ -10890,17 +11522,17 @@ function tekenDocRegels(){
           <button type="button" data-ontkoppel title="${esc(vertaal("documenten.ontkoppel"))}"
                   aria-label="${esc(vertaal("documenten.ontkoppel"))}">×</button></div>` : ""}
       </td>
-      <td class="c-aantal"><input class="field num" data-v="aantal" inputmode="decimal" value="${esc(invoerGetal(r.aantal))}"
+      <td class="c-aantal" data-label="${esc(vertaal("documenten.aantal"))}"><input class="field num" data-v="aantal" inputmode="decimal" value="${esc(invoerGetal(r.aantal))}"
           aria-label="${esc(vertaal("documenten.aantal"))}"></td>
-      <td class="c-eenh"><input class="field" data-v="eenheid" maxlength="20" value="${esc(r.eenheid || "")}"
+      <td class="c-eenh" data-label="${esc(vertaal("documenten.eenheid"))}"><input class="field" data-v="eenheid" maxlength="20" value="${esc(r.eenheid || "")}"
           aria-label="${esc(vertaal("documenten.eenheid"))}"></td>
-      <td class="c-prijs"><input class="field num" data-v="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
+      <td class="c-prijs" data-label="${esc(vertaal("documenten.prijsExcl"))}"><input class="field num${r.geenPrijs && String(r.prijs ?? "").trim() === "" ? " zonder-prijs" : ""}" data-v="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
           aria-label="${esc(vertaal("documenten.prijsExcl"))}" placeholder="0,00"></td>
-      <td class="c-korting"><input class="field num" data-v="korting" inputmode="decimal" value="${esc(Number(r.korting) ? invoerGetal(r.korting) : "")}"
+      <td class="c-korting" data-label="${esc(vertaal("documenten.kortingPct"))}"><input class="field num" data-v="korting" inputmode="decimal" value="${esc(Number(r.korting) ? invoerGetal(r.korting) : "")}"
           aria-label="${esc(vertaal("documenten.kortingPct"))}" placeholder="0"></td>
-      <td class="c-btw"><select class="field" data-v="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(btwVan(r))}</select></td>
-      <td class="c-bedrag num" data-bedrag>${esc(euro(docRegelBedrag(r)))}</td>
-      <td><button type="button" class="weg" data-weg title="${esc(vertaal("documenten.regelWeg"))}"
+      <td class="c-btw" data-label="${esc(vertaal("documenten.btw"))}"><select class="field" data-v="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(btwVan(r))}</select></td>
+      <td class="c-bedrag num${docRegelInbegrepen(r) ? " inbegrepen" : ""}" data-bedrag data-label="${esc(vertaal("documenten.bedragExcl"))}">${esc(docBedragTekst(r))}</td>
+      <td class="c-weg"><button type="button" class="weg" data-weg title="${esc(vertaal("documenten.regelWeg"))}"
                   aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button></td>
     </tr>`).join("");
   tekenDocSommen();
@@ -10930,7 +11562,10 @@ $("#docRegels").addEventListener("input", e => {
   const veld = vak.dataset.v;
   if(veld === "omschrijving" && koppelArtikelAanRegel(i, vak.value)) return;
   docWerk[i][veld] = veld === "btw" ? Number(vak.value) : vak.value;
-  tr.querySelector("[data-bedrag]").textContent = euro(docRegelBedrag(docWerk[i]));
+  if(veld === "prijs") vak.classList.toggle("zonder-prijs", !!docWerk[i].geenPrijs && vak.value.trim() === "");
+  const cel = tr.querySelector("[data-bedrag]");
+  cel.textContent = docBedragTekst(docWerk[i]);
+  cel.classList.toggle("inbegrepen", docRegelInbegrepen(docWerk[i]));
   tekenDocSommen();
 });
 $("#docRegels").addEventListener("change", e => {
@@ -10975,6 +11610,10 @@ function bouwDocUit(){
     referentie: $("#docReferentie").value.trim(),
     opmerking: $("#docOpmerking").value.trim(),
     voorraadAfboeken: $("#docSoort").value === "factuur" && $("#docAfboeken").checked,
+    /* Zonder soorten werk in de instellingen sturen we deze niet mee: dan
+       blijft wat er op het document stond gewoon staan. */
+    werksoort: werksoortenNu().length ? docWerksoortNu : undefined,
+    budget: werksoortenNu().length ? (budgetBijSoortNu() ? budgetUitVeld() : "") : undefined,
     /* Helemaal lege regels (het vak dat er standaard staat) laten we weg. */
     regels: docWerk
       .filter(r => String(r.omschrijving || "").trim() || r.artikelId || String(r.prijs || "").trim())
@@ -10985,7 +11624,15 @@ function bouwDocUit(){
   };
 }
 
-$("#docOpslaan").addEventListener("click", async () => {
+$("#docOpslaan").addEventListener("click", () => {
+  const zonder = zonderPrijsTeller();
+  if(!zonder) return docOpslaan();
+  bevestig(vertaal("documenten.opslaan"), vertaal("documenten.zonderPrijsVraag", { aantal: zonder }), () => {
+    docWerk.forEach(r => { if(r.geenPrijs && String(r.prijs ?? "").trim() === "") r.prijs = 0; });
+    docOpslaan();
+  });
+});
+async function docOpslaan(){
   const knop = $("#docOpslaan");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   const id = $("#docId").value;
@@ -11004,7 +11651,7 @@ $("#docOpslaan").addEventListener("click", async () => {
   }finally{
     knop.disabled = false;
   }
-});
+}
 
 $("#docWeg").addEventListener("click", () => {
   const id = $("#docId").value;
@@ -11038,6 +11685,9 @@ function toonDocument(d){
     `<button class="btn${klasse ? " " + klasse : ""}" type="button" data-actie="${actie}">${esc(vertaal(sleutel))}</button>`;
   const acties = [];
   if(d.soort === "offerte"){
+    /* Verlopen: een kopie met nieuw nummer en nieuwe datums, om de prijzen
+       bij te werken. */
+    if(d.verlopen) acties.push(knop("opnieuw", "documenten.opnieuw", "primary"));
     if(docMagBewerken(d)) acties.push(knop("bewerk", "documenten.bewerken"));
     if(d.factuurId) acties.push(knop("naarFactuur", "documenten.openFactuur"));
     else{
@@ -11072,6 +11722,9 @@ function toonDocument(d){
   const concept = d.soort === "factuur" && d.status === "concept";
   $("#dbMail").disabled = concept;
   $("#dbMail").title = concept ? vertaal("documenten.eerstDefinitief") : "";
+  $("#dbPdf").hidden = !(db.inst && db.inst.pdfDelen !== false);
+  $("#dbPdf").disabled = concept;
+  $("#dbPdf").title = concept ? vertaal("documenten.eerstDefinitief") : "";
   $("#dbTip").textContent = concept ? vertaal("documenten.tipConcept") : vertaal("documenten.tipPdf");
   if(!$("#ovDocBekijk").classList.contains("open")) open_("#ovDocBekijk");
 }
@@ -11110,6 +11763,11 @@ $("#dbActies").addEventListener("click", async e => {
       const r = await docActie("status", { status: actie === "afgewezen" ? "afgewezen" : "verzonden" });
       return toonDocument(r.document);
     }
+    if(actie === "opnieuw"){
+      const r = await docActie("opnieuw", {});
+      toast(vertaal("documenten.opnieuwGemaakt", { oud: d.nr, nr: r.document.nr }), "ok", 6000);
+      return openDocEditor("offerte", r.document);
+    }
     if(actie === "maakFactuur"){
       const r = await docActie("factuur", {});
       toast(vertaal("documenten.factuurGemaakt", { nr: d.nr }), "ok", 5000);
@@ -11118,6 +11776,11 @@ $("#dbActies").addEventListener("click", async e => {
     if(actie === "definitief"){
       const tekst = vertaal(d.voorraadAfboeken ? "documenten.definitiefVraagAfboeken" : "documenten.definitiefVraag",
                             { bedrag: euro(d.totaal), klant: d.bedrijfNaam || "—" });
+      /* Bewaarplicht en factuureisen: ontbreken KVK, adres of IBAN, dan
+         waarschuwen — niet tegenhouden. */
+      const leeg = [["bedrijfKvk", "documenten.letKvk"], ["bedrijfAdres", "documenten.letAdres"], ["bedrijfIban", "documenten.letIban"]]
+        .filter(([k]) => !String(db.inst[k] || "").trim()).map(([, v]) => vertaal(v));
+      const letOp = leeg.length ? vertaal("documenten.definitiefLetOp", { velden: leeg.join(", ") }) : "";
       return bevestig(vertaal("documenten.maakDefinitief"), tekst, async () => {
         try{
           const r = await docActie("definitief");
@@ -11125,7 +11788,7 @@ $("#dbActies").addEventListener("click", async e => {
           toonDocument(r.document);
           toast(vertaal("documenten.isDefinitief", { nr: r.document.nr }), "ok", 5000);
         }catch(err){ meldFout(err); }
-      });
+      }, letOp);
     }
     if(actie === "betaald" || actie === "onbetaald"){
       const r = await docActie("betaald", undefined, actie === "betaald" ? "POST" : "DELETE");
@@ -11155,6 +11818,9 @@ function docHtml(d){
   const L = k => vertaal("documenten.a4." + k);
   const factuurAchtig = d.soort !== "offerte";
   const metKorting = d.regels.some(r => Number(r.korting));
+  /* Onder de KOR staat er geen btw op: geen kolom, geen btw-regels. */
+  const kor = !!d.kor;
+  const inbegrepen = r => Number(r.prijs) === 0;
   const titel = vertaal("documenten.a4.titel_" + d.soort);
 
   const eigenRegels = [i.bedrijfAdres, [i.bedrijfTelefoon, i.bedrijfEmail].filter(Boolean).join(" · ")]
@@ -11172,14 +11838,15 @@ function docHtml(d){
   const regels = d.regels.map(r => `<tr>
       <td>${esc(r.omschrijving)}${r.sku ? `<div class="sku">${esc(r.sku)}</div>` : ""}</td>
       <td class="num">${esc(getalLos(r.aantal))}${r.eenheid ? " " + esc(r.eenheid) : ""}</td>
-      <td class="num">${esc(euro(r.prijs))}</td>
+      <td class="num">${esc(inbegrepen(r) ? L("inbegrepen") : euro(r.prijs))}</td>
       ${metKorting ? `<td class="num">${Number(r.korting) ? esc(getalLos(r.korting)) + "%" : ""}</td>` : ""}
-      <td class="num">${esc(r.btw)}%</td>
-      <td class="num">${esc(euro(r.regel))}</td>
+      ${kor ? "" : `<td class="num">${esc(r.btw)}%</td>`}
+      <td class="num">${esc(inbegrepen(r) ? L("inbegrepen") : euro(r.regel))}</td>
     </tr>`).join("");
 
   const s = d.btwRegels && d.btwRegels.length ? d : Object.assign({}, d, docSommen(d.regels));
-  const sommen = `
+  const sommen = kor ? `
+    <div class="tot"><span>${esc(L("totaal"))}</span><span>${esc(euro(d.totaal))}</span></div>` : `
     <div class="dim"><span>${esc(L("subtotaal"))}</span><span>${esc(euro(d.subtotaal))}</span></div>
     ${(s.btwRegels || []).map(b => `<div class="dim"><span>${esc(vertaal("documenten.btwOver",
         { tarief: b.tarief, bedrag: euro(b.grondslag) }))}</span><span>${esc(euro(b.btw))}</span></div>`).join("")}
@@ -11237,12 +11904,13 @@ function docHtml(d){
       <thead><tr>
         <th scope="col">${esc(L("omschrijving"))}</th><th scope="col" class="num">${esc(L("aantal"))}</th><th scope="col" class="num">${esc(L("prijs"))}</th>
         ${metKorting ? `<th scope="col" class="num">${esc(L("korting"))}</th>` : ""}
-        <th scope="col" class="num">${esc(L("btw"))}</th><th scope="col" class="num">${esc(L("bedrag"))}</th>
+        ${kor ? "" : `<th scope="col" class="num">${esc(L("btw"))}</th>`}<th scope="col" class="num">${esc(L("bedrag"))}</th>
       </tr></thead>
       <tbody>${regels || `<tr><td colspan="6" class="d-dim">${esc(L("geenRegels"))}</td></tr>`}</tbody>
     </table>
     <div class="d-sommen">${sommen}</div>
     ${d.opmerking ? `<div class="d-tekst">${esc(d.opmerking)}</div>` : ""}
+    ${kor && factuurAchtig ? `<div class="d-kor">${esc(vertaal("documenten.korTekst"))}</div>` : ""}
     ${betaal ? `<div class="d-betaal">${esc(betaal)}</div>` : ""}
     ${voet ? `<div class="d-tekst d-dim">${esc(voet)}</div>` : ""}
     <div class="d-voet">${onderregel}</div>
@@ -11266,6 +11934,306 @@ function drukDocAf(d){
   setTimeout(() => { window.print(); setTimeout(opruimen, 1500); }, 60);
 }
 $("#dbPrint").addEventListener("click", () => { if(docInBeeld) drukDocAf(docInBeeld); });
+
+/* ---------------- PDF delen ----------------
+   Een rustige PDF op wit, gemaakt met jsPDF (meegeleverd in deze map, net als
+   de scanbibliotheek; pas geladen als je hem nodig hebt). Gewone Helvetica,
+   geen eigen lettertypen. Wat erop staat: wat je koopt, de prijs per regel
+   (of "inbegrepen"), het totaal, en bij een offerte de geldigheid; bij een
+   factuur de datums en de betaalinstructie. Het budget staat er nooit op.
+
+   Het logo komt uit de instelling van de bon en wordt nooit getekend of
+   vervormd: alleen in verhouding verkleind. Een logo voor een donkere
+   achtergrond kan op een zwarte balk (instelling "Logo op zwarte balk").
+
+   Delen gaat met de deelknop van de telefoon (navigator.share met het
+   bestand). Lukt dat niet — op de pc, of omdat de browser het niet toestaat
+   (delen kan alleen via https of op de computer zelf) — dan wordt de PDF
+   gedownload. */
+function laadJsPdf(){
+  if(window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((klaar, mis) => {
+    const el = document.createElement("script");
+    el.src = "jspdf.umd.min.js";
+    el.onload = () => window.jspdf && window.jspdf.jsPDF ? klaar(window.jspdf.jsPDF) : mis(new Error(vertaal("documenten.pdfFout")));
+    el.onerror = () => mis(new Error(vertaal("documenten.pdfFout")));
+    document.head.appendChild(el);
+  });
+}
+
+/* Het logo inlezen zoals het is. PNG en JPEG gaan ongewijzigd mee; een ander
+   formaat (webp, svg, gif) wordt op ware grootte naar PNG omgezet, omdat de
+   PDF dat niet kent. Breedte en hoogte komen uit het bestand zelf. */
+function laadPdfLogo(dataUri){
+  if(!dataUri) return Promise.resolve(null);
+  return new Promise(klaar => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if(!w || !h) return klaar(null);
+      const m = /^data:image\/(png|jpeg|jpg);/i.exec(dataUri);
+      if(m) return klaar({ data: dataUri, formaat: m[1].toLowerCase() === "png" ? "PNG" : "JPEG", w, h });
+      try{
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        klaar({ data: c.toDataURL("image/png"), formaat: "PNG", w, h });
+      }catch(e){ klaar(null); }
+    };
+    img.onerror = () => klaar(null);
+    img.src = dataUri;
+  });
+}
+
+/* Tekens die de standaardletter van een PDF niet kent, omzetten. */
+function pdfTekst(t){
+  return String(t === undefined || t === null ? "" : t)
+    .replace(/[    ]/g, " ")
+    .replace(/−/g, "-")
+    .replace(/[​-‍﻿]/g, "");
+}
+
+function hexNaarRgb(hex, std){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if(!m) return std;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function docPdfNaam(d){
+  const i = db.inst || {};
+  const soort = docSoortNaam(d.soort);
+  return [i.bedrijf || "Stakkx", soort, d.nr || vertaal("documenten.concept")].join(" ")
+    .replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() + ".pdf";
+}
+
+async function maakDocPdf(d){
+  const JsPdf = await laadJsPdf();
+  const i = db.inst || {};
+  const L = k => vertaal("documenten.a4." + k);
+  const pdf = new JsPdf({ unit: "mm", format: "a4", compress: true });
+  const B = 210, H = 297, M = 16, R = B - M;
+  const kor = !!d.kor;
+  const factuurAchtig = d.soort !== "offerte";
+  const accent = hexNaarRgb(i.accent, [31, 95, 168]);
+  const grijs = [102, 102, 102], donker = [26, 26, 26];
+  const logo = await laadPdfLogo(i.bonLogo || "");
+  const balk = !!i.logoZwarteBalk;
+  const T = s => pdfTekst(s);
+  const kleur = c => pdf.setTextColor(c[0], c[1], c[2]);
+  const letter = (grootte, vet) => { pdf.setFont("helvetica", vet ? "bold" : "normal"); pdf.setFontSize(grootte); };
+  const regel = pt => pt * 0.42;   // regelhoogte in mm bij een lettergrootte
+
+  /* Kop: logo (of naam) en de soort document. */
+  let y;
+  const titel = T(vertaal("documenten.a4.titel_" + d.soort));
+  const zetLogo = (x, top, maxB, maxH) => {
+    const f = Math.min(maxB / logo.w, maxH / logo.h);
+    const w = logo.w * f, h = logo.h * f;
+    pdf.addImage(logo.data, logo.formaat, x, top + (maxH - h) / 2, w, h);
+    return w;
+  };
+  if(balk){
+    const hoogte = 30;
+    pdf.setFillColor(10, 10, 12);
+    pdf.rect(0, 0, B, hoogte, "F");
+    if(logo) zetLogo(M, 6, 90, hoogte - 12);
+    else{ letter(16, true); kleur([255, 255, 255]); pdf.text(T(i.bedrijf || "Stakkx"), M, hoogte / 2 + 2); }
+    letter(18, true); kleur([255, 255, 255]);
+    pdf.text(titel, R, hoogte / 2 + 2.5, { align: "right" });
+    y = hoogte + 10;
+  }else{
+    y = M;
+    if(logo){ zetLogo(M, y, 70, 18); y += 22; }
+    letter(18, true); kleur(accent);
+    pdf.text(titel, R, M + 7, { align: "right" });
+  }
+
+  /* Eigen gegevens links, nummer en datums rechts. */
+  const eigenTop = y;
+  letter(11, true); kleur(donker);
+  pdf.text(T(i.bedrijf || "Stakkx"), M, y + 4); y += 4 + regel(11) + 0.5;
+  letter(8.5, false); kleur(grijs);
+  for(const r of [i.bedrijfAdres, [i.bedrijfTelefoon, i.bedrijfEmail].filter(Boolean).join("  ·  ")].filter(Boolean)){
+    pdf.text(T(r), M, y + 3); y += regel(8.5) + 1;
+  }
+  const meta = [
+    [L("nummer"), d.nr || L("nogGeenNummer")],
+    [d.soort === "factuur" ? L("factuurdatum") : L("datum"), dagLang(d.datum)],
+    d.soort === "offerte" ? [L("geldigTot"), dagLang(d.vervaldatum)]
+      : d.soort === "factuur" ? [L("vervaldatum"), dagLang(d.vervaldatum)] : null,
+    d.referentie ? [L("referentie"), d.referentie] : null
+  ].filter(Boolean);
+  let ym = eigenTop;
+  for(const [k, v] of meta){
+    letter(8.5, false); kleur(grijs);
+    pdf.text(T(k), R - 48, ym + 4, { align: "right" });
+    letter(9, true); kleur(donker);
+    const stukken = pdf.splitTextToSize(T(v), 46);
+    pdf.text(stukken, R, ym + 4, { align: "right" });
+    ym += regel(9) * stukken.length + 1.6;
+  }
+  y = Math.max(y, ym) + 6;
+
+  /* Voor wie. */
+  letter(7.5, true); kleur([119, 119, 119]);
+  pdf.text(T(L(factuurAchtig ? "aan" : "voor")).toUpperCase(), M, y); y += 4.6;
+  letter(11, true); kleur(donker);
+  pdf.text(T(d.bedrijfNaam || "—"), M, y); y += regel(11) + 0.8;
+  letter(9.5, false);
+  const klantRegels = [
+    d.bedrijfContact ? vertaal("documenten.a4.tav", { naam: d.bedrijfContact }) : "",
+    ...String(d.bedrijfAdres || "").split(/\s*,\s*/).filter(Boolean),
+    d.bedrijfKvk ? vertaal("bedrijf.kvkKort", { nummer: d.bedrijfKvk }) : "",
+    d.bedrijfBtw ? vertaal("bedrijf.btwKort", { nummer: d.bedrijfBtw }) : ""
+  ].filter(Boolean);
+  for(const r of klantRegels){ pdf.text(T(r), M, y); y += regel(9.5) + 0.8; }
+  y += 6;
+
+  /* De regels: wat je koopt en wat het kost. */
+  const kol = kor
+    ? { aantal: 130, prijs: 160, bedrag: R }
+    : { aantal: 118, prijs: 146, btw: 162, bedrag: R };
+  const omsBreed = kol.aantal - 16 - M;
+  const kopRegels = () => {
+    letter(7.5, true); kleur(grijs);
+    pdf.text(T(L("omschrijving")).toUpperCase(), M, y);
+    pdf.text(T(L("aantal")).toUpperCase(), kol.aantal, y, { align: "right" });
+    pdf.text(T(L("prijs")).toUpperCase(), kol.prijs, y, { align: "right" });
+    if(!kor) pdf.text(T(L("btw")).toUpperCase(), kol.btw, y, { align: "right" });
+    pdf.text(T(L("bedrag")).toUpperCase(), kol.bedrag, y, { align: "right" });
+    y += 2;
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(M, y, R, y);
+    y += 5;
+  };
+  const nieuweBladzijde = () => { pdf.addPage(); y = 20; kopRegels(); };
+  kopRegels();
+  for(const r of d.regels){
+    letter(9.5, false);
+    const stukken = pdf.splitTextToSize(T(r.omschrijving), omsBreed);
+    const hoog = stukken.length * regel(9.5) + 1.2;
+    if(y + hoog > H - 30) nieuweBladzijde();
+    letter(9.5, false); kleur(donker);
+    pdf.text(stukken, M, y);
+    const inbegrepen = Number(r.prijs) === 0;
+    pdf.text(T(getalLos(r.aantal) + (r.eenheid ? " " + r.eenheid : "")), kol.aantal, y, { align: "right" });
+    if(inbegrepen) kleur(grijs);
+    pdf.text(T(inbegrepen ? L("inbegrepen") : euro(r.prijs)), kol.prijs, y, { align: "right" });
+    kleur(donker);
+    if(!kor) pdf.text(T(r.btw + "%"), kol.btw, y, { align: "right" });
+    if(inbegrepen) kleur(grijs);
+    pdf.text(T(inbegrepen ? L("inbegrepen") : euro(r.regel)), kol.bedrag, y, { align: "right" });
+    y += hoog;
+    pdf.setDrawColor(227, 227, 227); pdf.setLineWidth(0.2); pdf.line(M, y - 3.2, R, y - 3.2);
+    y += 1.6;
+  }
+
+  /* Totaal. */
+  if(y > H - 60) { pdf.addPage(); y = 20; }
+  y += 2;
+  const somLinks = 118;
+  const som = (k, v, vet) => {
+    letter(vet ? 11.5 : 9.5, !!vet); kleur(vet ? donker : grijs);
+    pdf.text(T(k), somLinks, y); pdf.text(T(v), R, y, { align: "right" }); y += vet ? 6 : 5;
+  };
+  if(!kor){
+    som(L("subtotaal"), euro(d.subtotaal));
+    for(const b of (d.btwRegels || [])) som(vertaal("documenten.btwOver", { tarief: b.tarief, bedrag: euro(b.grondslag) }), euro(b.btw));
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(somLinks, y - 3.4, R, y - 3.4); y += 1.5;
+  }else{
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(somLinks, y - 3.4, R, y - 3.4); y += 1.5;
+  }
+  som(L("totaal"), euro(d.totaal), true);
+  y += 2;
+
+  /* Teksten: KOR, opmerking, geldigheid of betaling, voettekst. */
+  /* Een tekstblok; met kader een lichtgrijs vlak met gelijke ruimte rondom.
+     y is hier de bovenkant van het blok. */
+  const blok = (tekst, { vet, kader, kleurTekst } = {}) => {
+    if(!tekst) return;
+    letter(9.5, !!vet);
+    const pad = kader ? 3.5 : 0;
+    const stukken = pdf.splitTextToSize(T(tekst), R - M - 2 * pad);
+    const lh = regel(9.5), kap = 2.6, staart = 0.9;
+    const hoog = 2 * pad + kap + (stukken.length - 1) * lh + staart;
+    if(y + hoog > H - 22){ pdf.addPage(); y = 20; }
+    if(kader){
+      pdf.setFillColor(244, 246, 248);
+      pdf.roundedRect(M, y, R - M, hoog, 2, 2, "F");
+    }
+    kleur(kleurTekst || donker);
+    pdf.text(stukken, M + pad, y + pad + kap);
+    y += hoog + 5;
+  };
+  if(kor && factuurAchtig) blok(vertaal("documenten.korTekst"), { vet: true });
+  blok(d.opmerking);
+  let betaal = "";
+  if(d.soort === "factuur" && ["concept", "open"].includes(d.status) && d.totaal > 0){
+    betaal = vertaal(i.bedrijfIban ? "documenten.a4.betaalMetIban" : "documenten.a4.betaalZonderIban", {
+      bedrag: euro(d.totaal), datum: dagLang(d.vervaldatum), iban: i.bedrijfIban || "",
+      naam: i.bedrijf || "", nr: d.nr || L("hetNummer") });
+  }else if(d.soort === "factuur" && d.status === "betaald"){
+    betaal = vertaal("documenten.a4.isBetaald", { datum: d.betaaldTijd ? dagLang(d.betaaldTijd.slice(0, 10)) : "" });
+  }else if(d.soort === "creditnota"){
+    const bron = docLijst.find(x => x.id === d.creditVan);
+    betaal = vertaal("documenten.a4.creditUitleg", { nr: bron ? bron.nr : "", bedrag: euro(Math.abs(d.totaal)) });
+  }else if(d.soort === "offerte"){
+    betaal = vertaal("documenten.a4.offerteGeldig", { datum: dagLang(d.vervaldatum) });
+  }
+  blok(betaal, { kader: true });
+  blok(d.soort === "offerte" ? i.offerteVoet : i.factuurVoet, { kleurTekst: grijs });
+
+  /* Voetregel op elke bladzijde. */
+  const onder = [i.bedrijf, i.bedrijfKvk ? vertaal("bedrijf.kvkKort", { nummer: i.bedrijfKvk }) : "",
+                 i.bedrijfBtw ? vertaal("bedrijf.btwKort", { nummer: i.bedrijfBtw }) : "",
+                 i.bedrijfIban ? "IBAN " + i.bedrijfIban : ""].filter(Boolean).join("  ·  ");
+  const n = pdf.getNumberOfPages();
+  for(let p = 1; p <= n; p++){
+    pdf.setPage(p);
+    pdf.setDrawColor(221, 221, 221); pdf.setLineWidth(0.2); pdf.line(M, H - 14, R, H - 14);
+    letter(7.5, false); kleur(grijs);
+    pdf.text(pdf.splitTextToSize(T(onder), R - M - 20), B / 2, H - 9.5, { align: "center" });
+    if(n > 1) pdf.text(T(p + " / " + n), R, H - 9.5, { align: "right" });
+  }
+  pdf.setProperties({ title: T(docNaam(d)), creator: "Stakkx" });
+  return pdf;
+}
+
+async function deelDocPdf(d){
+  const knop = $("#dbPdf");
+  knop.disabled = true;
+  try{
+    const pdf = await maakDocPdf(d);
+    const naam = docPdfNaam(d);
+    const blob = pdf.output("blob");
+    const bestand = typeof File === "function" ? new File([blob], naam, { type: "application/pdf" }) : null;
+    let gedeeld = false;
+    if(bestand && navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })){
+      try{
+        await navigator.share({ files: [bestand], title: docNaam(d) });
+        gedeeld = true;
+      }catch(e){
+        /* Zelf geannuleerd: niets doen. Anders gewoon downloaden. */
+        if(e && e.name === "AbortError") return;
+      }
+    }
+    if(gedeeld){
+      try{ const r = await docActie("verzonden", {}); toonDocument(r.document); }catch(e){}
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = naam;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(vertaal("documenten.pdfGedownload", { naam }), "ok", 5000);
+  }catch(e){
+    meldFout(e);
+  }finally{
+    knop.disabled = false;
+  }
+}
+$("#dbPdf").addEventListener("click", () => { if(docInBeeld) deelDocPdf(docInBeeld); });
 
 /* Mailen: het mailprogramma openen met de klant, een onderwerp en een
    nette tekst. Daarna onthouden we dat het document verstuurd is. */

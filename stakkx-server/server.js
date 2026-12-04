@@ -395,6 +395,9 @@ async function route(req, res, url){
 
   /* --- app zelf: het scherm mag geladen worden, daarin staat het inlogscherm --- */
   if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
+  /* De aparte v2 bestaat niet meer: oude snelkoppelingen naar Stakkx-v2.html
+     (bv. een achtergebleven start-v2.bat) komen gewoon op het scherm uit. */
+  if(p === "/Stakkx-v2.html"){ res.writeHead(302, { Location: "/" }); return res.end(); }
   if(!p.startsWith("/api/") && p !== "/bestellijst") return bestand(res, p.slice(1));
 
   /* Third-party services komen hier binnen met een eigen sleutel, niet met
