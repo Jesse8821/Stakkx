@@ -69,12 +69,15 @@ const STD_INST = {
   /* Kleineondernemersregeling: geen btw op nieuwe documenten, en de
      vrijstellingstekst op elke factuur en creditnota. */
   btwKor: false,
-  /* Extra's voor wie pc's bouwt en repareert (RigRevival): soort werk,
-     PCPartPicker plakken, vaste regels, budget en "PDF delen". */
-  rigFuncties: false,
+  /* Soorten werk die je zelf instelt (bv. Build, Dienst, Reparatie). Op een
+     offerte kies je er één; per soort kies je of er een budgetvak bij hoort.
+     { id, naam, budget } */
+  werksoorten: [],
   /* Vaste regels die je met één tik op een offerte zet:
-     { omschrijving, prijs, btw, voor: "build" | "dienst" | "beide" } */
+     { omschrijving, prijs, btw, voor: "" (alle soorten) of het id van een soort } */
   vasteRegels: [],
+  pdfDelen: true,          // knop "PDF delen" bij een document
+  pcppPlakken: false,      // vak om een PCPartPicker-lijst te plakken
   logoZwarteBalk: false    // logo op een donkere balk bovenaan de PDF
 };
 
@@ -1854,7 +1857,9 @@ function zonderBtwBijKor(regels, kor){
 }
 
 /* Soort werk (build of dienst) en het budget van de klant. */
-function werksoortVan(w){ return w === "build" || w === "dienst" ? w : ""; }
+/* Het id van een soort werk. Een soort die later uit de instellingen gaat,
+   blijft op een oude offerte gewoon staan. */
+function werksoortVan(w){ const s = tekst(w).trim().toLowerCase(); return WERKSOORT_ID.test(s) ? s : ""; }
 function budgetVan(waarde){
   const b = getalStrikt(waarde, "budget", "Het budget", { min: 0, max: 10000000, leegIs: null });
   return b === null ? null : b;
@@ -2827,6 +2832,18 @@ async function inst(){
      Er was geen scherm om dit bewust op exact die tekst te zetten, dus dit
      rechtzetten is veilig. */
   if(w.bonAangeslagenLabel === "Aangeslagen door") w.bonAangeslagenLabel = STD_INST.bonAangeslagenLabel;
+  /* Een tussenversie had één schakelaar "RigRevival-functies" met vaste
+     soorten Build en Dienst. Stond die aan, dan worden dat nu twee gewone
+     soorten werk (Build met budget) en staat het plakvak aan. */
+  if(opgeslagen && Object.prototype.hasOwnProperty.call(opgeslagen, "rigFuncties")){
+    if(opgeslagen.rigFuncties && !Object.prototype.hasOwnProperty.call(opgeslagen, "werksoorten")){
+      w.werksoorten = [{ id: "build", naam: "Build", budget: true }, { id: "dienst", naam: "Dienst", budget: false }];
+      if(!Object.prototype.hasOwnProperty.call(opgeslagen, "pcppPlakken")) w.pcppPlakken = true;
+    }
+    delete w.rigFuncties;
+  }
+  w.werksoorten = werksoortenVan(w.werksoorten);
+  w.vasteRegels = vasteRegelsVan(w.vasteRegels, w.werksoorten);
   return w;
 }
 
@@ -2860,11 +2877,44 @@ function bonLogoData(v, huidig){
 /* De lijst met vaste regels uit de instellingen. Lezen is mild (een oude of
    kapotte waarde wordt gewoon leeg), opslaan is streng met een duidelijke
    melding. */
-const VASTE_REGEL_VOOR = ["build", "dienst", "beide"];
-function vasteRegelsVan(lijst){
-  try{ return vasteRegelsStrikt(lijst); }catch(e){ return []; }
+/* Soorten werk: zelf te kiezen namen. Het id blijft gelijk als je de naam
+   later verandert, zodat oude offertes en vaste regels erbij blijven horen. */
+const WERKSOORT_ID = /^[a-z0-9-]{1,40}$/;
+function werksoortenVan(lijst){
+  try{ return werksoortenStrikt(lijst); }catch(e){ return []; }
 }
-function vasteRegelsStrikt(lijst){
+function werksoortenStrikt(lijst){
+  if(lijst === null || lijst === undefined || lijst === "") return [];
+  if(!Array.isArray(lijst)) throw new Fout("De soorten werk moeten een lijst zijn.", 400, "werksoorten");
+  if(lijst.length > 20) throw new Fout("Hoogstens 20 soorten werk.", 400, "werksoorten");
+  const ids = new Set(), namen = new Set();
+  return lijst.map((w, i) => {
+    const naam = tekstStrikt(w && w.naam, "werksoorten", `de naam van soort ${i + 1}`, 40, true);
+    if(namen.has(naam.toLowerCase())) throw new Fout(`De soort "${naam}" staat er twee keer in.`, 400, "werksoorten");
+    namen.add(naam.toLowerCase());
+    let id = tekst(w.id).trim().toLowerCase();
+    if(!WERKSOORT_ID.test(id) || ids.has(id)){
+      const basis = naam.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "soort";
+      id = basis; let n = 2;
+      while(ids.has(id)) id = `${basis}-${n++}`;
+    }
+    ids.add(id);
+    return { id, naam, budget: !!w.budget };
+  });
+}
+
+/* Vaste regels horen bij alle soorten ("") of bij één soort. Is die soort
+   weg, dan geldt de regel weer voor alle soorten. */
+function vasteRegelVoor(voor, werksoorten){
+  const v = tekst(voor).trim().toLowerCase();
+  if(!v || v === "beide") return "";
+  return (werksoorten || []).some(w => w.id === v) ? v : "";
+}
+function vasteRegelsVan(lijst, werksoorten){
+  try{ return vasteRegelsStrikt(lijst, werksoorten); }catch(e){ return []; }
+}
+function vasteRegelsStrikt(lijst, werksoorten){
   if(lijst === null || lijst === undefined || lijst === "") return [];
   if(!Array.isArray(lijst)) throw new Fout("De vaste regels moeten een lijst zijn.", 400, "vasteRegels");
   if(lijst.length > 40) throw new Fout("Hoogstens 40 vaste regels.", 400, "vasteRegels");
@@ -2873,13 +2923,13 @@ function vasteRegelsStrikt(lijst){
     const omschrijving = tekstStrikt(r && r.omschrijving, "vasteRegels", `de omschrijving van vaste regel ${nr}`, 300, true);
     const prijs = getalStrikt(r.prijs, "vasteRegels", `De prijs van vaste regel ${nr}`,
                               { min: -10000000, max: 10000000, leegIs: 0 });
-    return { omschrijving, prijs, btw: btwVan(r.btw),
-             voor: VASTE_REGEL_VOOR.includes(r.voor) ? r.voor : "beide" };
+    return { omschrijving, prijs, btw: btwVan(r.btw), voor: vasteRegelVoor(r.voor, werksoorten) };
   });
 }
 
 async function zetInst(v){
   const huidig = await inst();
+  const werksoorten = v.werksoorten === undefined ? huidig.werksoorten : werksoortenStrikt(v.werksoorten);
   const w = {
     bedrijf:    tekst(v.bedrijf).trim()    || STD_INST.bedrijf,
     ondertitel: v.ondertitel === undefined ? huidig.ondertitel : tekst(v.ondertitel).trim(),
@@ -2924,9 +2974,12 @@ async function zetInst(v){
     factuurVoet: v.factuurVoet === undefined ? (huidig.factuurVoet || "") : tekst(v.factuurVoet).trim().slice(0, 600),
     offerteVoet: v.offerteVoet === undefined ? (huidig.offerteVoet || "") : tekst(v.offerteVoet).trim().slice(0, 600),
     btwKor:         v.btwKor === undefined ? !!huidig.btwKor : !!v.btwKor,
-    rigFuncties:    v.rigFuncties === undefined ? !!huidig.rigFuncties : !!v.rigFuncties,
     logoZwarteBalk: v.logoZwarteBalk === undefined ? !!huidig.logoZwarteBalk : !!v.logoZwarteBalk,
-    vasteRegels:    v.vasteRegels === undefined ? vasteRegelsVan(huidig.vasteRegels) : vasteRegelsStrikt(v.vasteRegels)
+    pdfDelen:       v.pdfDelen === undefined ? huidig.pdfDelen !== false : !!v.pdfDelen,
+    pcppPlakken:    v.pcppPlakken === undefined ? !!huidig.pcppPlakken : !!v.pcppPlakken,
+    werksoorten,
+    vasteRegels:    v.vasteRegels === undefined ? vasteRegelsVan(huidig.vasteRegels, werksoorten)
+                                                : vasteRegelsStrikt(v.vasteRegels, werksoorten)
   };
   return transactie(async () => { zetMeta("inst", JSON.stringify(w)); bumpVersie(); return w; });
 }

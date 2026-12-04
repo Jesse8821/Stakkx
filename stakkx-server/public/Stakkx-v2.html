@@ -1110,6 +1110,7 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
   padding:8px 14px;cursor:pointer;min-height:36px}
 .doc-tabs button+button{border-left:1px solid var(--border)}
 .doc-tabs button[aria-pressed="true"]{background:var(--accent-dim);color:var(--accent-tekst);font-weight:650}
+.doc-tabs[hidden]{display:none}
 .pill.concept{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border)}
 .pill.info{background:var(--accent-dim);color:var(--accent-tekst)}
 .doc-soort{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text-dim)}
@@ -1122,10 +1123,16 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 #ovBedrijf.particulier .bedr-zakelijk{display:none}
 .inst-extra{border:1px solid var(--border);border-radius:var(--radius-s);padding:12px 14px;margin-bottom:16px}
 .inst-extra .hint{margin:4px 0 0 26px}
-.vr-rij{display:grid;grid-template-columns:1fr 92px 74px 104px 36px;gap:6px;align-items:center;margin-bottom:6px}
-.vr-rij .weg{background:none;border:0;color:var(--text-dim);cursor:pointer;min-height:36px}
+.vr-rij{display:grid;grid-template-columns:minmax(0,1fr) 92px 74px 104px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.vr-rij .weg,.ws-rij .weg{background:none;border:0;color:var(--text-dim);cursor:pointer;min-height:36px}
+#vasteRegelsLijst.zonder-soort .vr-rij{grid-template-columns:minmax(0,1fr) 92px 74px 36px}
+#vasteRegelsLijst.zonder-soort [data-vr="voor"]{display:none}
+.ws-rij{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;gap:6px 12px;align-items:center;margin-bottom:6px}
+.ws-rij .vinkje{margin:0;white-space:nowrap}
+.vr-rij>*,.ws-rij>*{min-width:0}
+#werksoortenVak{margin-bottom:10px}
 @media (max-width:640px){
-  .vr-rij{grid-template-columns:1fr 1fr 1fr 36px}
+  .vr-rij{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 36px}
   .vr-rij [data-vr="omschrijving"]{grid-column:1 / -1}
 }
 .doc-vast{display:flex;flex-wrap:wrap;gap:6px}
@@ -2400,14 +2407,22 @@ tbody td{padding:13px 12px}
           Komt op je offertes en facturen te staan, en op een kassabon met een bedrijf eraan gekoppeld.
         </p>
         <div class="inst-extra" style="max-width:640px">
-          <label class="vinkje"><input type="checkbox" id="setRigFuncties"> <strong data-i18n="instellingen.rigFuncties">RigRevival-functies</strong></label>
-          <div class="hint" data-i18n="instellingen.rigFunctiesHint">Extra's voor wie pc's bouwt en repareert: Build of Dienst, een PCPartPicker-lijst plakken, vaste regels met één tik, een budgetmelding en "PDF delen".</div>
-          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
+          <label class="vinkje"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
           <div class="hint" data-i18n="instellingen.btwKorHint">Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.</div>
           <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setLogoZwarteBalk"> <strong data-i18n="instellingen.logoZwarteBalk">Logo op zwarte balk</strong></label>
           <div class="hint" data-i18n="instellingen.logoZwarteBalkHint">Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon).</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setPdfDelen"> <strong data-i18n="instellingen.pdfDelen">Knop "PDF delen"</strong></label>
+          <div class="hint" data-i18n="instellingen.pdfDelenHint">Bij een offerte, factuur of creditnota een knop om een PDF te maken en te delen (bijvoorbeeld via WhatsApp of mail).</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setPcppPlakken"> <strong data-i18n="instellingen.pcppPlakken">PCPartPicker-lijst plakken</strong></label>
+          <div class="hint" data-i18n="instellingen.pcppPlakkenHint">Een vak in de offerte waar je een lijst uit PCPartPicker plakt. Elk onderdeel wordt een regel met prijs, zonder winkelnaam.</div>
         </div>
-        <div id="vasteRegelsVak" style="max-width:640px;display:none">
+        <div id="werksoortenVak" style="max-width:640px">
+          <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.werksoorten">Soorten werk</span></div>
+          <p class="hint" style="margin:0 0 10px" data-i18n="instellingen.werksoortenUitleg">Bijvoorbeeld Build, Dienst of Reparatie. Op een offerte kies je de soort, en vaste regels kun je aan een soort koppelen. Vink "Budget" aan als je bij die soort het budget van de klant wilt invullen; boven het budget krijg je een melding. Geen soorten nodig? Laat de lijst leeg.</p>
+          <div id="werksoortenLijst"></div>
+          <button class="btn sm" type="button" id="btnWerksoortErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="instellingen.werksoortErbij">Soort toevoegen</span></button>
+        </div>
+        <div id="vasteRegelsVak" style="max-width:640px">
           <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.vasteRegels">Vaste regels</span></div>
           <p class="hint" style="margin:0 0 10px" data-i18n="instellingen.vasteRegelsUitleg">Regels die je met één tik op een offerte zet, bijvoorbeeld een licentie of het bouwen. Een prijs van 0 komt op de offerte als "inbegrepen".</p>
           <div id="vasteRegelsLijst"></div>
@@ -3311,11 +3326,8 @@ tbody td{padding:13px 12px}
     <div class="modal-head"><h3 id="docTitel">Nieuwe factuur</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
     <div class="modal-body">
       <input type="hidden" id="docId"><input type="hidden" id="docSoort">
-      <div class="doc-rig" id="docRig" hidden>
-        <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort">
-          <button type="button" data-werk="build" aria-pressed="true" data-i18n="documenten.voor_build">Build</button>
-          <button type="button" data-werk="dienst" aria-pressed="false" data-i18n="documenten.voor_dienst">Dienst</button>
-        </div>
+      <div class="doc-rig" id="docExtra" hidden>
+        <div class="doc-tabs" role="group" aria-label="Soort werk" data-i18n-label="documenten.werksoort" id="docWerksoort"></div>
         <div class="inp doc-budget-vak" id="docBudgetVak">
           <label for="docBudget" data-i18n="documenten.budget">Budget van de klant</label>
           <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
@@ -10567,7 +10579,10 @@ function vulInstFormulier(){
   $("#setOfferteGeldig").value  = i.offerteGeldig || STD_INST.offerteGeldig;
   $("#setFactuurVoet").value  = i.factuurVoet || "";
   $("#setOfferteVoet").value  = i.offerteVoet || "";
-  $("#setRigFuncties").checked = !!i.rigFuncties;
+  $("#setPdfDelen").checked = i.pdfDelen !== false;
+  $("#setPcppPlakken").checked = !!i.pcppPlakken;
+  werksoortenWerk = (Array.isArray(i.werksoorten) ? i.werksoorten : []).map(w => Object.assign({}, w));
+  tekenWerksoorten();
   $("#setBtwKor").checked = !!i.btwKor;
   $("#setLogoZwarteBalk").checked = !!i.logoZwarteBalk;
   vasteRegelsWerk = (Array.isArray(i.vasteRegels) ? i.vasteRegels : []).map(r => Object.assign({}, r));
@@ -10760,7 +10775,11 @@ function bouwInstUit(){
     offerteGeldig:  $("#setOfferteGeldig").value,
     factuurVoet:  $("#setFactuurVoet").value.trim(),
     offerteVoet:  $("#setOfferteVoet").value.trim(),
-    rigFuncties:  $("#setRigFuncties").checked,
+    pdfDelen:     $("#setPdfDelen").checked,
+    pcppPlakken:  $("#setPcppPlakken").checked,
+    /* Een soort zonder naam is nog in de maak: niet meesturen. */
+    werksoorten:  werksoortenWerk.filter(w => String(w.naam || "").trim())
+      .map(w => ({ id: w.id, naam: String(w.naam).trim(), budget: !!w.budget })),
     btwKor:       $("#setBtwKor").checked,
     logoZwarteBalk: $("#setLogoZwarteBalk").checked,
     /* Een regel zonder omschrijving is nog in de maak: niet meesturen. */
@@ -10815,7 +10834,7 @@ const INST_AUTO_INPUT_VELDEN = [
   "#setFactuurVoet","#setOfferteVoet"
 ];
 const INST_AUTO_CHANGE_VELDEN = [
-  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setRigFuncties","#setBtwKor","#setLogoZwarteBalk",
+  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setPdfDelen","#setPcppPlakken","#setBtwKor","#setLogoZwarteBalk",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
 INST_AUTO_INPUT_VELDEN.forEach(s => $(s).addEventListener("input", planInstAutoOpslaan));
@@ -10836,12 +10855,60 @@ $("#btnInstReset").addEventListener("click", () => {
     });
 });
 
+/* ---- Soorten werk: een lijstje in de instellingen ---- */
+let werksoortenWerk = [];
+function nieuwWerksoortId(){
+  let id;
+  do{ id = "s" + Math.random().toString(36).slice(2, 8); }while(werksoortenWerk.some(w => w.id === id));
+  return id;
+}
+function tekenWerksoorten(){
+  $("#werksoortenLijst").innerHTML = werksoortenWerk.map((w, i) => `
+    <div class="ws-rij" data-i="${i}">
+      <input class="field" data-ws="naam" maxlength="40" value="${esc(w.naam || "")}"
+             placeholder="${esc(vertaal("instellingen.werksoortNaam"))}" aria-label="${esc(vertaal("instellingen.werksoortNaam"))}">
+      <label class="vinkje"><input type="checkbox" data-ws="budget"${w.budget ? " checked" : ""}> <span>${esc(vertaal("instellingen.werksoortBudget"))}</span></label>
+      <button type="button" class="weg" data-ws-weg title="${esc(vertaal("instellingen.werksoortWeg"))}"
+              aria-label="${esc(vertaal("instellingen.werksoortWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>`).join("");
+  tekenVasteRegels();
+}
+$("#werksoortenLijst").addEventListener("input", e => {
+  const vak = e.target.closest('[data-ws="naam"]'), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  werksoortenWerk[Number(rij.dataset.i)].naam = vak.value;
+  tekenVasteRegels();
+  planInstAutoOpslaan();
+});
+$("#werksoortenLijst").addEventListener("change", e => {
+  const vak = e.target.closest('[data-ws="budget"]'), rij = e.target.closest("[data-i]");
+  if(!vak || !rij) return;
+  werksoortenWerk[Number(rij.dataset.i)].budget = vak.checked;
+  planInstAutoOpslaan();
+});
+$("#werksoortenLijst").addEventListener("click", e => {
+  const rij = e.target.closest("[data-i]");
+  if(!rij || !e.target.closest("[data-ws-weg]")) return;
+  const weg = werksoortenWerk.splice(Number(rij.dataset.i), 1)[0];
+  /* vaste regels van die soort gelden weer voor alle soorten */
+  vasteRegelsWerk.forEach(r => { if(weg && r.voor === weg.id) r.voor = ""; });
+  tekenWerksoorten();
+  planInstAutoOpslaan();
+});
+$("#btnWerksoortErbij").addEventListener("click", () => {
+  werksoortenWerk.push({ id: nieuwWerksoortId(), naam: "", budget: false });
+  tekenWerksoorten();
+  const laatste = $(`#werksoortenLijst [data-i="${werksoortenWerk.length - 1}"] [data-ws="naam"]`);
+  if(laatste) laatste.focus();
+});
+
 /* ---- Vaste regels: een lijstje in de instellingen ---- */
 let vasteRegelsWerk = [];
 function tekenVasteRegels(){
-  $("#vasteRegelsVak").style.display = $("#setRigFuncties").checked ? "" : "none";
-  const voorOpties = v => ["build", "dienst", "beide"].map(x =>
-    `<option value="${x}"${x === v ? " selected" : ""}>${esc(vertaal("documenten.voor_" + x))}</option>`).join("");
+  const soorten = werksoortenWerk.filter(w => String(w.naam || "").trim());
+  const voorOpties = v => [`<option value=""${!v ? " selected" : ""}>${esc(vertaal("instellingen.vasteRegelAlle"))}</option>`]
+    .concat(soorten.map(w => `<option value="${esc(w.id)}"${w.id === v ? " selected" : ""}>${esc(w.naam)}</option>`)).join("");
+  $("#vasteRegelsLijst").classList.toggle("zonder-soort", !soorten.length);
   const btwOpties = t => [21, 9, 0].map(x =>
     `<option value="${x}"${x === Number(t) ? " selected" : ""}>${x}%</option>`).join("");
   $("#vasteRegelsLijst").innerHTML = vasteRegelsWerk.map((r, i) => `
@@ -10851,7 +10918,7 @@ function tekenVasteRegels(){
       <input class="field num" data-vr="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
              placeholder="0,00" aria-label="${esc(vertaal("documenten.prijsExcl"))}">
       <select class="field" data-vr="btw" aria-label="${esc(vertaal("documenten.btw"))}">${btwOpties(r.btw === undefined ? BTW_STD : r.btw)}</select>
-      <select class="field" data-vr="voor" aria-label="${esc(vertaal("instellingen.vasteRegelVoor"))}">${voorOpties(r.voor || "beide")}</select>
+      <select class="field" data-vr="voor" aria-label="${esc(vertaal("instellingen.vasteRegelVoor"))}">${voorOpties(r.voor || "")}</select>
       <button type="button" class="weg" data-vr-weg title="${esc(vertaal("documenten.regelWeg"))}"
               aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>`).join("");
@@ -10876,12 +10943,11 @@ $("#vasteRegelsLijst").addEventListener("click", e => {
   planInstAutoOpslaan();
 });
 $("#btnVasteRegelErbij").addEventListener("click", () => {
-  vasteRegelsWerk.push({ omschrijving: "", prijs: "", btw: $("#setBtwKor").checked ? 0 : BTW_STD, voor: "beide" });
+  vasteRegelsWerk.push({ omschrijving: "", prijs: "", btw: $("#setBtwKor").checked ? 0 : BTW_STD, voor: "" });
   tekenVasteRegels();
   const laatste = $(`#vasteRegelsLijst [data-i="${vasteRegelsWerk.length - 1}"] [data-vr="omschrijving"]`);
   if(laatste) laatste.focus();
 });
-$("#setRigFuncties").addEventListener("change", tekenVasteRegels);
 
 /* ---------------- Instellingen ---------------- */
 function tekenWisSub(){
@@ -11121,19 +11187,33 @@ function legeDocRegel(){
   return { artikelId: null, sku: "", omschrijving: "", aantal: 1, eenheid: "", prijs: "", korting: 0,
            btw: docKorNu ? 0 : BTW_STD };
 }
-const rigAan = () => !!(db.inst && db.inst.rigFuncties);
+/* Soorten werk uit de instellingen, en wat er bij de huidige soort hoort. */
+const werksoortenNu = () => Array.isArray(db.inst && db.inst.werksoorten) ? db.inst.werksoorten : [];
+const pcppAan = () => !!(db.inst && db.inst.pcppPlakken);
 
-/* Soort werk in de editor; bepaalt welke vaste regels als knop verschijnen. */
+/* Soort werk in de editor; bepaalt welke vaste regels als knop verschijnen
+   en of er een budgetvak bij hoort. */
 let docWerksoortNu = "";
+const budgetBijSoortNu = () => werksoortenNu().some(w => w.id === docWerksoortNu && w.budget);
+function tekenDocWerksoortKnoppen(){
+  const soorten = werksoortenNu();
+  $("#docWerksoort").hidden = !soorten.length;
+  $("#docWerksoort").innerHTML = soorten.map(w =>
+    `<button type="button" data-werk="${esc(w.id)}" aria-pressed="false">${esc(w.naam)}</button>`).join("");
+  $("#docExtra").hidden = !soorten.length && !pcppAan();
+  $("#docPcppVak").hidden = !pcppAan();
+}
 function zetDocWerksoort(w){
-  docWerksoortNu = w === "dienst" ? "dienst" : w === "build" ? "build" : "";
+  docWerksoortNu = String(w || "");
   $$("#docWerksoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.werk === docWerksoortNu ? "true" : "false"));
-  $("#docBudgetVak").hidden = docWerksoortNu !== "build";
-  $("#docPcppVak").hidden = docWerksoortNu !== "build";
+  $("#docBudgetVak").hidden = !budgetBijSoortNu();
   tekenDocVast();
   tekenBudgetMelding();
 }
-$$("#docWerksoort button").forEach(b => b.addEventListener("click", () => zetDocWerksoort(b.dataset.werk)));
+$("#docWerksoort").addEventListener("click", e => {
+  const b = e.target.closest("[data-werk]");
+  if(b) zetDocWerksoort(b.dataset.werk);
+});
 
 /* Budget: is het totaal hoger dan wat de klant wil uitgeven, dan zegt een
    rustige melding hoeveel. Alleen in de editor; het budget komt nergens op. */
@@ -11145,7 +11225,7 @@ function budgetUitVeld(){
 function tekenBudgetMelding(){
   const vak = $("#docBudgetMelding");
   const budget = Number(budgetUitVeld() || NaN);
-  if(!rigAan() || docWerksoortNu !== "build" || !Number.isFinite(budget) || budget <= 0){ vak.textContent = ""; return; }
+  if(!budgetBijSoortNu() || !Number.isFinite(budget) || budget <= 0){ vak.textContent = ""; return; }
   const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
   const over = uitCent(naarCent(s.totaal) - naarCent(budget));
   vak.textContent = over > 0 ? vertaal("documenten.bovenBudget", { bedrag: euro(over), budget: euro(budget) }) : "";
@@ -11188,11 +11268,13 @@ $("#docPcppOmzetten").addEventListener("click", () => {
 });
 function vasteRegelsVoorNu(){
   const lijst = Array.isArray(db.inst && db.inst.vasteRegels) ? db.inst.vasteRegels : [];
-  return lijst.filter(r => !docWerksoortNu || r.voor === "beide" || r.voor === docWerksoortNu);
+  const ids = new Set(werksoortenNu().map(w => w.id));
+  /* Geen soort gekozen, of een regel voor alle soorten (of voor een soort
+     die niet meer bestaat): dan staat hij erbij. */
+  return lijst.filter(r => !docWerksoortNu || !r.voor || r.voor === docWerksoortNu || !ids.has(r.voor));
 }
 function tekenDocVast(){
   const vak = $("#docVast");
-  if(!rigAan()){ vak.innerHTML = ""; return; }
   vak.innerHTML = vasteRegelsVoorNu().map(r => {
     const i = db.inst.vasteRegels.indexOf(r);
     return `<button class="btn sm" type="button" data-vast="${i}">+ ${esc(r.omschrijving.length > 40
@@ -11230,10 +11312,10 @@ function openDocEditor(soort, d){
   $("#docAfboekenHint").style.display = factuur ? "" : "none";
   $("#docAfboeken").checked = d ? !!d.voorraadAfboeken : true;
   docKorNu = d ? !!d.kor : !!(db.inst && db.inst.btwKor);
-  $("#docRig").hidden = !rigAan();
+  tekenDocWerksoortKnoppen();
   $("#docBudget").value = d && d.budget !== null && d.budget !== undefined ? invoerBedrag(d.budget) : "";
-  /* Nieuw: standaard build. Een bestaand document zonder keuze blijft leeg
-     (dan verschijnen alle vaste regels). */
+  /* Nieuw: de eerste soort uit de lijst. Een bestaand document zonder
+     keuze blijft leeg (dan verschijnen alle vaste regels). */
   docWerk = d && d.regels.length
     ? d.regels.map(r => Object.assign({}, r))
     : [legeDocRegel()];
@@ -11241,7 +11323,7 @@ function openDocEditor(soort, d){
     .map(a => `<option value="${esc(docArtikelLabel(a))}"></option>`).join("");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   $("#docWeg").style.display = d && docMagWeg(d) ? "" : "none";
-  zetDocWerksoort(rigAan() ? (d ? d.werksoort : "build") : "");
+  zetDocWerksoort(d ? d.werksoort : (werksoortenNu()[0] || {}).id || "");
   tekenDocRegels();
   sluit("#ovDocBekijk");
   open_("#ovDocument");
@@ -11411,10 +11493,10 @@ function bouwDocUit(){
     referentie: $("#docReferentie").value.trim(),
     opmerking: $("#docOpmerking").value.trim(),
     voorraadAfboeken: $("#docSoort").value === "factuur" && $("#docAfboeken").checked,
-    /* Zonder RigRevival-functies sturen we deze niet mee: dan blijft wat er
-       op het document stond gewoon staan. */
-    werksoort: rigAan() ? docWerksoortNu : undefined,
-    budget: rigAan() ? (docWerksoortNu === "build" ? budgetUitVeld() : "") : undefined,
+    /* Zonder soorten werk in de instellingen sturen we deze niet mee: dan
+       blijft wat er op het document stond gewoon staan. */
+    werksoort: werksoortenNu().length ? docWerksoortNu : undefined,
+    budget: werksoortenNu().length ? (budgetBijSoortNu() ? budgetUitVeld() : "") : undefined,
     /* Helemaal lege regels (het vak dat er standaard staat) laten we weg. */
     regels: docWerk
       .filter(r => String(r.omschrijving || "").trim() || r.artikelId || String(r.prijs || "").trim())
@@ -11523,7 +11605,7 @@ function toonDocument(d){
   const concept = d.soort === "factuur" && d.status === "concept";
   $("#dbMail").disabled = concept;
   $("#dbMail").title = concept ? vertaal("documenten.eerstDefinitief") : "";
-  $("#dbPdf").hidden = !rigAan();
+  $("#dbPdf").hidden = !(db.inst && db.inst.pdfDelen !== false);
   $("#dbPdf").disabled = concept;
   $("#dbPdf").title = concept ? vertaal("documenten.eerstDefinitief") : "";
   $("#dbTip").textContent = concept ? vertaal("documenten.tipConcept") : vertaal("documenten.tipPdf");

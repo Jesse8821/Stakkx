@@ -291,23 +291,59 @@ async function draai(){
     await db.verwijderDocument(zonder.id);
   });
 
-  await test("vaste regels: standaard leeg, bewaard en gecontroleerd", async () => {
+  await test("vaste regels en soorten werk: standaard leeg, bewaard en gecontroleerd", async () => {
     eisGelijk(db.STD_INST.vasteRegels, [], "standaard geen vaste regels");
-    eisGelijk(db.STD_INST.rigFuncties, false, "de extra's staan standaard uit");
+    eisGelijk(db.STD_INST.werksoorten, [], "standaard geen soorten werk");
+    eisGelijk([db.STD_INST.pdfDelen, db.STD_INST.pcppPlakken], [true, false], "PDF delen aan, plakken uit");
     eisGelijk(db.STD_INST.btwKor, false, "KOR staat standaard uit");
-    const w = await db.zetInst(Object.assign({}, await db.inst(), { rigFuncties: true, vasteRegels: [
-      { omschrijving:"Testlicentie", prijs:"100", btw:21, voor:"build" },
-      { omschrijving:"Testdiagnose", prijs:"25,00", btw:21, voor:"dienst" },
-      { omschrijving:"Testoptimalisatie", prijs:0, btw:21, voor:"raar" }
-    ] }));
-    eisGelijk(w.vasteRegels.map(r => r.prijs), [100, 25, 0]);
-    eisGelijk(w.vasteRegels[2].voor, "beide", "een onbekende keuze wordt 'beide'");
-    eisGelijk((await db.inst()).vasteRegels.length, 3, "bewaard");
+    eis(!("rigFuncties" in db.STD_INST), "geen aparte RigRevival-schakelaar meer");
+    const w = await db.zetInst(Object.assign({}, await db.inst(), {
+      werksoorten: [{ id:"build", naam:"Build", budget:true }, { naam:"Reparatie aan huis" }, { id:"FOUT ID!", naam:"Dienst" }],
+      vasteRegels: [
+        { omschrijving:"Testlicentie", prijs:"100", btw:21, voor:"build" },
+        { omschrijving:"Testdiagnose", prijs:"25,00", btw:21, voor:"dienst" },
+        { omschrijving:"Testoptimalisatie", prijs:0, btw:21, voor:"bestaat-niet" },
+        { omschrijving:"Testvoorrij", prijs:15, btw:21, voor:"beide" }
+      ] }));
+    eisGelijk(w.werksoorten, [{ id:"build", naam:"Build", budget:true }, { id:"reparatie-aan-huis", naam:"Reparatie aan huis", budget:false },
+                              { id:"dienst", naam:"Dienst", budget:false }], "een id wordt gemaakt uit de naam");
+    eisGelijk(w.vasteRegels.map(r => r.prijs), [100, 25, 0, 15]);
+    eisGelijk(w.vasteRegels.map(r => r.voor), ["build", "dienst", "", ""], "onbekende soort en 'beide' worden: alle soorten");
+    eisGelijk((await db.inst()).vasteRegels.length, 4, "bewaard");
     await eisFout(() => db.zetInst(Object.assign({}, w, { vasteRegels:[{ omschrijving:"", prijs:1 }] })), "omschrijving");
     await eisFout(() => db.zetInst(Object.assign({}, w, { vasteRegels:[{ omschrijving:"x", prijs:"abc" }] })), "getal");
-    /* andere instellingen opslaan zonder vasteRegels laat de lijst staan */
-    const zonderLijst = Object.assign({}, w); delete zonderLijst.vasteRegels;
-    eisGelijk((await db.zetInst(zonderLijst)).vasteRegels.length, 3);
+    await eisFout(() => db.zetInst(Object.assign({}, w, { werksoorten:[{ naam:"Build" }, { naam:"build" }] })), "twee keer");
+    await eisFout(() => db.zetInst(Object.assign({}, w, { werksoorten:[{ naam:"" }] })), "naam");
+    /* andere instellingen opslaan zonder de lijsten laat ze staan */
+    const zonderLijst = Object.assign({}, w); delete zonderLijst.vasteRegels; delete zonderLijst.werksoorten;
+    const na = await db.zetInst(zonderLijst);
+    eisGelijk([na.vasteRegels.length, na.werksoorten.length], [4, 3]);
+    /* een soort weghalen: zijn vaste regels gelden weer voor alle soorten */
+    const zonderBuild = await db.zetInst(Object.assign({}, na, { werksoorten: na.werksoorten.slice(1) }));
+    eisGelijk(zonderBuild.vasteRegels[0].voor, "");
+    /* de knoppen uitzetten */
+    const uit = await db.zetInst(Object.assign({}, zonderBuild, { pdfDelen:false, pcppPlakken:true }));
+    eisGelijk([uit.pdfDelen, uit.pcppPlakken], [false, true]);
+  });
+
+  await test("een instelling uit de tussenversie (RigRevival-functies aan) wordt Build en Dienst", async () => {
+    const h = db.handle();
+    const bewaar = h.prepare("SELECT waarde FROM meta WHERE sleutel = 'inst'").get().waarde;
+    const oud = JSON.parse(bewaar);
+    delete oud.werksoorten; delete oud.pdfDelen; delete oud.pcppPlakken;
+    oud.rigFuncties = true;
+    oud.vasteRegels = [{ omschrijving:"Testlicentie", prijs:100, btw:21, voor:"build" }, { omschrijving:"Testvoorrij", prijs:5, btw:21, voor:"beide" }];
+    h.prepare("UPDATE meta SET waarde = ? WHERE sleutel = 'inst'").run(JSON.stringify(oud));
+    const i = await db.inst();
+    eisGelijk(i.werksoorten, [{ id:"build", naam:"Build", budget:true }, { id:"dienst", naam:"Dienst", budget:false }]);
+    eisGelijk([i.pdfDelen, i.pcppPlakken, "rigFuncties" in i], [true, true, false]);
+    eisGelijk(i.vasteRegels.map(r => r.voor), ["build", ""]);
+    /* stond hij uit, dan geen soorten en geen plakvak */
+    oud.rigFuncties = false;
+    h.prepare("UPDATE meta SET waarde = ? WHERE sleutel = 'inst'").run(JSON.stringify(oud));
+    const j = await db.inst();
+    eisGelijk([j.werksoorten, j.pcppPlakken, j.pdfDelen], [[], false, true]);
+    h.prepare("UPDATE meta SET waarde = ? WHERE sleutel = 'inst'").run(bewaar);
   });
 
   await test("een regel van €0 mag (komt op de offerte als 'inbegrepen')", async () => {
@@ -332,8 +368,10 @@ async function draai(){
     await eisFout(() => db.wijzigDocument(o.id, Object.assign({}, o3, { budget:"-5" })), "minstens");
     const d = await db.nieuwDocument({ soort:"offerte", werksoort:"dienst", regels:[] });
     eisGelijk([d.werksoort, d.budget], ["dienst", null]);
-    const raar = await db.nieuwDocument({ soort:"offerte", werksoort:"iets", regels:[] });
-    eisGelijk(raar.werksoort, "");
+    const raar = await db.nieuwDocument({ soort:"offerte", werksoort:"<raar>", regels:[] });
+    eisGelijk(raar.werksoort, "", "alleen een geldig id wordt bewaard");
+    const eigen = await db.nieuwDocument({ soort:"offerte", werksoort:"reparatie-aan-huis", regels:[] });
+    eisGelijk(eigen.werksoort, "reparatie-aan-huis", "een eigen soort mag");
     /* factuur uit de offerte neemt de soort werk mee */
     const f = (await db.offerteNaarFactuur(o.id, { door:"Jesse" })).factuur;
     eisGelijk(f.werksoort, "build");

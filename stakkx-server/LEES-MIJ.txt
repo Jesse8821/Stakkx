@@ -291,22 +291,24 @@ OFFERTES & FACTUREN
   creditnota staat "Factuur vrijgesteld van OB o.g.v. artikel 25
   Wet OB". Wat al bestond blijft zoals het was.
 
-  EXTRA'S VOOR PC-BOUW EN REPARATIE
-  Ook bij Factuurgegevens: het vinkje "RigRevival-functies" (staat
-  standaard uit). Aan geeft dit in het offertescherm:
-  - Werksoort: Build of Dienst. Bij een build kun je een budget invullen;
-    gaat het totaal erboven, dan zie je een rode melding. Het budget komt
-    niet op de offerte.
+  SOORTEN WERK, VASTE REGELS EN EXTRA KNOPPEN
+  Ook bij Factuurgegevens. Alles is voor iedereen en stel je zelf in:
+  - Soorten werk: maak zelf een lijstje, bijvoorbeeld Build, Dienst of
+    Reparatie. Op een offerte kies je dan de soort; de eerste uit de lijst
+    staat al aan. Vink bij een soort "Budget" aan als je daar het budget
+    van de klant wilt invullen. Gaat het totaal erboven, dan zie je een
+    rode melding. Het budget komt niet op de offerte. Geen soorten nodig?
+    Laat de lijst leeg.
   - Vaste regels: knoppen voor regels die je vaak gebruikt (bijvoorbeeld
-    een Windows-licentie of bouwkosten). Die lijst vul je zelf in bij
-    Factuurgegevens, met prijs, btw en of hij bij Build, Dienst of beide
-    hoort. Een regel van €0 staat op de offerte als "inbegrepen".
-  - PCPartPicker-lijst plakken: plak de lijst (tekst of markdown) en druk
-    op "Omzetten naar regels". Elk onderdeel wordt een regel met prijs,
-    zonder winkelnaam. Een onderdeel zonder prijs krijgt een rode rand;
+    een licentie of bouwkosten). Per regel kies je prijs, btw en of hij
+    bij alle soorten hoort of bij één soort. Een regel van €0 staat op de
+    offerte als "inbegrepen".
+  - PCPartPicker-lijst plakken (vinkje, staat standaard uit): plak de
+    lijst (tekst of markdown) en druk op "Omzetten naar regels". Elk
+    onderdeel wordt een regel met prijs, zonder winkelnaam. Een onderdeel zonder prijs krijgt een rode rand;
     sla je toch op, dan wordt dat €0 ("inbegrepen").
-  - PDF delen: een PDF van de offerte, factuur of creditnota. Op een
-    telefoon met https kun je hem meteen delen (WhatsApp, mail); via gewoon
+  - PDF delen (vinkje, staat standaard aan): een PDF van de offerte,
+    factuur of creditnota. Op een telefoon met https kun je hem meteen delen (WhatsApp, mail); via gewoon
     http op de wifi thuis wordt hij gedownload. Met "Logo op zwarte balk"
     staat je logo bovenaan op een zwarte balk.
   - Opnieuw: een verlopen offerte kun je met één knop opnieuw maken. Dat
