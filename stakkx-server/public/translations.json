@@ -1381,7 +1381,15 @@
       "werksoort": "Soort werk",
       "budget": "Budget van de klant",
       "budgetHint": "Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.",
-      "bovenBudget": "{bedrag} boven het budget van {budget}."
+      "bovenBudget": "{bedrag} boven het budget van {budget}.",
+      "pcppPlakken": "PCPartPicker-lijst plakken",
+      "pcppPlaceholder": "Plak hier de lijst uit PCPartPicker (tekst of markdown)",
+      "pcppOmzetten": "Omzetten naar regels",
+      "pcppNiets": "Geen onderdelen gevonden. Plak de lijst uit PCPartPicker (tekst of markdown).",
+      "pcppGelezenEen": "1 onderdeel toegevoegd.",
+      "pcppGelezenMeer": "{aantal} onderdelen toegevoegd.",
+      "pcppZonderPrijs": "{aantal} zonder prijs: vul die zelf in.",
+      "zonderPrijsVraag": "{aantal} regel(s) hebben nog geen prijs. Toch opslaan? Die regels krijgen dan €0 en staan op de offerte als \"inbegrepen\"."
     }
   },
   "en": {
@@ -2745,7 +2753,15 @@
       "werksoort": "Type of work",
       "budget": "Customer's budget",
       "budgetHint": "Only for you. Never shown on the quote, the PDF or in the email.",
-      "bovenBudget": "{bedrag} over the budget of {budget}."
+      "bovenBudget": "{bedrag} over the budget of {budget}.",
+      "pcppPlakken": "Paste PCPartPicker list",
+      "pcppPlaceholder": "Paste the list from PCPartPicker here (text or markdown)",
+      "pcppOmzetten": "Turn into lines",
+      "pcppNiets": "No parts found. Paste the list from PCPartPicker (text or markdown).",
+      "pcppGelezenEen": "1 part added.",
+      "pcppGelezenMeer": "{aantal} parts added.",
+      "pcppZonderPrijs": "{aantal} without a price: fill those in yourself.",
+      "zonderPrijsVraag": "{aantal} line(s) have no price yet. Save anyway? Those lines get €0 and show on the quote as \"included\"."
     }
   }
 }

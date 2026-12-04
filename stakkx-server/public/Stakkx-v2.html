@@ -1133,6 +1133,12 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .doc-rig[hidden]{display:none}
 .doc-budget-vak{margin:0;max-width:220px}
 .doc-budget-vak[hidden]{display:none}
+.doc-pcpp{flex:1 1 320px;margin:0}
+.doc-pcpp[hidden]{display:none}
+.doc-pcpp textarea{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px}
+.doc-pcpp-knop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
+#docPcppMelding.fout{color:var(--danger)}
+.doc-regels input.zonder-prijs{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .doc-budget-melding{margin-top:8px;padding:8px 10px;border-radius:var(--radius-xs);background:var(--danger-bg);
   color:var(--danger);font-size:13.5px}
 .doc-budget-melding:empty{display:none}
@@ -3289,6 +3295,15 @@ tbody td{padding:13px 12px}
           <input class="field num" id="docBudget" inputmode="decimal" placeholder="0,00">
           <div class="hint" data-i18n="documenten.budgetHint">Alleen voor jou. Komt niet op de offerte, de PDF of in de mail.</div>
         </div>
+        <div class="inp doc-pcpp" id="docPcppVak">
+          <label for="docPcpp" data-i18n="documenten.pcppPlakken">PCPartPicker-lijst plakken</label>
+          <textarea class="field" id="docPcpp" rows="3" spellcheck="false"
+                    placeholder="CPU: … (€199.00 @ …)" data-i18n-plh="documenten.pcppPlaceholder"></textarea>
+          <div class="doc-pcpp-knop">
+            <button class="btn sm" type="button" id="docPcppOmzetten" data-i18n="documenten.pcppOmzetten">Omzetten naar regels</button>
+            <span class="hint" id="docPcppMelding" role="status"></span>
+          </div>
+        </div>
       </div>
       <div class="doc-kop">
         <div class="inp">
@@ -3460,6 +3475,7 @@ tbody td{padding:13px 12px}
 
 <div id="toasts"></div>
 
+<script src="partpicker.js"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -11075,6 +11091,7 @@ function zetDocWerksoort(w){
   docWerksoortNu = w === "dienst" ? "dienst" : w === "build" ? "build" : "";
   $$("#docWerksoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.werk === docWerksoortNu ? "true" : "false"));
   $("#docBudgetVak").hidden = docWerksoortNu !== "build";
+  $("#docPcppVak").hidden = docWerksoortNu !== "build";
   tekenDocVast();
   tekenBudgetMelding();
 }
@@ -11082,15 +11099,55 @@ $$("#docWerksoort button").forEach(b => b.addEventListener("click", () => zetDoc
 
 /* Budget: is het totaal hoger dan wat de klant wil uitgeven, dan zegt een
    rustige melding hoeveel. Alleen in de editor; het budget komt nergens op. */
+function budgetUitVeld(){
+  const pp = window.StakkxPartPicker;
+  const c = pp ? pp.leesBedrag($("#docBudget").value) : null;
+  return c === null ? "" : c / 100;
+}
 function tekenBudgetMelding(){
   const vak = $("#docBudgetMelding");
-  const budget = leesGetal($("#docBudget").value);
+  const budget = Number(budgetUitVeld() || NaN);
   if(!rigAan() || docWerksoortNu !== "build" || !Number.isFinite(budget) || budget <= 0){ vak.textContent = ""; return; }
   const s = docSommen(docWerk.map(r => Object.assign({}, r, { regel: docRegelBedrag(r) })));
   const over = uitCent(naarCent(s.totaal) - naarCent(budget));
   vak.textContent = over > 0 ? vertaal("documenten.bovenBudget", { bedrag: euro(over), budget: euro(budget) }) : "";
 }
 $("#docBudget").addEventListener("input", tekenBudgetMelding);
+
+/* ---- PCPartPicker-lijst plakken ----
+   De lezer staat in partpicker.js (ook getest zonder browser). Alleen het
+   onderdeel en de prijs komen mee, nooit de winkel. De nieuwe regels komen
+   vóór de vaste regels (bouwen, licentie); de prijzen blijven aan te passen. */
+function zonderPrijsTeller(){
+  return docWerk.filter(r => r.geenPrijs && String(r.prijs ?? "").trim() === "").length;
+}
+$("#docPcppOmzetten").addEventListener("click", () => {
+  const melding = $("#docPcppMelding");
+  melding.classList.remove("fout");
+  const pp = window.StakkxPartPicker;
+  const gelezen = pp ? pp.leesPartPicker($("#docPcpp").value) : [];
+  if(!gelezen.length){
+    melding.textContent = vertaal("documenten.pcppNiets");
+    melding.classList.add("fout");
+    return;
+  }
+  const nieuw = gelezen.map(g => Object.assign(legeDocRegel(), {
+    omschrijving: g.omschrijving.slice(0, 300), aantal: g.aantal,
+    prijs: g.geenPrijs ? "" : g.prijs / 100, geenPrijs: g.geenPrijs
+  }));
+  const vaste = new Set(((db.inst && db.inst.vasteRegels) || []).map(r => r.omschrijving));
+  const leeg = r => !String(r.omschrijving || "").trim() && !r.artikelId && !String(r.prijs ?? "").trim();
+  docWerk = docWerk.filter(r => !leeg(r));
+  const eersteVaste = docWerk.findIndex(r => vaste.has(String(r.omschrijving || "").trim()));
+  if(eersteVaste > -1) docWerk.splice(eersteVaste, 0, ...nieuw);
+  else docWerk.push(...nieuw);
+  tekenDocRegels();
+  $("#docPcpp").value = "";
+  const zonder = gelezen.filter(g => g.geenPrijs).length;
+  melding.textContent = vertaalAantal("documenten.pcppGelezen", gelezen.length) +
+    (zonder ? " " + vertaal("documenten.pcppZonderPrijs", { aantal: zonder }) : "");
+  melding.classList.toggle("fout", zonder > 0);
+});
 function vasteRegelsVoorNu(){
   const lijst = Array.isArray(db.inst && db.inst.vasteRegels) ? db.inst.vasteRegels : [];
   return lijst.filter(r => !docWerksoortNu || r.voor === "beide" || r.voor === docWerksoortNu);
@@ -11232,7 +11289,7 @@ function tekenDocRegels(){
           aria-label="${esc(vertaal("documenten.aantal"))}"></td>
       <td class="c-eenh"><input class="field" data-v="eenheid" maxlength="20" value="${esc(r.eenheid || "")}"
           aria-label="${esc(vertaal("documenten.eenheid"))}"></td>
-      <td class="c-prijs"><input class="field num" data-v="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
+      <td class="c-prijs"><input class="field num${r.geenPrijs && String(r.prijs ?? "").trim() === "" ? " zonder-prijs" : ""}" data-v="prijs" inputmode="decimal" value="${esc(invoerBedrag(r.prijs))}"
           aria-label="${esc(vertaal("documenten.prijsExcl"))}" placeholder="0,00"></td>
       <td class="c-korting"><input class="field num" data-v="korting" inputmode="decimal" value="${esc(Number(r.korting) ? invoerGetal(r.korting) : "")}"
           aria-label="${esc(vertaal("documenten.kortingPct"))}" placeholder="0"></td>
@@ -11268,6 +11325,7 @@ $("#docRegels").addEventListener("input", e => {
   const veld = vak.dataset.v;
   if(veld === "omschrijving" && koppelArtikelAanRegel(i, vak.value)) return;
   docWerk[i][veld] = veld === "btw" ? Number(vak.value) : vak.value;
+  if(veld === "prijs") vak.classList.toggle("zonder-prijs", !!docWerk[i].geenPrijs && vak.value.trim() === "");
   const cel = tr.querySelector("[data-bedrag]");
   cel.textContent = docBedragTekst(docWerk[i]);
   cel.classList.toggle("inbegrepen", docRegelInbegrepen(docWerk[i]));
@@ -11318,7 +11376,7 @@ function bouwDocUit(){
     /* Zonder RigRevival-functies sturen we deze niet mee: dan blijft wat er
        op het document stond gewoon staan. */
     werksoort: rigAan() ? docWerksoortNu : undefined,
-    budget: rigAan() ? (docWerksoortNu === "build" ? $("#docBudget").value.trim() : "") : undefined,
+    budget: rigAan() ? (docWerksoortNu === "build" ? budgetUitVeld() : "") : undefined,
     /* Helemaal lege regels (het vak dat er standaard staat) laten we weg. */
     regels: docWerk
       .filter(r => String(r.omschrijving || "").trim() || r.artikelId || String(r.prijs || "").trim())
@@ -11329,7 +11387,15 @@ function bouwDocUit(){
   };
 }
 
-$("#docOpslaan").addEventListener("click", async () => {
+$("#docOpslaan").addEventListener("click", () => {
+  const zonder = zonderPrijsTeller();
+  if(!zonder) return docOpslaan();
+  bevestig(vertaal("documenten.opslaan"), vertaal("documenten.zonderPrijsVraag", { aantal: zonder }), () => {
+    docWerk.forEach(r => { if(r.geenPrijs && String(r.prijs ?? "").trim() === "") r.prijs = 0; });
+    docOpslaan();
+  });
+});
+async function docOpslaan(){
   const knop = $("#docOpslaan");
   ["#docErrBedrijf", "#docErrVerval", "#docErrRegels"].forEach(s => $(s).classList.remove("show"));
   const id = $("#docId").value;
@@ -11348,7 +11414,7 @@ $("#docOpslaan").addEventListener("click", async () => {
   }finally{
     knop.disabled = false;
   }
-});
+}
 
 $("#docWeg").addEventListener("click", () => {
   const id = $("#docId").value;

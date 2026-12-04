@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/test-migratie.js && node test/test-db.js && node test/test-api.js && node test/test-documenten.js",
+    "test": "node test/test-partpicker.js && node test/test-migratie.js && node test/test-db.js && node test/test-api.js && node test/test-documenten.js",
     "test:browser": "node test/test-ui.mjs && node test/test-ui-migratie.mjs && node test/test-doorloop.mjs && node test/test-ui-documenten.mjs && node test/test-ui-rig.mjs",
     "test:schaal": "node test/test-schaal.mjs",
     "test:postgres": "node test/test-opslag-postgres.js"
