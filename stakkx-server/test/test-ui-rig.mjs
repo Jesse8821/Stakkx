@@ -230,6 +230,74 @@ await test("opslaan met een regel zonder prijs vraagt eerst om bevestiging", asy
   await p.keyboard.press("Escape");
 });
 
+/* De tekst uit een PDF halen met pdftotext, als dat op deze computer staat.
+   Zo niet, dan controleren we alleen dat het een PDF is. */
+function pdfNaarTekst(bestand){
+  try{
+    return require("node:child_process").execFileSync("pdftotext", ["-layout", bestand, "-"], { encoding: "utf8" });
+  }catch(e){ return null; }
+}
+
+await test("PDF delen: op de pc wordt de PDF gedownload met een nette naam", async () => {
+  eis(await p.locator("#dbPdf").count() === 1, "knop bestaat");
+  await p.evaluate(id => openDocMetId(id), offerteId);
+  await p.waitForSelector("#ovDocBekijk.open");
+  eis(await p.locator("#dbPdf").isVisible(), "PDF delen is zichtbaar met de RigRevival-functies aan");
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#dbPdf")]);
+  eis(/^Testbedrijf BV Offerte O\d{4}-0001\.pdf$/.test(dl.suggestedFilename()), "bestandsnaam: " + dl.suggestedFilename());
+  const bestand = path.join(map, "proef.pdf");
+  await dl.saveAs(bestand);
+  eis(fs.readFileSync(bestand).subarray(0, 5).toString() === "%PDF-", "het is een PDF");
+  const tekst = pdfNaarTekst(bestand);
+  if(tekst !== null){
+    eis(tekst.includes("Testbouwen") && tekst.includes("inbegrepen"), "regels en 'inbegrepen' op de PDF");
+    eis(tekst.includes("Geldig tot en met") && tekst.includes("Testvoorwaarden"), "geldigheid en offerteVoet");
+    eis(!tekst.includes("800,00"), "het budget staat er niet op");
+    eis(!tekst.includes("artikel 25"), "geen KOR-tekst op deze offerte");
+  }
+  await p.keyboard.press("Escape");
+});
+
+await test("PDF van een KOR-factuur: vrijstellingstekst, IBAN en geen winkelnamen", async () => {
+  const f = (await db.documenten({ soort: "factuur" }))[0];
+  await db.maakDefinitief(f.id, "Jesse");
+  await p.evaluate(() => haalDocumenten());
+  await p.evaluate(id => openDocMetId(id), f.id);
+  await p.waitForSelector("#ovDocBekijk.open");
+  await p.waitForFunction(() => docInBeeld && docInBeeld.nr);
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#dbPdf")]);
+  eis(/^Testbedrijf BV Factuur F\d{4}-0001\.pdf$/.test(dl.suggestedFilename()), "bestandsnaam: " + dl.suggestedFilename());
+  const bestand = path.join(map, "factuur.pdf");
+  await dl.saveAs(bestand);
+  const tekst = pdfNaarTekst(bestand);
+  if(tekst !== null){
+    eis(tekst.includes("Factuur vrijgesteld van OB o.g.v. artikel 25 Wet OB"), "KOR-tekst");
+    eis(tekst.includes("NL00 TEST 0000 0000 00"), "IBAN in de betaalinstructie");
+    eis(tekst.includes("Factuurdatum") && tekst.includes("Vervaldatum"), "factuurdatum en betaaldatum");
+    for(const w of ["Alternate", "Megekko", "@"]) eis(!tekst.includes(w), "winkel op de PDF: " + w);
+  }
+  await p.keyboard.press("Escape");
+});
+
+await test("PDF delen op een telefoon gebruikt de deelknop met het bestand", async () => {
+  /* De deelknop van een telefoon nabootsen: canShare/share vangen. */
+  await p.evaluate(() => {
+    window.__gedeeld = null;
+    navigator.canShare = d => !!(d && d.files && d.files.length);
+    navigator.share = async d => { window.__gedeeld = { naam: d.files[0].name, type: d.files[0].type, grootte: d.files[0].size }; };
+  });
+  await p.evaluate(id => openDocMetId(id), offerteId);
+  await p.waitForSelector("#ovDocBekijk.open");
+  await p.click("#dbPdf");
+  await p.waitForFunction(() => window.__gedeeld);
+  const g = await p.evaluate(() => window.__gedeeld);
+  eis(g.type === "application/pdf" && g.grootte > 1000, "een PDF-bestand gedeeld");
+  eis(/^Testbedrijf BV Offerte O\d{4}-0001\.pdf$/.test(g.naam), "met de nette naam: " + g.naam);
+  /* gedeeld = de deur uit: de offerte staat daarna op verzonden */
+  await p.waitForFunction(() => docInBeeld && docInBeeld.status === "verzonden");
+  await p.keyboard.press("Escape");
+});
+
 await test("geen fouten in de console", async () => {
   eis(consoleFouten.length === 0, consoleFouten.join(" | "));
 });

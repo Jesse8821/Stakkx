@@ -1042,7 +1042,9 @@
       "vasteRegelsUitleg": "Regels die je met één tik op een offerte zet, bijvoorbeeld een licentie of het bouwen. Een prijs van 0 komt op de offerte als \"inbegrepen\".",
       "vasteRegelErbij": "Vaste regel toevoegen",
       "vasteRegelOmschrijving": "Omschrijving",
-      "vasteRegelVoor": "Voor"
+      "vasteRegelVoor": "Voor",
+      "logoZwarteBalk": "Logo op zwarte balk",
+      "logoZwarteBalkHint": "Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon)."
     },
     "importMap": {
       "titel": "Kolommen koppelen",
@@ -1361,7 +1363,8 @@
         "stempelBetaald": "Betaald",
         "stempelGecrediteerd": "Gecrediteerd",
         "hetNummer": "het factuurnummer",
-        "inbegrepen": "inbegrepen"
+        "inbegrepen": "inbegrepen",
+        "factuurdatum": "Factuurdatum"
       },
       "mail": {
         "onderwerp": "{soort} {nr} — {bedrijf}",
@@ -1389,7 +1392,10 @@
       "pcppGelezenEen": "1 onderdeel toegevoegd.",
       "pcppGelezenMeer": "{aantal} onderdelen toegevoegd.",
       "pcppZonderPrijs": "{aantal} zonder prijs: vul die zelf in.",
-      "zonderPrijsVraag": "{aantal} regel(s) hebben nog geen prijs. Toch opslaan? Die regels krijgen dan €0 en staan op de offerte als \"inbegrepen\"."
+      "zonderPrijsVraag": "{aantal} regel(s) hebben nog geen prijs. Toch opslaan? Die regels krijgen dan €0 en staan op de offerte als \"inbegrepen\".",
+      "pdfDelen": "PDF delen",
+      "pdfFout": "De PDF-bibliotheek kon niet geladen worden. Ververs de pagina en probeer het opnieuw.",
+      "pdfGedownload": "{naam} is gedownload."
     }
   },
   "en": {
@@ -2414,7 +2420,9 @@
       "vasteRegelsUitleg": "Lines you add to a quote with one tap, for example a licence or the build itself. A price of 0 shows on the quote as \"included\".",
       "vasteRegelErbij": "Add fixed line",
       "vasteRegelOmschrijving": "Description",
-      "vasteRegelVoor": "For"
+      "vasteRegelVoor": "For",
+      "logoZwarteBalk": "Logo on a black bar",
+      "logoZwarteBalkHint": "For a logo made for a dark background: the PDF gets a black bar at the top with your logo on it. It is the same logo as on the receipt (Personalisation → Receipt)."
     },
     "importMap": {
       "titel": "Map columns",
@@ -2733,7 +2741,8 @@
         "stempelBetaald": "Paid",
         "stempelGecrediteerd": "Credited",
         "hetNummer": "the invoice number",
-        "inbegrepen": "included"
+        "inbegrepen": "included",
+        "factuurdatum": "Invoice date"
       },
       "mail": {
         "onderwerp": "{soort} {nr} — {bedrijf}",
@@ -2761,7 +2770,10 @@
       "pcppGelezenEen": "1 part added.",
       "pcppGelezenMeer": "{aantal} parts added.",
       "pcppZonderPrijs": "{aantal} without a price: fill those in yourself.",
-      "zonderPrijsVraag": "{aantal} line(s) have no price yet. Save anyway? Those lines get €0 and show on the quote as \"included\"."
+      "zonderPrijsVraag": "{aantal} line(s) have no price yet. Save anyway? Those lines get €0 and show on the quote as \"included\".",
+      "pdfDelen": "Share PDF",
+      "pdfFout": "The PDF library could not be loaded. Refresh the page and try again.",
+      "pdfGedownload": "{naam} has been downloaded."
     }
   }
 }

@@ -2380,6 +2380,8 @@ tbody td{padding:13px 12px}
           <div class="hint" data-i18n="instellingen.rigFunctiesHint">Extra's voor wie pc's bouwt en repareert: Build of Dienst, een PCPartPicker-lijst plakken, vaste regels met één tik, een budgetmelding en "PDF delen".</div>
           <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
           <div class="hint" data-i18n="instellingen.btwKorHint">Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.</div>
+          <label class="vinkje" style="margin-top:12px"><input type="checkbox" id="setLogoZwarteBalk"> <strong data-i18n="instellingen.logoZwarteBalk">Logo op zwarte balk</strong></label>
+          <div class="hint" data-i18n="instellingen.logoZwarteBalkHint">Voor een logo dat gemaakt is voor een donkere achtergrond: bovenaan de PDF komt een zwarte balk met je logo erop. Het logo is hetzelfde als op de bon (Personalisatie → Bon).</div>
         </div>
         <div id="vasteRegelsVak" style="max-width:640px;display:none">
           <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.vasteRegels">Vaste regels</span></div>
@@ -3386,6 +3388,7 @@ tbody td{padding:13px 12px}
     <div class="modal-foot doc-foot">
       <div class="links" id="dbActies"></div>
       <button class="btn" id="dbMail"><svg class="ic-s" aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="documenten.mailen">Mailen</span></button>
+      <button class="btn" id="dbPdf" hidden><svg class="ic-s" aria-hidden="true"><use href="#i-document"/></svg> <span data-i18n="documenten.pdfDelen">PDF delen</span></button>
       <button class="btn" id="dbPrint"><svg class="ic-s" aria-hidden="true"><use href="#i-afdrukken"/></svg> <span data-i18n="documenten.afdrukkenPdf">Afdrukken / PDF</span></button>
       <button class="btn primary" data-close data-i18n="algemeen.klaar">Klaar</button>
     </div>
@@ -10536,6 +10539,7 @@ function vulInstFormulier(){
   $("#setOfferteVoet").value  = i.offerteVoet || "";
   $("#setRigFuncties").checked = !!i.rigFuncties;
   $("#setBtwKor").checked = !!i.btwKor;
+  $("#setLogoZwarteBalk").checked = !!i.logoZwarteBalk;
   vasteRegelsWerk = (Array.isArray(i.vasteRegels) ? i.vasteRegels : []).map(r => Object.assign({}, r));
   tekenVasteRegels();
   $("#bestelLink").textContent = location.origin + "/bestellijst";
@@ -10728,6 +10732,7 @@ function bouwInstUit(){
     offerteVoet:  $("#setOfferteVoet").value.trim(),
     rigFuncties:  $("#setRigFuncties").checked,
     btwKor:       $("#setBtwKor").checked,
+    logoZwarteBalk: $("#setLogoZwarteBalk").checked,
     /* Een regel zonder omschrijving is nog in de maak: niet meesturen. */
     vasteRegels:  vasteRegelsWerk
       .filter(r => String(r.omschrijving || "").trim())
@@ -10780,7 +10785,7 @@ const INST_AUTO_INPUT_VELDEN = [
   "#setFactuurVoet","#setOfferteVoet"
 ];
 const INST_AUTO_CHANGE_VELDEN = [
-  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setRigFuncties","#setBtwKor",
+  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setRigFuncties","#setBtwKor","#setLogoZwarteBalk",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
 INST_AUTO_INPUT_VELDEN.forEach(s => $(s).addEventListener("input", planInstAutoOpslaan));
@@ -11482,6 +11487,9 @@ function toonDocument(d){
   const concept = d.soort === "factuur" && d.status === "concept";
   $("#dbMail").disabled = concept;
   $("#dbMail").title = concept ? vertaal("documenten.eerstDefinitief") : "";
+  $("#dbPdf").hidden = !rigAan();
+  $("#dbPdf").disabled = concept;
+  $("#dbPdf").title = concept ? vertaal("documenten.eerstDefinitief") : "";
   $("#dbTip").textContent = concept ? vertaal("documenten.tipConcept") : vertaal("documenten.tipPdf");
   if(!$("#ovDocBekijk").classList.contains("open")) open_("#ovDocBekijk");
 }
@@ -11681,6 +11689,306 @@ function drukDocAf(d){
   setTimeout(() => { window.print(); setTimeout(opruimen, 1500); }, 60);
 }
 $("#dbPrint").addEventListener("click", () => { if(docInBeeld) drukDocAf(docInBeeld); });
+
+/* ---------------- PDF delen ----------------
+   Een rustige PDF op wit, gemaakt met jsPDF (meegeleverd in deze map, net als
+   de scanbibliotheek; pas geladen als je hem nodig hebt). Gewone Helvetica,
+   geen eigen lettertypen. Wat erop staat: wat je koopt, de prijs per regel
+   (of "inbegrepen"), het totaal, en bij een offerte de geldigheid; bij een
+   factuur de datums en de betaalinstructie. Het budget staat er nooit op.
+
+   Het logo komt uit de instelling van de bon en wordt nooit getekend of
+   vervormd: alleen in verhouding verkleind. Een logo voor een donkere
+   achtergrond kan op een zwarte balk (instelling "Logo op zwarte balk").
+
+   Delen gaat met de deelknop van de telefoon (navigator.share met het
+   bestand). Lukt dat niet — op de pc, of omdat de browser het niet toestaat
+   (delen kan alleen via https of op de computer zelf) — dan wordt de PDF
+   gedownload. */
+function laadJsPdf(){
+  if(window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((klaar, mis) => {
+    const el = document.createElement("script");
+    el.src = "jspdf.umd.min.js";
+    el.onload = () => window.jspdf && window.jspdf.jsPDF ? klaar(window.jspdf.jsPDF) : mis(new Error(vertaal("documenten.pdfFout")));
+    el.onerror = () => mis(new Error(vertaal("documenten.pdfFout")));
+    document.head.appendChild(el);
+  });
+}
+
+/* Het logo inlezen zoals het is. PNG en JPEG gaan ongewijzigd mee; een ander
+   formaat (webp, svg, gif) wordt op ware grootte naar PNG omgezet, omdat de
+   PDF dat niet kent. Breedte en hoogte komen uit het bestand zelf. */
+function laadPdfLogo(dataUri){
+  if(!dataUri) return Promise.resolve(null);
+  return new Promise(klaar => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if(!w || !h) return klaar(null);
+      const m = /^data:image\/(png|jpeg|jpg);/i.exec(dataUri);
+      if(m) return klaar({ data: dataUri, formaat: m[1].toLowerCase() === "png" ? "PNG" : "JPEG", w, h });
+      try{
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        klaar({ data: c.toDataURL("image/png"), formaat: "PNG", w, h });
+      }catch(e){ klaar(null); }
+    };
+    img.onerror = () => klaar(null);
+    img.src = dataUri;
+  });
+}
+
+/* Tekens die de standaardletter van een PDF niet kent, omzetten. */
+function pdfTekst(t){
+  return String(t === undefined || t === null ? "" : t)
+    .replace(/[    ]/g, " ")
+    .replace(/−/g, "-")
+    .replace(/[​-‍﻿]/g, "");
+}
+
+function hexNaarRgb(hex, std){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if(!m) return std;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function docPdfNaam(d){
+  const i = db.inst || {};
+  const soort = docSoortNaam(d.soort);
+  return [i.bedrijf || "Stakkx", soort, d.nr || vertaal("documenten.concept")].join(" ")
+    .replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() + ".pdf";
+}
+
+async function maakDocPdf(d){
+  const JsPdf = await laadJsPdf();
+  const i = db.inst || {};
+  const L = k => vertaal("documenten.a4." + k);
+  const pdf = new JsPdf({ unit: "mm", format: "a4", compress: true });
+  const B = 210, H = 297, M = 16, R = B - M;
+  const kor = !!d.kor;
+  const factuurAchtig = d.soort !== "offerte";
+  const accent = hexNaarRgb(i.accent, [31, 95, 168]);
+  const grijs = [102, 102, 102], donker = [26, 26, 26];
+  const logo = await laadPdfLogo(i.bonLogo || "");
+  const balk = !!i.logoZwarteBalk;
+  const T = s => pdfTekst(s);
+  const kleur = c => pdf.setTextColor(c[0], c[1], c[2]);
+  const letter = (grootte, vet) => { pdf.setFont("helvetica", vet ? "bold" : "normal"); pdf.setFontSize(grootte); };
+  const regel = pt => pt * 0.42;   // regelhoogte in mm bij een lettergrootte
+
+  /* Kop: logo (of naam) en de soort document. */
+  let y;
+  const titel = T(vertaal("documenten.a4.titel_" + d.soort));
+  const zetLogo = (x, top, maxB, maxH) => {
+    const f = Math.min(maxB / logo.w, maxH / logo.h);
+    const w = logo.w * f, h = logo.h * f;
+    pdf.addImage(logo.data, logo.formaat, x, top + (maxH - h) / 2, w, h);
+    return w;
+  };
+  if(balk){
+    const hoogte = 30;
+    pdf.setFillColor(10, 10, 12);
+    pdf.rect(0, 0, B, hoogte, "F");
+    if(logo) zetLogo(M, 6, 90, hoogte - 12);
+    else{ letter(16, true); kleur([255, 255, 255]); pdf.text(T(i.bedrijf || "Stakkx"), M, hoogte / 2 + 2); }
+    letter(18, true); kleur([255, 255, 255]);
+    pdf.text(titel, R, hoogte / 2 + 2.5, { align: "right" });
+    y = hoogte + 10;
+  }else{
+    y = M;
+    if(logo){ zetLogo(M, y, 70, 18); y += 22; }
+    letter(18, true); kleur(accent);
+    pdf.text(titel, R, M + 7, { align: "right" });
+  }
+
+  /* Eigen gegevens links, nummer en datums rechts. */
+  const eigenTop = y;
+  letter(11, true); kleur(donker);
+  pdf.text(T(i.bedrijf || "Stakkx"), M, y + 4); y += 4 + regel(11) + 0.5;
+  letter(8.5, false); kleur(grijs);
+  for(const r of [i.bedrijfAdres, [i.bedrijfTelefoon, i.bedrijfEmail].filter(Boolean).join("  ·  ")].filter(Boolean)){
+    pdf.text(T(r), M, y + 3); y += regel(8.5) + 1;
+  }
+  const meta = [
+    [L("nummer"), d.nr || L("nogGeenNummer")],
+    [d.soort === "factuur" ? L("factuurdatum") : L("datum"), dagLang(d.datum)],
+    d.soort === "offerte" ? [L("geldigTot"), dagLang(d.vervaldatum)]
+      : d.soort === "factuur" ? [L("vervaldatum"), dagLang(d.vervaldatum)] : null,
+    d.referentie ? [L("referentie"), d.referentie] : null
+  ].filter(Boolean);
+  let ym = eigenTop;
+  for(const [k, v] of meta){
+    letter(8.5, false); kleur(grijs);
+    pdf.text(T(k), R - 48, ym + 4, { align: "right" });
+    letter(9, true); kleur(donker);
+    const stukken = pdf.splitTextToSize(T(v), 46);
+    pdf.text(stukken, R, ym + 4, { align: "right" });
+    ym += regel(9) * stukken.length + 1.6;
+  }
+  y = Math.max(y, ym) + 6;
+
+  /* Voor wie. */
+  letter(7.5, true); kleur([119, 119, 119]);
+  pdf.text(T(L(factuurAchtig ? "aan" : "voor")).toUpperCase(), M, y); y += 4.6;
+  letter(11, true); kleur(donker);
+  pdf.text(T(d.bedrijfNaam || "—"), M, y); y += regel(11) + 0.8;
+  letter(9.5, false);
+  const klantRegels = [
+    d.bedrijfContact ? vertaal("documenten.a4.tav", { naam: d.bedrijfContact }) : "",
+    ...String(d.bedrijfAdres || "").split(/\s*,\s*/).filter(Boolean),
+    d.bedrijfKvk ? vertaal("bedrijf.kvkKort", { nummer: d.bedrijfKvk }) : "",
+    d.bedrijfBtw ? vertaal("bedrijf.btwKort", { nummer: d.bedrijfBtw }) : ""
+  ].filter(Boolean);
+  for(const r of klantRegels){ pdf.text(T(r), M, y); y += regel(9.5) + 0.8; }
+  y += 6;
+
+  /* De regels: wat je koopt en wat het kost. */
+  const kol = kor
+    ? { aantal: 130, prijs: 160, bedrag: R }
+    : { aantal: 118, prijs: 146, btw: 162, bedrag: R };
+  const omsBreed = kol.aantal - 16 - M;
+  const kopRegels = () => {
+    letter(7.5, true); kleur(grijs);
+    pdf.text(T(L("omschrijving")).toUpperCase(), M, y);
+    pdf.text(T(L("aantal")).toUpperCase(), kol.aantal, y, { align: "right" });
+    pdf.text(T(L("prijs")).toUpperCase(), kol.prijs, y, { align: "right" });
+    if(!kor) pdf.text(T(L("btw")).toUpperCase(), kol.btw, y, { align: "right" });
+    pdf.text(T(L("bedrag")).toUpperCase(), kol.bedrag, y, { align: "right" });
+    y += 2;
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(M, y, R, y);
+    y += 5;
+  };
+  const nieuweBladzijde = () => { pdf.addPage(); y = 20; kopRegels(); };
+  kopRegels();
+  for(const r of d.regels){
+    letter(9.5, false);
+    const stukken = pdf.splitTextToSize(T(r.omschrijving), omsBreed);
+    const hoog = stukken.length * regel(9.5) + 1.2;
+    if(y + hoog > H - 30) nieuweBladzijde();
+    letter(9.5, false); kleur(donker);
+    pdf.text(stukken, M, y);
+    const inbegrepen = Number(r.prijs) === 0;
+    pdf.text(T(getalLos(r.aantal) + (r.eenheid ? " " + r.eenheid : "")), kol.aantal, y, { align: "right" });
+    if(inbegrepen) kleur(grijs);
+    pdf.text(T(inbegrepen ? L("inbegrepen") : euro(r.prijs)), kol.prijs, y, { align: "right" });
+    kleur(donker);
+    if(!kor) pdf.text(T(r.btw + "%"), kol.btw, y, { align: "right" });
+    if(inbegrepen) kleur(grijs);
+    pdf.text(T(inbegrepen ? L("inbegrepen") : euro(r.regel)), kol.bedrag, y, { align: "right" });
+    y += hoog;
+    pdf.setDrawColor(227, 227, 227); pdf.setLineWidth(0.2); pdf.line(M, y - 3.2, R, y - 3.2);
+    y += 1.6;
+  }
+
+  /* Totaal. */
+  if(y > H - 60) { pdf.addPage(); y = 20; }
+  y += 2;
+  const somLinks = 118;
+  const som = (k, v, vet) => {
+    letter(vet ? 11.5 : 9.5, !!vet); kleur(vet ? donker : grijs);
+    pdf.text(T(k), somLinks, y); pdf.text(T(v), R, y, { align: "right" }); y += vet ? 6 : 5;
+  };
+  if(!kor){
+    som(L("subtotaal"), euro(d.subtotaal));
+    for(const b of (d.btwRegels || [])) som(vertaal("documenten.btwOver", { tarief: b.tarief, bedrag: euro(b.grondslag) }), euro(b.btw));
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(somLinks, y - 3.4, R, y - 3.4); y += 1.5;
+  }else{
+    pdf.setDrawColor(34, 34, 34); pdf.setLineWidth(0.4); pdf.line(somLinks, y - 3.4, R, y - 3.4); y += 1.5;
+  }
+  som(L("totaal"), euro(d.totaal), true);
+  y += 2;
+
+  /* Teksten: KOR, opmerking, geldigheid of betaling, voettekst. */
+  /* Een tekstblok; met kader een lichtgrijs vlak met gelijke ruimte rondom.
+     y is hier de bovenkant van het blok. */
+  const blok = (tekst, { vet, kader, kleurTekst } = {}) => {
+    if(!tekst) return;
+    letter(9.5, !!vet);
+    const pad = kader ? 3.5 : 0;
+    const stukken = pdf.splitTextToSize(T(tekst), R - M - 2 * pad);
+    const lh = regel(9.5), kap = 2.6, staart = 0.9;
+    const hoog = 2 * pad + kap + (stukken.length - 1) * lh + staart;
+    if(y + hoog > H - 22){ pdf.addPage(); y = 20; }
+    if(kader){
+      pdf.setFillColor(244, 246, 248);
+      pdf.roundedRect(M, y, R - M, hoog, 2, 2, "F");
+    }
+    kleur(kleurTekst || donker);
+    pdf.text(stukken, M + pad, y + pad + kap);
+    y += hoog + 5;
+  };
+  if(kor && factuurAchtig) blok(vertaal("documenten.korTekst"), { vet: true });
+  blok(d.opmerking);
+  let betaal = "";
+  if(d.soort === "factuur" && ["concept", "open"].includes(d.status) && d.totaal > 0){
+    betaal = vertaal(i.bedrijfIban ? "documenten.a4.betaalMetIban" : "documenten.a4.betaalZonderIban", {
+      bedrag: euro(d.totaal), datum: dagLang(d.vervaldatum), iban: i.bedrijfIban || "",
+      naam: i.bedrijf || "", nr: d.nr || L("hetNummer") });
+  }else if(d.soort === "factuur" && d.status === "betaald"){
+    betaal = vertaal("documenten.a4.isBetaald", { datum: d.betaaldTijd ? dagLang(d.betaaldTijd.slice(0, 10)) : "" });
+  }else if(d.soort === "creditnota"){
+    const bron = docLijst.find(x => x.id === d.creditVan);
+    betaal = vertaal("documenten.a4.creditUitleg", { nr: bron ? bron.nr : "", bedrag: euro(Math.abs(d.totaal)) });
+  }else if(d.soort === "offerte"){
+    betaal = vertaal("documenten.a4.offerteGeldig", { datum: dagLang(d.vervaldatum) });
+  }
+  blok(betaal, { kader: true });
+  blok(d.soort === "offerte" ? i.offerteVoet : i.factuurVoet, { kleurTekst: grijs });
+
+  /* Voetregel op elke bladzijde. */
+  const onder = [i.bedrijf, i.bedrijfKvk ? vertaal("bedrijf.kvkKort", { nummer: i.bedrijfKvk }) : "",
+                 i.bedrijfBtw ? vertaal("bedrijf.btwKort", { nummer: i.bedrijfBtw }) : "",
+                 i.bedrijfIban ? "IBAN " + i.bedrijfIban : ""].filter(Boolean).join("  ·  ");
+  const n = pdf.getNumberOfPages();
+  for(let p = 1; p <= n; p++){
+    pdf.setPage(p);
+    pdf.setDrawColor(221, 221, 221); pdf.setLineWidth(0.2); pdf.line(M, H - 14, R, H - 14);
+    letter(7.5, false); kleur(grijs);
+    pdf.text(pdf.splitTextToSize(T(onder), R - M - 20), B / 2, H - 9.5, { align: "center" });
+    if(n > 1) pdf.text(T(p + " / " + n), R, H - 9.5, { align: "right" });
+  }
+  pdf.setProperties({ title: T(docNaam(d)), creator: "Stakkx" });
+  return pdf;
+}
+
+async function deelDocPdf(d){
+  const knop = $("#dbPdf");
+  knop.disabled = true;
+  try{
+    const pdf = await maakDocPdf(d);
+    const naam = docPdfNaam(d);
+    const blob = pdf.output("blob");
+    const bestand = typeof File === "function" ? new File([blob], naam, { type: "application/pdf" }) : null;
+    let gedeeld = false;
+    if(bestand && navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })){
+      try{
+        await navigator.share({ files: [bestand], title: docNaam(d) });
+        gedeeld = true;
+      }catch(e){
+        /* Zelf geannuleerd: niets doen. Anders gewoon downloaden. */
+        if(e && e.name === "AbortError") return;
+      }
+    }
+    if(gedeeld){
+      try{ const r = await docActie("verzonden", {}); toonDocument(r.document); }catch(e){}
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = naam;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast(vertaal("documenten.pdfGedownload", { naam }), "ok", 5000);
+  }catch(e){
+    meldFout(e);
+  }finally{
+    knop.disabled = false;
+  }
+}
+$("#dbPdf").addEventListener("click", () => { if(docInBeeld) deelDocPdf(docInBeeld); });
 
 /* Mailen: het mailprogramma openen met de klant, een onderwerp en een
    nette tekst. Daarna onthouden we dat het document verstuurd is. */
