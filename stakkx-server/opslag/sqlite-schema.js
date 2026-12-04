@@ -505,6 +505,25 @@ const MIGRATIES = [
         CREATE INDEX IF NOT EXISTS ix_docregel_art ON documentregels(artikel_id);
       `);
     }
+  },
+  {
+    v: 16,
+    naam: "klanten: particulier of zakelijk",
+    doe(db){
+      /* De lijst met bedrijven wordt een klantenlijst: er komen ook
+         particulieren in. Bestaande klanten zijn zakelijk. Twee particulieren
+         mogen dezelfde naam hebben (er zijn veel Jansens); de unieke naam
+         geldt daarom alleen nog voor zakelijke klanten. */
+      kolomErbij(db, "bedrijven", "soort", "soort TEXT NOT NULL DEFAULT 'zakelijk'");
+      db.exec(`
+        DROP INDEX IF EXISTS ux_bedr_naam;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_bedr_naam_zakelijk ON bedrijven(lower(trim(naam))) WHERE soort = 'zakelijk';
+      `);
+      /* Op het document komt ook de soort en het telefoonnummer mee in de
+         momentopname: een particulier heeft vaak geen e-mail. */
+      kolomErbij(db, "documenten", "bedrijf_soort",    "bedrijf_soort TEXT NOT NULL DEFAULT 'zakelijk'");
+      kolomErbij(db, "documenten", "bedrijf_telefoon", "bedrijf_telefoon TEXT NOT NULL DEFAULT ''");
+    }
   }
 ];
 

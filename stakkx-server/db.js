@@ -660,14 +660,22 @@ function bepaalLeverancier(v){
   return { id: nieuw, naam };
 }
 
-/* ---------------- Bedrijven (zakelijke klanten) ----------------
-   Een bedrijf is een adresboek, net als een leverancier — alleen aan de
-   verkoopkant. Bij het afrekenen kies je een bedrijf uit deze lijst; de
-   naam/adres/KVK/btw van dat moment gaan als momentopname op de bon mee. */
+/* ---------------- Klanten (tabel "bedrijven") ----------------
+   Een klant is een adresboek, net als een leverancier — alleen aan de
+   verkoopkant. Bij het afrekenen kies je een klant uit deze lijst; de
+   naam/adres/KVK/btw van dat moment gaan als momentopname op de bon mee.
+
+   Een klant is zakelijk of particulier. De tabel en de API heten nog
+   "bedrijven" (zo blijven back-ups en koppelingen werken); alleen het scherm
+   zegt "Klanten". Een particulier heeft geen KVK- of btw-nummer, en twee
+   particulieren mogen dezelfde naam hebben. */
+
+const KLANT_SOORTEN = ["zakelijk", "particulier"];
+function klantSoort(s){ return s === "particulier" ? "particulier" : "zakelijk"; }
 
 function rijNaarBedrijf(r){
   return {
-    id: r.id, naam: r.naam, contactpersoon: r.contactpersoon || "",
+    id: r.id, soort: klantSoort(r.soort), naam: r.naam, contactpersoon: r.contactpersoon || "",
     email: r.email || "", telefoon: r.telefoon || "", adres: r.adres || "",
     kvkNummer: r.kvkNummer || "", btwNummer: r.btwNummer || "", notitie: r.notitie || "",
     aangemaakt: r.aangemaakt || "",
@@ -688,23 +696,29 @@ async function bedrijf(id){
   return r ? rijNaarBedrijf(r) : null;
 }
 
-function bedrijfVelden(v, huidigeId){
+function bedrijfVelden(v, huidigeId, huidigeSoort){
+  const soort = v.soort === undefined ? (huidigeSoort || "zakelijk") : klantSoort(v.soort);
   const naam = tekstStrikt(v.naam, "naam", "een naam", 80, true);
-  const dubbel = db.prepare(
-    "SELECT id FROM bedrijven WHERE lower(trim(naam)) = lower(trim(?))").get(naam);
-  if(dubbel && dubbel.id !== huidigeId)
-    throw new Fout(`${naam} staat al in de lijst met bedrijven.`, 409, "naam");
+  /* Alleen een zakelijke naam moet uniek zijn; "Jan de Vries" kan twee
+     verschillende mensen zijn. */
+  if(soort === "zakelijk"){
+    const dubbel = db.prepare(
+      "SELECT id FROM bedrijven WHERE soort = 'zakelijk' AND lower(trim(naam)) = lower(trim(?))").get(naam);
+    if(dubbel && dubbel.id !== huidigeId)
+      throw new Fout(`${naam} staat al in de klantenlijst.`, 409, "naam");
+  }
   const email = tekstStrikt(v.email, "email", "het e-mailadres", 120, false);
   if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
     throw new Fout("Dat e-mailadres klopt niet — er moet een @ en een punt in staan.", 400, "email");
+  const zakelijk = soort === "zakelijk";
   return {
-    naam,
-    contactpersoon: tekstStrikt(v.contactpersoon, "contactpersoon", "de contactpersoon", 80, false),
+    soort, naam,
+    contactpersoon: zakelijk ? tekstStrikt(v.contactpersoon, "contactpersoon", "de contactpersoon", 80, false) : "",
     email,
     telefoon:  tekstStrikt(v.telefoon, "telefoon", "het telefoonnummer", 40, false),
     adres:     tekstStrikt(v.adres, "adres", "het adres", 200, false),
-    kvkNummer: tekstStrikt(v.kvkNummer, "kvkNummer", "het KVK-nummer", 40, false),
-    btwNummer: tekstStrikt(v.btwNummer, "btwNummer", "het btw-nummer", 40, false),
+    kvkNummer: zakelijk ? tekstStrikt(v.kvkNummer, "kvkNummer", "het KVK-nummer", 40, false) : "",
+    btwNummer: zakelijk ? tekstStrikt(v.btwNummer, "btwNummer", "het btw-nummer", 40, false) : "",
     notitie:   tekstStrikt(v.notitie, "notitie", "de notitie", 400, false)
   };
 }
@@ -713,9 +727,9 @@ async function nieuwBedrijf(v){
   return transactie(async () => {
     const w = bedrijfVelden(v, null);
     const id = uid();
-    db.prepare(`INSERT INTO bedrijven(id,naam,contactpersoon,email,telefoon,adres,kvkNummer,btwNummer,notitie,aangemaakt)
-                VALUES(?,?,?,?,?,?,?,?,?,?)`)
-      .run(id, w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, nu());
+    db.prepare(`INSERT INTO bedrijven(id,soort,naam,contactpersoon,email,telefoon,adres,kvkNummer,btwNummer,notitie,aangemaakt)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, w.soort, w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, nu());
     bumpVersie();
     return await bedrijf(id);
   });
@@ -724,11 +738,11 @@ async function nieuwBedrijf(v){
 async function wijzigBedrijf(id, v){
   return transactie(async () => {
     const bestaat = await bedrijf(id);
-    if(!bestaat) throw new Fout("Dit bedrijf bestaat niet (meer).", 404);
-    const w = bedrijfVelden(v, bestaat.id);
-    db.prepare(`UPDATE bedrijven SET naam=?, contactpersoon=?, email=?, telefoon=?, adres=?,
+    if(!bestaat) throw new Fout("Deze klant bestaat niet (meer).", 404);
+    const w = bedrijfVelden(v, bestaat.id, bestaat.soort);
+    db.prepare(`UPDATE bedrijven SET soort=?, naam=?, contactpersoon=?, email=?, telefoon=?, adres=?,
                 kvkNummer=?, btwNummer=?, notitie=? WHERE id=?`)
-      .run(w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, bestaat.id);
+      .run(w.soort, w.naam, w.contactpersoon, w.email, w.telefoon, w.adres, w.kvkNummer, w.btwNummer, w.notitie, bestaat.id);
     bumpVersie();
     return await bedrijf(bestaat.id);
   });
@@ -1729,7 +1743,8 @@ function rijNaarDocument(r, regels){
     bedrijfId: r.bedrijf_id || null, bedrijfNaam: r.bedrijf_naam || "",
     bedrijfContact: r.bedrijf_contact || "", bedrijfAdres: r.bedrijf_adres || "",
     bedrijfEmail: r.bedrijf_email || "", bedrijfKvk: r.bedrijf_kvk || "",
-    bedrijfBtw: r.bedrijf_btw || "",
+    bedrijfBtw: r.bedrijf_btw || "", bedrijfSoort: klantSoort(r.bedrijf_soort),
+    bedrijfTelefoon: r.bedrijf_telefoon || "",
     voorraadAfboeken: !!r.voorraad_afboeken, afgeboekt: !!r.afgeboekt,
     subtotaal: Number(r.subtotaal), btw: Number(r.btw), totaal: Number(r.totaal),
     btwRegels: rekenDocument(regelLijst).btwRegels,
@@ -1862,9 +1877,10 @@ function schrijfRegels(docId, regels){
 /* Bedrijfsgegevens als momentopname op het document zetten. */
 function zetKlant(docId, b){
   db.prepare(`UPDATE documenten SET bedrijf_id=?, bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?,
-              bedrijf_email=?, bedrijf_kvk=?, bedrijf_btw=? WHERE id=?`)
+              bedrijf_email=?, bedrijf_kvk=?, bedrijf_btw=?, bedrijf_soort=?, bedrijf_telefoon=? WHERE id=?`)
     .run(b ? b.id : null, b ? b.naam : "", b ? b.contactpersoon : "", b ? b.adres : "",
-         b ? b.email : "", b ? b.kvkNummer : "", b ? b.btwNummer : "", docId);
+         b ? b.email : "", b ? b.kvkNummer : "", b ? b.btwNummer : "",
+         b ? klantSoort(b.soort) : "zakelijk", b ? b.telefoon : "", docId);
 }
 
 async function zoekBedrijf(id){
@@ -2092,8 +2108,9 @@ async function offerteNaarFactuur(id, { voorraadAfboeken, door } = {}){
     const b = o.bedrijf_id ? await bedrijf(o.bedrijf_id) : null;
     if(b) zetKlant(nieuw, b);
     else db.prepare(`UPDATE documenten SET bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?, bedrijf_email=?,
-                     bedrijf_kvk=?, bedrijf_btw=? WHERE id=?`)
-           .run(o.bedrijf_naam, o.bedrijf_contact, o.bedrijf_adres, o.bedrijf_email, o.bedrijf_kvk, o.bedrijf_btw, nieuw);
+                     bedrijf_kvk=?, bedrijf_btw=?, bedrijf_soort=?, bedrijf_telefoon=? WHERE id=?`)
+           .run(o.bedrijf_naam, o.bedrijf_contact, o.bedrijf_adres, o.bedrijf_email, o.bedrijf_kvk, o.bedrijf_btw,
+                klantSoort(o.bedrijf_soort), o.bedrijf_telefoon || "", nieuw);
     schrijfRegels(nieuw, regels.map(r => ({
       artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
       sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
@@ -2151,12 +2168,13 @@ async function crediteer(id, { door, opmerking } = {}){
     }
     db.prepare(`INSERT INTO documenten
       (id,soort,nr,status,datum,vervaldatum,referentie,bedrijf_id,bedrijf_naam,bedrijf_contact,bedrijf_adres,
-       bedrijf_email,bedrijf_kvk,bedrijf_btw,voorraad_afboeken,afgeboekt,opmerking,credit_van,
+       bedrijf_email,bedrijf_kvk,bedrijf_btw,bedrijf_soort,bedrijf_telefoon,voorraad_afboeken,afgeboekt,opmerking,credit_van,
        aangemaakt,aangemaakt_door,gewijzigd,definitief_tijd)
-      VALUES(?,'creditnota',?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      VALUES(?,'creditnota',?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id2, nr, dag, dag, f.nr,
            f.bedrijf_id, f.bedrijf_naam, f.bedrijf_contact, f.bedrijf_adres, f.bedrijf_email,
-           f.bedrijf_kvk, f.bedrijf_btw, f.voorraad_afboeken, mutaties.length ? 1 : 0,
+           f.bedrijf_kvk, f.bedrijf_btw, klantSoort(f.bedrijf_soort), f.bedrijf_telefoon || "",
+           f.voorraad_afboeken, mutaties.length ? 1 : 0,
            tekstStrikt(opmerking, "opmerking", "de opmerking", 2000, false), f.id,
            tijd, wie, tijd, tijd);
     schrijfRegels(id2, regels.map(r => ({
@@ -2181,8 +2199,8 @@ function zetDocumentenTerug(lijst, idKaart){
     (id,soort,nr,status,datum,vervaldatum,referentie,bedrijf_id,bedrijf_naam,bedrijf_contact,bedrijf_adres,
      bedrijf_email,bedrijf_kvk,bedrijf_btw,voorraad_afboeken,afgeboekt,subtotaal,btw,totaal,opmerking,
      van_offerte,factuur_id,credit_van,aangemaakt,aangemaakt_door,gewijzigd,definitief_tijd,verzonden_tijd,
-     betaald_tijd,betaald_door)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+     betaald_tijd,betaald_door,bedrijf_soort,bedrijf_telefoon)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const inR = db.prepare(`INSERT INTO documentregels
     (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
@@ -2205,7 +2223,8 @@ function zetDocumentenTerug(lijst, idKaart){
             tekst(d.vanOfferte) || null, tekst(d.factuurId) || null, tekst(d.creditVan) || null,
             tekst(d.aangemaakt) || nu(), tekst(d.aangemaaktDoor) || "—", tekst(d.gewijzigd),
             tekst(d.definitiefTijd) || null, tekst(d.verzondenTijd) || null,
-            tekst(d.betaaldTijd) || null, tekst(d.betaaldDoor) || null);
+            tekst(d.betaaldTijd) || null, tekst(d.betaaldDoor) || null,
+            klantSoort(d.bedrijfSoort), tekst(d.bedrijfTelefoon));
     (Array.isArray(d.regels) ? d.regels : []).forEach((r, i) => {
       const artId = r.artikelId ? (idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId)) : null;
       inR.run(tekst(r.id) || uid(), id, i + 1, artId, tekst(r.sku), tekst(r.omschrijving),
@@ -3047,6 +3066,22 @@ async function importeerBackup(p){
     }
     zetMeta("verkoopnr", Number(p.verkoopnr) > 0 ? Math.floor(Number(p.verkoopnr)) : hoogsteBon);
 
+    /* Klanten uit de back-up die hier nog niet staan, komen erbij. Wie er al
+       staat blijft zoals hij is (net als bij leveranciers). Een zakelijke
+       naam die al bestaat slaan we over: die moet uniek blijven. */
+    for(const k of (Array.isArray(p.bedrijven) ? p.bedrijven : [])){
+      const kid = tekst(k && k.id), knaam = tekst(k && k.naam).trim();
+      if(!kid || !knaam) continue;
+      if(db.prepare("SELECT 1 FROM bedrijven WHERE id = ?").get(kid)) continue;
+      const ksoort = klantSoort(k.soort);
+      if(ksoort === "zakelijk" && db.prepare(
+        "SELECT 1 FROM bedrijven WHERE soort = 'zakelijk' AND lower(trim(naam)) = lower(trim(?))").get(knaam)) continue;
+      db.prepare(`INSERT INTO bedrijven(id,soort,naam,contactpersoon,email,telefoon,adres,kvkNummer,btwNummer,notitie,aangemaakt)
+                  VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(kid, ksoort, knaam.slice(0, 80), tekst(k.contactpersoon), tekst(k.email), tekst(k.telefoon),
+             tekst(k.adres), tekst(k.kvkNummer), tekst(k.btwNummer), tekst(k.notitie), tekst(k.aangemaakt) || nu());
+    }
+
     /* Offertes en facturen. Een oudere back-up heeft ze niet; dan laten we
        staan wat er is, in plaats van de administratie stilletjes leeg te
        maken met een back-up die er nooit van wist. */
@@ -3133,7 +3168,7 @@ module.exports = {
   versie, transactie, uid,
   artikelen, artikel, nieuwArtikel, wijzigArtikel, verwijderArtikelen, zetArchief, bulkWijzig,
   leveranciers, leverancier, nieuweLeverancier, wijzigLeverancier, verwijderLeverancier,
-  bedrijven, bedrijf, nieuwBedrijf, wijzigBedrijf, verwijderBedrijf,
+  KLANT_SOORTEN, bedrijven, bedrijf, nieuwBedrijf, wijzigBedrijf, verwijderBedrijf,
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   DOC_SOORTEN, DOC_STATUS, documenten, document: document_, documentTotalen, nieuwDocument, wijzigDocument,

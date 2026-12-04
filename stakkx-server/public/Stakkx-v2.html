@@ -1117,6 +1117,9 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .doc-kop{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px}
 .doc-klant{display:flex;gap:8px;align-items:stretch}
 .doc-klant select{flex:1;min-width:0}
+.klant-tweede{margin-top:4px}
+.klant-tweede:empty{display:none}
+#ovBedrijf.particulier .bedr-zakelijk{display:none}
 .doc-regels{width:100%;border-collapse:collapse;margin:6px 0 4px;table-layout:fixed}
 .doc-regels th{font-size:11.5px;font-weight:650;color:var(--text-dim);text-align:left;padding:4px 4px 6px;white-space:nowrap}
 .doc-regels th.num,.doc-regels td.num{text-align:right}
@@ -1654,7 +1657,7 @@ tbody td{padding:13px 12px}
       <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.personalisatie">Personalisatie</span></button>
       <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
       <button class="nav-btn inst-btn" data-inst="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.leveranciers">Leveranciers</span></button>
-      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Bedrijven</span></button>
+      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Klanten</span></button>
       <button class="nav-btn inst-btn" data-inst="meldingen"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
       <button class="nav-btn inst-btn" data-inst="api"><svg class="ic" aria-hidden="true"><use href="#i-etiket"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
       <button class="nav-btn inst-btn" data-inst="database"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
@@ -2024,7 +2027,7 @@ tbody td{padding:13px 12px}
             <th class="nosort" scope="col" data-i18n="tabel.wanneer">Wanneer</th>
             <th class="nosort" scope="col" data-i18n="verkopen.regels">Regels</th>
             <th class="nosort" scope="col" data-i18n="verkopen.betaalwijze">Betaald met</th>
-            <th class="nosort" scope="col" data-i18n="verkopen.bedrijf">Bedrijf</th>
+            <th class="nosort" scope="col" data-i18n="verkopen.bedrijf">Klant</th>
             <th class="nosort" scope="col" data-i18n="tabel.door">Door</th>
             <th class="nosort num" scope="col" data-i18n="verkopen.totaal">Totaal</th>
             <th class="nosort" scope="col"></th>
@@ -2543,10 +2546,10 @@ tbody td{padding:13px 12px}
       </div>
       <div class="card inst-sectie" data-inst="bedrijven" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n="instellingen.bedrijvenUitleg">
-          Bedrijven die zakelijk bij je kopen. Bij het afrekenen kies je een bedrijf uit deze lijst —
-          handig voor een factuur of om op rekening te verkopen.
+          Particulieren en bedrijven die bij je kopen. Je kiest een klant uit deze lijst bij een offerte,
+          een factuur of bij het afrekenen.
         </p>
-        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Bedrijf toevoegen</button>
+        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Klant toevoegen</button>
         <div id="bedrLijst"></div>
       </div>
       <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
@@ -3054,17 +3057,23 @@ tbody td{padding:13px 12px}
 <div class="overlay" id="ovBedrijf">
   <div class="modal">
     <div class="modal-head">
-      <h3 id="bedrTitel" data-i18n="bedrijf.nieuw">Nieuw bedrijf</h3>
+      <h3 id="bedrTitel" data-i18n="bedrijf.nieuw">Nieuwe klant</h3>
       <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="bedrId">
       <div class="inp">
-        <label data-i18n="bedrijf.naam">Naam *</label>
-        <input class="field" id="bedrNaam" placeholder="bv. Voorbeeld BV" data-i18n-plh="bedrijf.naamPlaceholder">
+        <div class="doc-tabs" role="group" aria-label="Soort klant" data-i18n-label="bedrijf.soortLabel" id="bedrSoort">
+          <button type="button" data-soort="particulier" aria-pressed="true" data-i18n="bedrijf.particulier">Particulier</button>
+          <button type="button" data-soort="zakelijk" aria-pressed="false" data-i18n="bedrijf.zakelijk">Zakelijk</button>
+        </div>
+      </div>
+      <div class="inp">
+        <label for="bedrNaam" id="bedrNaamLbl">Naam *</label>
+        <input class="field" id="bedrNaam" placeholder="bv. Voorbeeld BV">
       </div>
       <div class="grid2">
-        <div class="inp">
+        <div class="inp bedr-zakelijk">
           <label data-i18n="bedrijf.contactpersoon">Contactpersoon</label>
           <input class="field" id="bedrContact" placeholder="bv. Marja de Wit" data-i18n-plh="leverancier.contactPlaceholder">
         </div>
@@ -3081,7 +3090,7 @@ tbody td{padding:13px 12px}
         <label data-i18n="bedrijf.adres">Adres</label>
         <input class="field" id="bedrAdres" placeholder="bv. Hoofdstraat 1, 1234 AB Plaatsnaam" data-i18n-plh="bedrijf.adresPlaceholder">
       </div>
-      <div class="grid2">
+      <div class="grid2 bedr-zakelijk">
         <div class="inp">
           <label data-i18n="bedrijf.kvk">KVK-nummer</label>
           <input class="field mono" id="bedrKvk" placeholder="12345678">
@@ -3183,8 +3192,9 @@ tbody td{padding:13px 12px}
           <div class="hint" data-i18n="kassa.kortingHint">Gaat van het totaal af; de btw schuift evenredig mee.</div>
         </div>
         <div class="inp">
-          <label><span data-i18n="kassa.bedrijf">Bedrijf</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+          <label><span data-i18n="kassa.bedrijf">Klant</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
           <select class="field" id="afBedrijf"></select>
+          <div class="hint klant-tweede" id="afKlantInfo"></div>
           <div class="hint" data-i18n="kassa.bedrijfHint">Voor een factuur op naam van een bedrijf. Verplicht bij "Op rekening".</div>
         </div>
         <div class="mut">
@@ -3243,8 +3253,9 @@ tbody td{padding:13px 12px}
           <label for="docBedrijf" data-i18n="documenten.klant">Klant</label>
           <div class="doc-klant">
             <select class="field" id="docBedrijf"></select>
-            <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuw bedrijf" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuw bedrijf"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button class="btn" type="button" id="docNieuwBedrijf" title="Nieuwe klant" data-i18n-label="documenten.nieuwBedrijf" aria-label="Nieuwe klant"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg></button>
           </div>
+          <div class="hint klant-tweede" id="docKlantInfo"></div>
           <div class="err" id="docErrBedrijf"></div>
         </div>
         <div class="inp">
@@ -9661,13 +9672,57 @@ function tekenLeveranciers(){
 
 function bedrijfVan(id){ return db.bedrijven.find(b => b.id === id) || null; }
 
+/* Plaats uit een adres: het stuk na de postcode ("1234 AB Plaats"), anders
+   het laatste stuk na een komma. */
+function klantPlaats(adres){
+  const s = String(adres || "");
+  const m = s.match(/\d{4}\s?[A-Za-z]{2}\s+([^,]+)/);
+  if(m) return m[1].trim();
+  const delen = s.split(",").map(x => x.trim()).filter(Boolean);
+  return delen.length > 1 ? delen[delen.length - 1] : "";
+}
+/* De tweede regel bij een klant: soort, telefoon en plaats, zodat twee
+   mensen met dezelfde naam uit elkaar te houden zijn. */
+function klantTweedeRegel(b){
+  if(!b) return "";
+  return [vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"),
+          b.telefoon, klantPlaats(b.adres) || b.email].filter(Boolean).join(" · ");
+}
+/* In een keuzelijst kan geen echte tweede regel; bij een particulier of een
+   dubbele naam zetten we telefoon of plaats achter de naam. */
+function klantOptieTekst(b){
+  const naam = b.naam.trim().toLowerCase();
+  const dubbel = db.bedrijven.filter(x => x.naam.trim().toLowerCase() === naam).length > 1;
+  const extra = (b.soort === "particulier" || dubbel) ? (b.telefoon || klantPlaats(b.adres) || b.email) : "";
+  return extra ? `${b.naam} — ${extra}` : b.naam;
+}
 function vulBedrijfSelect(sel, gekozen){
   const el = $(sel);
   if(!el) return;
   el.innerHTML = `<option value="">${esc(vertaal("bedrijf.geenGekozen"))}</option>` +
-    db.bedrijven.map(b => `<option value="${esc(b.id)}">${esc(b.naam)}</option>`).join("");
+    db.bedrijven.map(b => `<option value="${esc(b.id)}">${esc(klantOptieTekst(b))}</option>`).join("");
   el.value = gekozen && db.bedrijven.some(b => b.id === gekozen) ? gekozen : "";
+  tekenKlantInfo(sel);
 }
+function tekenKlantInfo(sel){
+  const el = $(sel);
+  const vak = sel === "#docBedrijf" ? $("#docKlantInfo") : sel === "#afBedrijf" ? $("#afKlantInfo") : null;
+  if(!el || !vak) return;
+  vak.textContent = klantTweedeRegel(bedrijfVan(el.value));
+}
+$("#docBedrijf").addEventListener("change", () => tekenKlantInfo("#docBedrijf"));
+$("#afBedrijf").addEventListener("change", () => tekenKlantInfo("#afBedrijf"));
+
+let bedrSoortNu = "particulier";
+function zetBedrSoort(soort){
+  bedrSoortNu = soort === "zakelijk" ? "zakelijk" : "particulier";
+  $$("#bedrSoort button").forEach(b => b.setAttribute("aria-pressed", b.dataset.soort === bedrSoortNu ? "true" : "false"));
+  $("#ovBedrijf").classList.toggle("particulier", bedrSoortNu === "particulier");
+  const zak = bedrSoortNu === "zakelijk";
+  $("#bedrNaamLbl").textContent = vertaal(zak ? "bedrijf.bedrijfsnaam" : "bedrijf.naam");
+  $("#bedrNaam").placeholder = vertaal(zak ? "bedrijf.naamPlaceholder" : "bedrijf.naamPlaceholderParticulier");
+}
+$$("#bedrSoort button").forEach(b => b.addEventListener("click", () => zetBedrSoort(b.dataset.soort)));
 
 function openBedrijf(id){
   const b = id ? bedrijfVan(id) : null;
@@ -9681,6 +9736,8 @@ function openBedrijf(id){
   $("#bedrKvk").value      = b ? b.kvkNummer : "";
   $("#bedrBtw").value      = b ? b.btwNummer : "";
   $("#bedrNotitie").value  = b ? b.notitie : "";
+  /* Een nieuwe klant is standaard particulier: dat komt het vaakst voor. */
+  zetBedrSoort(b ? b.soort : "particulier");
   $("#bedrErr").classList.remove("show");
   $("#bedrWeg").style.display = b && beheerder() ? "" : "none";
   open_("#ovBedrijf");
@@ -9693,6 +9750,7 @@ $("#bedrOk").addEventListener("click", async () => {
   err.classList.remove("show");
   const id = $("#bedrId").value;
   const body = {
+    soort:          bedrSoortNu,
     naam:           $("#bedrNaam").value.trim(),
     contactpersoon: $("#bedrContact").value.trim(),
     email:          $("#bedrEmail").value.trim(),
@@ -9757,7 +9815,7 @@ function tekenBedrijven(){
       <th class="nosort num" scope="col">${esc(vertaal("verkopen.titel"))}</th><th class="nosort" scope="col"></th>
     </tr></thead>
     <tbody>${db.bedrijven.map(b => `<tr data-bedrijf="${esc(b.id)}">
-      <td><strong>${esc(b.naam)}</strong>${b.kvkNummer
+      <td><strong>${esc(b.naam)}</strong> <span class="pill concept">${esc(vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"))}</span>${b.kvkNummer
         ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(vertaal("bedrijf.kvkKort", { nummer: b.kvkNummer }))}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(b.contactpersoon || "—")}${
         b.telefoon ? `<div style="font-size:12px">${esc(b.telefoon)}</div>` : ""}</td>

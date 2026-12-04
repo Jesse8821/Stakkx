@@ -201,6 +201,38 @@ async function draai(){
     eisGelijk(w2.factuurTermijn, 0, "direct betalen (0 dagen) mag ook");
   });
 
+  /* ---------------- Klanten: particulier of zakelijk ---------------- */
+
+  let particulier;
+  await test("een particuliere klant: naam, telefoon, e-mail en adres, geen KVK of btw", async () => {
+    particulier = await db.nieuwBedrijf({ soort:"particulier", naam:"Test Klant", telefoon:"0600000000",
+      email:"test@example.com", adres:"Teststraat 1, 0000 AA Teststad", kvkNummer:"123", btwNummer:"NL0" });
+    eisGelijk(particulier.soort, "particulier");
+    eisGelijk(particulier.kvkNummer, "", "een particulier heeft geen KVK-nummer");
+    eisGelijk(particulier.btwNummer, "", "en geen btw-nummer");
+    eisGelijk(klant.soort, "zakelijk", "zonder soort is een klant zakelijk, net als vroeger");
+    const o = await db.nieuwDocument({ soort:"offerte", bedrijfId: particulier.id,
+      regels:[{ omschrijving:"Windows opnieuw installeren", aantal:1, prijs:50 }] });
+    eisGelijk(o.bedrijfSoort, "particulier", "soort staat als momentopname op het document");
+    eisGelijk(o.bedrijfTelefoon, "0600000000", "telefoon ook");
+  });
+
+  await test("twee particulieren mogen dezelfde naam hebben, twee bedrijven niet", async () => {
+    const tweede = await db.nieuwBedrijf({ soort:"particulier", naam:"Test Klant", telefoon:"0611111111" });
+    eis(tweede.id !== particulier.id, "een tweede Test Klant");
+    await eisFout(() => db.nieuwBedrijf({ soort:"zakelijk", naam:"Bouwbedrijf Jansen" }), "staat al");
+    /* een particulier met de naam van een bedrijf is ook geen botsing */
+    const p2 = await db.nieuwBedrijf({ soort:"particulier", naam:"Bouwbedrijf Jansen" });
+    eisGelijk(p2.soort, "particulier");
+    /* zakelijk maken van een dubbele naam lukt dan weer niet */
+    await eisFout(() => db.wijzigBedrijf(p2.id, Object.assign({}, p2, { soort:"zakelijk" })), "staat al");
+    /* bewerken zonder soort laat de soort staan */
+    const p3 = await db.wijzigBedrijf(tweede.id, { naam:"Test Klant", telefoon:"0622222222" });
+    eisGelijk(p3.soort, "particulier");
+    await db.verwijderBedrijf(p2.id);
+    await db.verwijderBedrijf(tweede.id);
+  });
+
   await db.sluit();
   rapport("Offertes en facturen");
 }
