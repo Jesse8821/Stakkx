@@ -11453,6 +11453,9 @@ function toonDocument(d){
     `<button class="btn${klasse ? " " + klasse : ""}" type="button" data-actie="${actie}">${esc(vertaal(sleutel))}</button>`;
   const acties = [];
   if(d.soort === "offerte"){
+    /* Verlopen: een kopie met nieuw nummer en nieuwe datums, om de prijzen
+       bij te werken. */
+    if(d.verlopen) acties.push(knop("opnieuw", "documenten.opnieuw", "primary"));
     if(docMagBewerken(d)) acties.push(knop("bewerk", "documenten.bewerken"));
     if(d.factuurId) acties.push(knop("naarFactuur", "documenten.openFactuur"));
     else{
@@ -11527,6 +11530,11 @@ $("#dbActies").addEventListener("click", async e => {
     if(actie === "afgewezen" || actie === "terugVerzonden"){
       const r = await docActie("status", { status: actie === "afgewezen" ? "afgewezen" : "verzonden" });
       return toonDocument(r.document);
+    }
+    if(actie === "opnieuw"){
+      const r = await docActie("opnieuw", {});
+      toast(vertaal("documenten.opnieuwGemaakt", { oud: d.nr, nr: r.document.nr }), "ok", 6000);
+      return openDocEditor("offerte", r.document);
     }
     if(actie === "maakFactuur"){
       const r = await docActie("factuur", {});

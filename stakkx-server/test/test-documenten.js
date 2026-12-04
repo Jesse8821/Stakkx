@@ -308,6 +308,26 @@ async function draai(){
     eisGelijk(f.werksoort, "build");
   });
 
+  await test("Opnieuw: een verlopen offerte wordt een nieuwe conceptofferte met nieuw nummer en datums", async () => {
+    const oud = await db.nieuwDocument({ soort:"offerte", bedrijfId: particulier.id, datum:"2026-01-05",
+      vervaldatum:"2026-01-08", werksoort:"build", budget: 900, referentie:"Testbuild",
+      regels:[{ omschrijving:"Testonderdeel", aantal:2, prijs:"10,50", btw:21 }, { omschrijving:"Testoptimalisatie", aantal:1, prijs:0, btw:21 }] });
+    eisGelijk(oud.verlopen, true, "de oude offerte is verlopen");
+    const nieuw = await db.offerteOpnieuw(oud.id, "Jesse");
+    eis(nieuw.id !== oud.id && nieuw.nr && nieuw.nr !== oud.nr, "nieuw nummer: " + nieuw.nr);
+    eisGelijk(nieuw.status, "concept");
+    const n = new Date(), dag = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+    eisGelijk(nieuw.datum, dag, "datum is vandaag");
+    eis(nieuw.vervaldatum > nieuw.datum, "nieuwe geldigheid");
+    eisGelijk(nieuw.verlopen, false);
+    eisGelijk(nieuw.regels.map(r => [r.omschrijving, r.aantal, r.prijs]), [["Testonderdeel", 2, 10.5], ["Testoptimalisatie", 1, 0]]);
+    eisGelijk([nieuw.bedrijfId, nieuw.werksoort, nieuw.budget, nieuw.referentie], [particulier.id, "build", 900, "Testbuild"]);
+    eisGelijk(nieuw.totaal, oud.totaal);
+    const oudNa = await db.document(oud.id);
+    eisGelijk([oudNa.nr, oudNa.status], [oud.nr, oud.status], "de oude offerte blijft zoals hij was");
+    await eisFout(() => db.offerteOpnieuw("bestaat-niet", "Jesse"), "bestaat niet");
+  });
+
   await db.sluit();
   rapport("Offertes en facturen");
 }

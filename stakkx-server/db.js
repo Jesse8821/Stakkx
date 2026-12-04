@@ -2157,6 +2157,44 @@ async function offerteNaarFactuur(id, { voorraadAfboeken, door } = {}){
   });
 }
 
+/* "Opnieuw": een kopie van een (verlopen) offerte met een nieuw nummer, de
+   datum van vandaag en een nieuwe geldigheid, als concept. Klant, regels,
+   referentie, opmerking, soort werk en budget gaan mee. De oude offerte
+   blijft zoals hij is. De KOR is die van nu, net als bij een nieuw document. */
+async function offerteOpnieuw(id, door){
+  const o = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+  if(!o) throw new Fout("Deze offerte bestaat niet (meer).", 404);
+  if(o.soort !== "offerte") throw new Fout("Alleen een offerte kun je opnieuw maken.", 409);
+  const regels = db.prepare("SELECT * FROM documentregels WHERE document_id = ? ORDER BY positie").all(o.id);
+  const dag = vandaag();
+  const verval = plusDagen(dag, await standaardTermijn("offerte"));
+  const kor = (await inst()).btwKor ? 1 : 0;
+  const b = o.bedrijf_id ? await bedrijf(o.bedrijf_id) : null;
+  return transactie(async () => {
+    const nieuw = uid(), tijd = nu();
+    const nr = volgendDocNr("offerte", dag);
+    db.prepare(`INSERT INTO documenten
+      (id,soort,nr,status,datum,vervaldatum,referentie,voorraad_afboeken,opmerking,
+       van_offerte,aangemaakt,aangemaakt_door,gewijzigd,kor,werksoort,budget)
+      VALUES(?,'offerte',?,'concept',?,?,?,0,?,NULL,?,?,?,?,?,?)`)
+      .run(nieuw, nr, dag, verval, o.referentie || "", o.opmerking || "", tijd, tekst(door) || "—", tijd,
+           kor, o.werksoort || "", o.budget === undefined ? null : o.budget);
+    if(b) zetKlant(nieuw, b);
+    else db.prepare(`UPDATE documenten SET bedrijf_naam=?, bedrijf_contact=?, bedrijf_adres=?, bedrijf_email=?,
+                     bedrijf_kvk=?, bedrijf_btw=?, bedrijf_soort=?, bedrijf_telefoon=? WHERE id=?`)
+           .run(o.bedrijf_naam, o.bedrijf_contact, o.bedrijf_adres, o.bedrijf_email, o.bedrijf_kvk, o.bedrijf_btw,
+                klantSoort(o.bedrijf_soort), o.bedrijf_telefoon || "", nieuw);
+    const bestaat = db.prepare("SELECT 1 FROM artikelen WHERE id = ?");
+    schrijfRegels(nieuw, zonderBtwBijKor(regels.map(r => ({
+      artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
+      sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
+      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel)
+    })), kor).map(r => Object.assign(r, { regel: regelBedrag(r.aantal, r.prijs, r.korting) })));
+    bumpVersie();
+    return await document_(nieuw);
+  });
+}
+
 /* Betaald afvinken, of terugzetten als dat per ongeluk gebeurde. Geldt voor
    een definitieve factuur, en voor een creditnota (= terugbetaald). */
 async function zetDocumentBetaald(id, betaald, door){
@@ -3235,7 +3273,7 @@ module.exports = {
   volgendeSku, zetVolgendNummer, foto,
   boek, boekEen, zetBesteld,
   DOC_SOORTEN, DOC_STATUS, documenten, document: document_, documentTotalen, nieuwDocument, wijzigDocument,
-  verwijderDocument, maakDefinitief, zetOfferteStatus, markeerVerzonden, offerteNaarFactuur,
+  verwijderDocument, maakDefinitief, zetOfferteStatus, markeerVerzonden, offerteNaarFactuur, offerteOpnieuw,
   zetDocumentBetaald, crediteer,
   BETAALWIJZEN, verkopen, verkoop, verkoopTotalen, nieuweVerkoop, retourneerVerkoop, zetVerkoopBetaald, kassaTop,
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,

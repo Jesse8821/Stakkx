@@ -298,6 +298,29 @@ await test("PDF delen op een telefoon gebruikt de deelknop met het bestand", asy
   await p.keyboard.press("Escape");
 });
 
+await test("een verlopen offerte krijgt de knop Opnieuw en wordt een nieuwe offerte", async () => {
+  const oud = await db.nieuwDocument({ soort: "offerte", bedrijfId: klantId, datum: "2026-01-05", vervaldatum: "2026-01-08",
+    werksoort: "build", regels: [{ omschrijving: "Testonderdeel oud", aantal: 1, prijs: 100, btw: 21 }] }, "Jesse");
+  await p.waitForFunction(() => !docBezig);
+  await p.evaluate(() => haalDocumenten());
+  await p.waitForFunction(id => docLijst.some(d => d.id === id), oud.id);
+  await p.evaluate(id => openDocMetId(id), oud.id);
+  await p.waitForSelector("#ovDocBekijk.open");
+  eis(await p.locator('#dbActies [data-actie="opnieuw"]').count() === 1, "knop Opnieuw bij een verlopen offerte");
+  await p.click('#dbActies [data-actie="opnieuw"]');
+  await p.waitForSelector("#ovDocument.open");
+  eis((await regelTeksten())[0] === "Testonderdeel oud", "de regels gaan mee");
+  const nieuwId = await p.inputValue("#docId");
+  const nieuw = await db.document(nieuwId);
+  eis(nieuw.nr !== oud.nr && nieuw.status === "concept" && !nieuw.verlopen, "nieuw nummer, concept, niet verlopen");
+  await p.keyboard.press("Escape");
+  /* een offerte die nog geldig is heeft de knop niet */
+  await p.evaluate(id => openDocMetId(id), nieuwId);
+  await p.waitForSelector("#ovDocBekijk.open");
+  eis(await p.locator('#dbActies [data-actie="opnieuw"]').count() === 0, "geen Opnieuw bij een geldige offerte");
+  await p.keyboard.press("Escape");
+});
+
 await test("geen fouten in de console", async () => {
   eis(consoleFouten.length === 0, consoleFouten.join(" | "));
 });

@@ -1395,7 +1395,9 @@
       "zonderPrijsVraag": "{aantal} regel(s) hebben nog geen prijs. Toch opslaan? Die regels krijgen dan €0 en staan op de offerte als \"inbegrepen\".",
       "pdfDelen": "PDF delen",
       "pdfFout": "De PDF-bibliotheek kon niet geladen worden. Ververs de pagina en probeer het opnieuw.",
-      "pdfGedownload": "{naam} is gedownload."
+      "pdfGedownload": "{naam} is gedownload.",
+      "opnieuw": "Opnieuw",
+      "opnieuwGemaakt": "Offerte {nr} gemaakt als kopie van {oud}. Kijk de prijzen even na."
     }
   },
   "en": {
@@ -2773,7 +2775,9 @@
       "zonderPrijsVraag": "{aantal} line(s) have no price yet. Save anyway? Those lines get €0 and show on the quote as \"included\".",
       "pdfDelen": "Share PDF",
       "pdfFout": "The PDF library could not be loaded. Refresh the page and try again.",
-      "pdfGedownload": "{naam} has been downloaded."
+      "pdfGedownload": "{naam} has been downloaded.",
+      "opnieuw": "Again",
+      "opnieuwGemaakt": "Quote {nr} created as a copy of {oud}. Check the prices."
     }
   }
 }

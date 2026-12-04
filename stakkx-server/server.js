@@ -838,6 +838,13 @@ async function route(req, res, url){
     return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
+  /* Een (verlopen) offerte opnieuw maken: kopie met nieuw nummer en datums. */
+  if(/^\/api\/documenten\/[^/]+\/opnieuw$/.test(p) && m === "POST"){
+    const d = await db.offerteOpnieuw(deel(3), wie.naam);
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
   if(/^\/api\/documenten\/[^/]+\/betaald$/.test(p) && (m === "POST" || m === "DELETE")){
     const d = await db.zetDocumentBetaald(deel(3), m === "POST", wie.naam);
     await meld();
