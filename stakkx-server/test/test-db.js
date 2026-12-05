@@ -63,6 +63,21 @@ async function draai(){
     eis(/notitie/i.test(m), "de melding noemt het veld: " + m);
   });
 
+  await test("een artikel kan een link hebben", async () => {
+    const a = (await db.nieuwArtikel(basis({ sku:"SF-1093", naam:"Met link",
+      link:"https://www.voorbeeld.nl/product/1" }))).artikel;
+    eisGelijk(a.link, "https://www.voorbeeld.nl/product/1", "de link komt er ongeschonden uit");
+    const b = await db.wijzigArtikel(a.id, basis({ sku:"SF-1093", naam:"Met link", link:"www.leverancier.nl/x" }));
+    eisGelijk(b.link, "https://www.leverancier.nl/x", "zonder https:// zetten we het er zelf voor");
+    const c = await db.wijzigArtikel(a.id, basis({ sku:"SF-1093", naam:"Met link", link:"" }));
+    eisGelijk(c.link, "", "leeg maken mag ook");
+  });
+
+  await test("een link die geen webadres is wordt geweigerd", async () => {
+    const m = await foutMelding(() => db.nieuwArtikel(basis({ sku:"SF-1094", link:"javascript:alert(1)" })));
+    eis(/link/i.test(m), "de melding noemt de link: " + m);
+  });
+
   await test("lege prijs blijft leeg, geen 0", async () => {
     const a = (await db.nieuwArtikel(basis({ sku:"SF-1004", naam:"Zonder prijs" }))).artikel;
     eisGelijk(a.inkoop, "");

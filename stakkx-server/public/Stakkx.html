@@ -769,6 +769,27 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .snelchip .aa.op{color:var(--danger)}
 .dt-notitie{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;
   background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px}
+.dt-link{overflow-wrap:anywhere;text-decoration:none}
+.dt-link:hover{text-decoration:underline}
+/* --- venster "productinfo gevonden": per veld kiezen wat je overneemt --- */
+.af-knoppen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.af-teller{margin-left:auto;font-size:12.5px;color:var(--text-dim)}
+.af-lijst{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.af-rij{display:grid;grid-template-columns:auto 150px minmax(0,1fr);gap:10px;align-items:start;
+  padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--rij-lijn)}
+.af-rij:last-child{border-bottom:0}
+.af-rij:hover{background:var(--rij-hover)}
+.af-rij input{margin:2px 0 0;cursor:pointer}
+.af-rij .l{font-size:13.5px;font-weight:600}
+.af-rij .w{font-size:13px;color:var(--text-dim);white-space:pre-wrap;overflow-wrap:anywhere;
+  max-height:7.5em;overflow:auto}
+.af-rij .w img{display:block;max-width:72px;max-height:72px;border-radius:6px;background:#fff}
+.af-rij .af-nu{display:block;white-space:normal;font-size:11.5px;color:var(--warn);margin-top:3px}
+.af-rij .af-noot{display:block;white-space:normal;font-size:11.5px;color:var(--text-dim);margin-top:3px}
+@media (max-width:560px){
+  .af-rij{grid-template-columns:auto minmax(0,1fr)}
+  .af-rij .w{grid-column:2}
+}
 /* --- lokvak tegen autofill ---
    Chrome/Edge vullen soms ongevraagd een opgeslagen e-mailadres in het eerste
    veld dat ze voor een inlogveld aanzien. Deze twee velden staan daar vóór en
@@ -2820,7 +2841,7 @@ tbody td{padding:13px 12px}
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n-html="instellingen.importUitleg">
           Importeer een CSV-bestand met je voorraad — ook vanuit een ander systeem, zoals een export uit
           <span class="mono">Exact</span>. Komen de kolomnamen niet exact overeen met het Stakkx-formaat
-          (<span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, notitie, inkoop, verkoop, btw</span>),
+          (<span class="mono">sku, naam, locatie, aantal, min, barcode, leverancier, eenheid, verpakking, notitie, link, inkoop, verkoop, btw</span>),
           dan kun je ze zelf koppelen. Bestaande SKU's worden bijgewerkt.
         </p>
         <div style="display:flex;gap:9px;flex-wrap:wrap">
@@ -2934,6 +2955,16 @@ tbody td{padding:13px 12px}
                   placeholder="Alles wat niet in een vakje past — bijvoorbeeld: alleen per doos van 6 te bestellen, of: vervanger is artikel SF-1042." data-i18n-plh="artikel.notitiesPlaceholder"></textarea>
         <div class="hint" data-i18n="artikel.notitiesHint">Deze tekst staat bij het artikel en is doorzoekbaar. Maximaal 2000 tekens.</div>
       </div>
+      <div class="inp">
+        <label for="artLink"><span data-i18n="artikel.link">Link</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+        <div style="display:flex;gap:8px">
+          <input class="field" id="artLink" inputmode="url" maxlength="500" autocomplete="off"
+                 name="stakkx-artikel-link" data-form-type="other" spellcheck="false"
+                 placeholder="bv. https://www.leverancier.nl/product/123" data-i18n-plh="artikel.linkPlaceholder" style="flex:1;min-width:0">
+          <button class="btn" type="button" id="btnLinkOpen" title="Link openen in een nieuw tabblad" data-i18n-titel="artikel.linkOpenenTitel" data-i18n="artikel.linkOpenen">Openen</button>
+        </div>
+        <div class="hint" data-i18n="artikel.linkHint">Bijvoorbeeld de productpagina bij je leverancier. In het detailscherm van het artikel kun je erop klikken.</div>
+      </div>
 
       <div class="scheiding prijs-alleen"><span data-i18n="artikel.prijzen">Prijzen</span></div>
       <div class="inp prijs-alleen" style="margin-bottom:10px">
@@ -2996,6 +3027,29 @@ tbody td{padding:13px 12px}
     <div class="modal-foot">
       <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn primary" id="btnArtOpslaan" data-i18n="algemeen.opslaan">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PRODUCTINFO: KIEZEN WAT JE OVERNEEMT ============ -->
+<div class="overlay" id="ovAutofill">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 data-i18n="autofill.titel">Productinfo gevonden</h3>
+      <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="afUitleg" style="margin:0 0 12px"></p>
+      <div class="af-knoppen">
+        <button class="btn sm" type="button" id="afAlles" data-i18n="autofill.allesSelecteren">Alles selecteren</button>
+        <button class="btn sm" type="button" id="afNiets" data-i18n="autofill.nietsSelecteren">Niets selecteren</button>
+        <span class="af-teller" id="afTeller"></span>
+      </div>
+      <div class="af-lijst" id="afLijst"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="afInvullen" data-i18n="autofill.invullen">Invullen</button>
     </div>
   </div>
 </div>
@@ -3611,7 +3665,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.3";
+const STAKKX_VERSIE = "1.0.4";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -4860,7 +4914,7 @@ const ART_VAKKEN = {
   sku:"#artSku", naam:"#artNaam", barcode:"#artBarcode", magazijn:"#artMag",
   stelling:"#artStel", vak:"#artVak", min:"#artMin", aantal:"#artAantal",
   eenheid:"#artEenheid", leverancier:"#artLev", bestelaantal:"#artBestel",
-  verpakking:"#artVerpakking", notitie:"#artNotitie",
+  verpakking:"#artVerpakking", notitie:"#artNotitie", link:"#artLink",
   inkoop:"#artInkoop", verkoop:"#artVerkoop", btw:"#artBtw"
 };
 const BOEK_VAKKEN = { aantal:"#boekAantal", verpakkingen:"#boekAantal", magazijn:"#boekNaarMag" };
@@ -5236,6 +5290,8 @@ function openArtikel(id){
   $("#artBestel").value  = a ? (a.bestelaantal||0) : "";
   $("#artVerpakking").value = a ? (a.verpakking||0) : "";
   $("#artNotitie").value = a ? (a.notitie||"") : "";
+  $("#artLink").value    = a ? (a.link||"") : "";
+  autofill.laatsteCode   = "";
   $("#artInkoop").value  = a && Number.isFinite(Number(a.inkoop))  && a.inkoop  !== "" ? a.inkoop  : "";
   $("#artVerkoop").value = a && Number.isFinite(Number(a.verkoop)) && a.verkoop !== "" ? a.verkoop : "";
   $("#artBtw").value     = String(a ? btwVan(a) : BTW_STD);
@@ -5313,6 +5369,7 @@ async function ophalenViaOpenFacts(host, bron, code) {
           beschrijving: p.generic_name || "",
           categorie: p.categories || "",
           foto: p.image_url || p.image_front_url || "",
+          link: `https://${host}/product/${encodeURIComponent(code)}`,
           bron
         };
       }
@@ -5350,6 +5407,7 @@ async function ophalenBarcodeInfo(barcode) {
             beschrijving: gevonden.ingredients ? `Ingrediënten: ${gevonden.ingredients}` : "",
             categorie: gevonden.foodCategory || "Food",
             foto: "",
+            link: gevonden.fdcId ? `https://fdc.nal.usda.gov/food-details/${encodeURIComponent(gevonden.fdcId)}/nutrients` : "",
             bron: "USDA FoodData Central"
           };
         }
@@ -5374,6 +5432,7 @@ async function ophalenBarcodeInfo(barcode) {
             categorie: item.category || "",
             foto: item.images && item.images.length > 0 ? item.images[0] : "",
             ean: item.ean || "",
+            link: `https://www.upcitemdb.com/upc/${encodeURIComponent(code)}`,
             bron: "UpcItemDb"
           };
         }
@@ -5398,6 +5457,7 @@ async function ophalenBarcodeInfo(barcode) {
             beschrijving: v.authors ? `Auteur(s): ${v.authors.join(", ")}` : "",
             categorie: v.categories ? v.categories.join(", ") : "Boek",
             foto: v.imageLinks ? (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail || "").replace(/^http:/, "https:") : "",
+            link: (v.infoLink || v.canonicalVolumeLink || "").replace(/^http:/, "https:"),
             bron: "Google Books"
           };
         }
@@ -5423,6 +5483,7 @@ async function ophalenBarcodeInfo(barcode) {
             beschrijving: auteurs ? `Auteur(s): ${auteurs}` : "",
             categorie: "Boek",
             foto: book.cover && book.cover.large ? book.cover.large : (book.cover && book.cover.medium ? book.cover.medium : ""),
+            link: (book.url || "").replace(/^http:/, "https:"),
             bron: "Open Library"
           };
         }
@@ -5533,6 +5594,9 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     if(n < 0)               return fout(vertaal("artikel.magNietNegatief", { wat }), veld);
   }
 
+  const link = normaliseerLink($("#artLink").value);
+  if(link === null) return fout(vertaal("artikel.linkOngeldig"), "link");
+
   const velden = {
     sku, naam, barcode: bc,
     magazijn:  $("#artMag").value.trim(),
@@ -5545,6 +5609,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
     verpakking:   Math.max(0, Math.floor(Number($("#artVerpakking").value)||0)),
     notitie:  $("#artNotitie").value.trim(),
+    link,
     inkoop:   prijsExclUit("#artInkoop"),
     verkoop:  prijsExclUit("#artVerkoop"),
     btw:      Number($("#artBtw").value),
@@ -5701,6 +5766,9 @@ async function openDetail(id){
         })())}
         ${veld(esc(vertaal("artikel.bestelaantal")), a.bestelaantal || "—")}
         ${veld(esc(vertaal("artikel.perVerpakking")), a.verpakking ? `${a.verpakking} ${esc(a.eenheid || vertaal("artikel.eenheidStuks"))}` : "—")}
+        ${a.link && /^https?:\/\//i.test(a.link) ? veld(esc(vertaal("artikel.link")),
+          `<a class="veld-link dt-link" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer"
+              title="${esc(a.link)}">${esc(korteLink(a.link))}</a>`) : ""}
       </div>
     </div>
 
@@ -8539,170 +8607,282 @@ $("#btnScanArt").addEventListener("click", () => {
         vertaal("scannen.barcodeBijAnder", { naam: dubbel.naam, sku: dubbel.sku }));
     } else {
       toast(vertaal("scannen.barcodeGescand", { code }), "ok");
-      // Trigger blur om lookup te starten
-      $("#artBarcode").blur();
+      // Productinfo opzoeken; wat je overneemt kies je zelf in het venster
+      zoekProductinfo(true);
     }
   });
 });
 
-/* --- Automatische barcode lookup bij invoer --- */
-$("#artBarcode").addEventListener("blur", async () => {
+/* --- Productinfo bij een barcode: zelf kiezen wat je overneemt ---
+   Een gevonden product wordt niet meer meteen in het formulier gezet. Er
+   verschijnt een venster met per veld een vinkje en de gevonden waarde, plus
+   "Alles selecteren" en "Niets selecteren". Velden die je zelf al hebt
+   ingevuld staan standaard uit, zodat er niets van jezelf verdwijnt.
+
+   Vanzelf opzoeken (bij het verlaten van het barcodeveld) gebeurt alleen bij
+   een nieuw artikel met nog lege omschrijving, en één keer per code. Enter in
+   het barcodeveld (ook een USB-scanner) of scannen met de camera zoekt altijd. */
+const autofill = { opties: [], laatsteCode: "", bezig: false };
+
+/* Zelfde regels als op de server: alleen http(s). Staat er geen http(s)://
+   voor, dan zetten we er https:// voor. "" = leeg, null = geen geldige link. */
+function normaliseerLink(waarde){
+  const t = String(waarde ?? "").trim();
+  if(!t) return "";
+  const metSchema = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t) ? t : "https://" + t;
+  if(metSchema.length > 500) return null;
+  try{
+    const u = new URL(metSchema);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.hostname ? metSchema : null;
+  }catch(e){ return null; }
+}
+/* Kort te tonen: alleen de website, met "/…" als er nog een pad achter zit. */
+function korteLink(url){
+  try{
+    const u = new URL(url);
+    return u.hostname.replace(/^www\./, "") + (u.pathname.length > 1 || u.search ? "/…" : "");
+  }catch(e){ return String(url || ""); }
+}
+
+$("#btnLinkOpen").addEventListener("click", () => {
+  const link = normaliseerLink($("#artLink").value);
+  if(link === "") return toast(vertaal("artikel.linkLeeg"), "warn");
+  if(link === null) return zetVeldFout(ART_VAKKEN, "link", vertaal("artikel.linkOngeldig"));
+  window.open(link, "_blank", "noopener");
+});
+
+/* Een ruwe schatting van de inkoopprijs, op basis van de bron en de naam. */
+function schatInkoopprijs(info){
+  const naam = (info.naam || "").toLowerCase();
+  let min, max;
+  if(info.bron === "Open Food Facts" || info.bron === "USDA FoodData Central"){
+    if(naam.includes("cola") || naam.includes("soda"))                { min = 1.50; max = 2.50; }
+    else if(naam.includes("water"))                                    { min = 0.50; max = 1.50; }
+    else if(naam.includes("beer") || naam.includes("bier"))            { min = 1.00; max = 2.00; }
+    else if(naam.includes("chocolate") || naam.includes("chocolade"))  { min = 1.50; max = 3.00; }
+    else if(naam.includes("milk") || naam.includes("melk"))            { min = 1.00; max = 2.00; }
+    else if(naam.includes("bread") || naam.includes("brood"))          { min = 1.50; max = 3.50; }
+    else if(naam.includes("cheese") || naam.includes("kaas"))          { min = 3.00; max = 8.00; }
+    else                                                               { min = 2.00; max = 5.00; }
+  }else if(info.bron === "Open Library" || info.bron === "Google Books"){
+    min = 10.00; max = 25.00;
+  }else{
+    if(naam.includes("toy") || naam.includes("speelgoed"))                  { min = 5.00;  max = 25.00; }
+    else if(naam.includes("electronics") || naam.includes("elektronica"))   { min = 10.00; max = 50.00; }
+    else if(naam.includes("tool") || naam.includes("gereedschap"))          { min = 5.00;  max = 30.00; }
+    else                                                                    { min = 5.00;  max = 15.00; }
+  }
+  return { min, max, gem: Math.round((min + max) / 2 * 100) / 100 };
+}
+
+/* Een productfoto van internet ophalen en als foto van het artikel zetten. */
+async function laadProductfoto(url){
+  try{
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error("HTTP " + resp.status);
+    const blob = await resp.blob();
+    if(!blob.type.startsWith("image/") || blob.size >= 12 * 1024 * 1024)
+      throw new Error("geen bruikbare afbeelding");
+    const reader = new FileReader();
+    reader.onload = e => {
+      fotoTijdelijk = e.target.result;
+      tekenArtFoto();
+      toast(vertaal("artikel.fotoGeladen"), "ok");
+    };
+    reader.readAsDataURL(blob);
+  }catch(e){
+    console.log("Foto laden mislukt:", e);
+    toast(vertaal("autofill.fotoMislukt"), "warn");
+  }
+}
+
+/* Alle keuzes voor het venster: wat er gevonden is, wat er nu staat en hoe
+   het wordt ingevuld. Een voorstel dat niets zou veranderen laten we weg.
+   De volgorde is ook de volgorde van invullen: het btw-tarief komt vóór de
+   inkoopprijs, zodat een prijs incl. btw met het juiste tarief wordt omgerekend. */
+function autofillOpties(info, barcode){
+  const opties = [];
+  const nu = sel => $(sel).value.trim();
+  /* huidig = wat er nu staat; leeg = staat standaard aan. */
+  const voeg = (sleutel, label, waarde, huidig, vul, extra) => {
+    if(waarde === "" || waarde == null) return;
+    if(huidig && String(huidig) === String(waarde)) return;
+    opties.push(Object.assign({ sleutel, label, waarde: String(waarde), huidig: huidig || "",
+      aan: !huidig, vul }, extra || {}));
+  };
+  const keuzeTekst = sel => { const o = $(sel).selectedOptions[0]; return o && $(sel).value ? o.textContent.trim() : ""; };
+
+  voeg("naam", vertaal("autofill.veldNaam"), info.naam, nu("#artNaam"),
+       () => { $("#artNaam").value = info.naam; });
+
+  const sku = `EAN-${barcode.length >= 6 ? barcode.slice(-6) : barcode}`;
+  voeg("sku", vertaal("autofill.veldSku"), sku, nu("#artSku"),
+       () => { $("#artSku").value = sku; });
+
+  const link = normaliseerLink(info.link || "");
+  if(link) voeg("link", vertaal("autofill.veldLink"), link, nu("#artLink"),
+                () => { $("#artLink").value = link; });
+
+  const regels = [];
+  if(info.merk) regels.push(`Merk: ${info.merk}`);
+  if(info.beschrijving) regels.push(info.beschrijving);
+  if(info.categorie) regels.push(`Categorie: ${info.categorie}`);
+  if(info.ean) regels.push(`EAN: ${info.ean}`);
+  if(regels.length){
+    const notitie = regels.join("\n") + `\n(Bron: ${info.bron})`;
+    opties.push({ sleutel:"notitie", label: vertaal("autofill.veldNotitie"), waarde: notitie,
+      opmerking: nu("#artNotitie") ? vertaal("autofill.notitieErbij") : "", aan: true,
+      vul: () => {
+        const oud = $("#artNotitie").value.trim();
+        $("#artNotitie").value = ((oud ? oud + "\n\n" : "") + notitie).slice(0, 2000);
+      } });
+  }
+
+  if(info.merk && Array.isArray(db.leveranciers)){
+    const merk = info.merk.toLowerCase();
+    const lev = db.leveranciers.find(l => l.naam &&
+      (l.naam.toLowerCase().includes(merk) || merk.includes(l.naam.toLowerCase())));
+    if(lev && $("#artLev").value !== lev.id)
+      voeg("leverancier", vertaal("autofill.veldLeverancier"), lev.naam, keuzeTekst("#artLev"),
+           () => vulLevSelect("#artLev", lev.id));
+  }
+
+  const eenheid = bepaalEenheid(info.naam, info.beschrijving || "", info.categorie || "");
+  const eenheidNu = nu("#artEenheid");
+  const stuks = vertaal("artikel.eenheidStuks");
+  if(eenheid && !(eenheid === stuks && !eenheidNu))
+    voeg("eenheid", vertaal("autofill.veldEenheid"), eenheid, eenheidNu === stuks ? "" : eenheidNu,
+         () => { $("#artEenheid").value = eenheid; });
+
+  const btw = bepaalBtwTarief(info.categorie, info.bron);
+  if(btw !== null && String(btw) !== $("#artBtw").value){
+    const optie = $(`#artBtw option[value="${btw}"]`);
+    opties.push({ sleutel:"btw", label: vertaal("autofill.veldBtw"),
+      waarde: optie ? optie.textContent.trim() : btw + "%", huidig: keuzeTekst("#artBtw"), aan: true,
+      vul: () => { $("#artBtw").value = String(btw); } });
+  }
+
+  if(magPrijzenZien()){
+    const s = schatInkoopprijs(info);
+    opties.push({ sleutel:"inkoop", label: vertaal("autofill.veldInkoop"),
+      waarde: vertaal("autofill.inkoopSchatting", { gemiddeld: euro(s.gem), van: euro(s.min), tot: euro(s.max) }),
+      huidig: nu("#artInkoop") ? "€ " + nu("#artInkoop") : "",
+      aan: false,   // het blijft een gok: alleen als je hem zelf aanvinkt
+      vul: () => {
+        $("#artInkoop").value = $("#artPrijsIncl").checked
+          ? Number(naarIncl(s.gem, Number($("#artBtw").value))).toFixed(2) : s.gem.toFixed(2);
+      } });
+  }
+
+  if(!$("#artMin").disabled && (!nu("#artMin") || nu("#artMin") === "0"))
+    opties.push({ sleutel:"min", label: vertaal("autofill.veldMin"), waarde: "5",
+      noot: vertaal("autofill.standaard"), aan: true, vul: () => { $("#artMin").value = "5"; } });
+  if(!nu("#artBestel") || nu("#artBestel") === "0")
+    opties.push({ sleutel:"bestelaantal", label: vertaal("autofill.veldBestelaantal"), waarde: "10",
+      noot: vertaal("autofill.standaard"), aan: true, vul: () => { $("#artBestel").value = "10"; } });
+
+  if(info.foto)
+    opties.push({ sleutel:"foto", label: vertaal("autofill.veldFoto"), waarde: info.foto,
+      html: `<img src="${esc(info.foto)}" alt="" loading="lazy" referrerpolicy="no-referrer">`,
+      opmerking: fotoTijdelijk ? vertaal("autofill.fotoVervangt") : "", aan: !fotoTijdelijk,
+      vul: () => { laadProductfoto(info.foto); } });
+
+  return opties;
+}
+
+function tekenAutofill(info, barcode){
+  $("#afUitleg").textContent = vertaal("autofill.uitleg", { bron: info.bron, code: barcode });
+  $("#afLijst").innerHTML = autofill.opties.map((o, i) => {
+    const onder = o.opmerking || (o.huidig ? vertaal("autofill.nu", { waarde: o.huidig }) : "");
+    return `<label class="af-rij" data-sleutel="${esc(o.sleutel)}">
+      <input type="checkbox" data-af="${i}"${o.aan ? " checked" : ""}>
+      <span class="l">${esc(o.label)}</span>
+      <span class="w">${o.html || esc(o.waarde)}${onder ? `<span class="af-nu">${esc(onder)}</span>` : ""}${o.noot ? `<span class="af-noot">${esc(o.noot)}</span>` : ""}</span>
+    </label>`;
+  }).join("");
+  telAutofill();
+}
+
+function telAutofill(){
+  const vinkjes = $$("#afLijst input[type=checkbox]");
+  const n = vinkjes.filter(v => v.checked).length;
+  $("#afTeller").textContent = vertaal("autofill.teller", { aantal: n, totaal: vinkjes.length });
+  $("#afInvullen").disabled = n === 0;
+}
+
+async function zoekProductinfo(opVerzoek){
   const barcode = $("#artBarcode").value.trim();
-  if (!barcode) return;
-
-  // Alleen lookup doen als dit een nieuw artikel is (geen ID)
-  if ($("#artId").value) return;
-
-  // Alleen lookup doen als naam nog leeg is
-  if ($("#artNaam").value.trim()) return;
-
-  // Toon loading indicator
+  if(!barcode || autofill.bezig) return;
+  if(!opVerzoek){
+    if($("#artId").value) return;                  // bestaand artikel: alleen op verzoek
+    if($("#artNaam").value.trim()) return;         // je bent al zelf aan het invullen
+    if(barcode === autofill.laatsteCode) return;   // deze code is net al opgezocht
+  }
+  autofill.laatsteCode = barcode;
+  if(barcode.length < 8){
+    if(opVerzoek) toast(vertaal("artikel.barcodeNietGevonden"), "info");
+    return;
+  }
+  autofill.bezig = true;
   const naamVeld = $("#artNaam");
-  const oudeNaam = naamVeld.placeholder;
-  naamVeld.placeholder = vertaal("artikel.barcodeOpzoeken") || "Barcode opzoeken…";
-  naamVeld.disabled = true;
-
-  try {
+  const oudePlh = naamVeld.placeholder;
+  naamVeld.placeholder = vertaal("artikel.barcodeOpzoeken");
+  try{
     const info = await ophalenBarcodeInfo(barcode);
-
-    if (info && info.naam) {
-      // Vul naam in
-      naamVeld.value = info.naam;
-
-      // SKU: gebruik laatste 6 cijfers van barcode of EAN als SKU nog leeg is
-      if (!$("#artSku").value.trim() || $("#artSku").value.trim() === vrijeSku()) {
-        const skuVanBarcode = barcode.length >= 6 ? barcode.slice(-6) : barcode;
-        $("#artSku").value = `EAN-${skuVanBarcode}`;
-      }
-
-      // Notitie met extra informatie
-      const notities = [];
-      if (info.merk) notities.push(`Merk: ${info.merk}`);
-      if (info.beschrijving) notities.push(info.beschrijving);
-      if (info.categorie) notities.push(`Categorie: ${info.categorie}`);
-      if (info.ean) notities.push(`EAN: ${info.ean}`);
-      if (notities.length > 0) {
-        const bestaandeNotitie = $("#artNotitie").value.trim();
-        $("#artNotitie").value = (bestaandeNotitie ? bestaandeNotitie + "\n\n" : "") +
-          notities.join("\n") + `\n(Bron: ${info.bron})`;
-      }
-
-      // Probeer leverancier te zoeken op merk
-      if (info.merk && db.leveranciers) {
-        const gevondenLev = db.leveranciers.find(l =>
-          l.naam.toLowerCase().includes(info.merk.toLowerCase()) ||
-          info.merk.toLowerCase().includes(l.naam.toLowerCase())
-        );
-        if (gevondenLev) {
-          vulLevSelect("#artLev", gevondenLev.id);
-        }
-      }
-
-      // Standaard waarden instellen als ze nog leeg zijn
-      if (!$("#artMin").value || $("#artMin").value === "0") {
-        $("#artMin").value = "5"; // Standaard minimum voorraad
-      }
-      if (!$("#artBestel").value || $("#artBestel").value === "0") {
-        $("#artBestel").value = "10"; // Standaard bestelaantal
-      }
-
-      // BTW-tarief bepalen op basis van categorie
-      const btwTarief = bepaalBtwTarief(info.categorie, info.bron);
-      if (btwTarief !== null) {
-        $("#artBtw").value = String(btwTarief);
-      }
-
-      // Eenheid bepalen op basis van naam/beschrijving/categorie
-      const eenheid = bepaalEenheid(info.naam, info.beschrijving || "", info.categorie || "");
-      if (!$("#artEenheid").value || $("#artEenheid").value === vertaal("artikel.eenheidStuks")) {
-        $("#artEenheid").value = eenheid;
-      }
-
-      // Geschatte inkoopprijs bepalen
-      let geschattePrijs = null;
-      let prijsMin = 0;
-      let prijsMax = 0;
-
-      const naam = info.naam.toLowerCase();
-      if (info.bron === "Open Food Facts" || info.bron === "USDA FoodData Central") {
-        // Basis schattingen voor veelvoorkomende voedselproducten
-        if (naam.includes("cola") || naam.includes("soda")) { prijsMin = 1.50; prijsMax = 2.50; }
-        else if (naam.includes("water")) { prijsMin = 0.50; prijsMax = 1.50; }
-        else if (naam.includes("beer") || naam.includes("bier")) { prijsMin = 1.00; prijsMax = 2.00; }
-        else if (naam.includes("chocolate") || naam.includes("chocolade")) { prijsMin = 1.50; prijsMax = 3.00; }
-        else if (naam.includes("milk") || naam.includes("melk")) { prijsMin = 1.00; prijsMax = 2.00; }
-        else if (naam.includes("bread") || naam.includes("brood")) { prijsMin = 1.50; prijsMax = 3.50; }
-        else if (naam.includes("cheese") || naam.includes("kaas")) { prijsMin = 3.00; prijsMax = 8.00; }
-        else { prijsMin = 2.00; prijsMax = 5.00; }
-      } else if (info.bron === "Open Library" || info.bron === "Google Books") {
-        prijsMin = 10.00; prijsMax = 25.00;
-      } else {
-        // Algemene producten
-        if (naam.includes("toy") || naam.includes("speelgoed")) { prijsMin = 5.00; prijsMax = 25.00; }
-        else if (naam.includes("electronics") || naam.includes("elektronica")) { prijsMin = 10.00; prijsMax = 50.00; }
-        else if (naam.includes("tool") || naam.includes("gereedschap")) { prijsMin = 5.00; prijsMax = 30.00; }
-        else { prijsMin = 5.00; prijsMax = 15.00; }
-      }
-
-      // Gemiddelde prijs berekenen
-      geschattePrijs = ((prijsMin + prijsMax) / 2).toFixed(2);
-
-      // Toon prijssuggestie met knop
-      if (geschattePrijs) {
-        const prijsSuggestieTekst = vertaal("artikel.geschattePrijs") || "Geschatte prijs";
-        $("#prijsSuggestieTekst").textContent = `${prijsSuggestieTekst}: € ${prijsMin.toFixed(2)} - € ${prijsMax.toFixed(2)} (gemiddeld: € ${geschattePrijs})`;
-        $("#prijsSuggestie").style.display = "block";
-
-        // Sla geschatte prijs op in data-attribuut voor later gebruik
-        $("#btnPrijsOvernemen").setAttribute("data-prijs", geschattePrijs);
-      }
-
-      // Foto laden als beschikbaar
-      if (info.foto) {
-        try {
-          // Download foto en converteer naar base64
-          const fotoResp = await fetch(info.foto);
-          if (fotoResp.ok) {
-            const blob = await fotoResp.blob();
-            // Controleer of het een afbeelding is en niet te groot
-            if (blob.type.startsWith('image/') && blob.size < 12 * 1024 * 1024) {
-              const reader = new FileReader();
-              reader.onload = function(e) {
-                fotoTijdelijk = e.target.result;
-                tekenArtFoto();
-                toast(vertaal("artikel.fotoGeladen") || "Productfoto geladen", "ok");
-              };
-              reader.readAsDataURL(blob);
-            }
-          }
-        } catch(e) {
-          console.log("Foto laden mislukt:", e);
-          // Geen foutmelding tonen, foto is optioneel
-        }
-      }
-
-      toast(vertaal("artikel.barcodeGevonden") || `Productinfo gevonden via ${info.bron}`, "ok");
-
-      // Focus naar volgende veld
-      focusStraks("#artMag");
-    } else {
-      toast(vertaal("artikel.barcodeNietGevonden") || "Geen productinfo gevonden voor deze barcode", "info");
+    /* Intussen het artikelvenster dicht of een andere code? Dan niets tonen. */
+    if(!$("#ovArtikel").classList.contains("open") || $("#artBarcode").value.trim() !== barcode) return;
+    if(!info || !info.naam){
+      toast(vertaal("artikel.barcodeNietGevonden"), "info");
+      return;
     }
-  } catch(e) {
+    autofill.opties = autofillOpties(info, barcode);
+    if(!autofill.opties.length){
+      toast(vertaal("autofill.nietsNieuws"), "info");
+      return;
+    }
+    tekenAutofill(info, barcode);
+    open_("#ovAutofill");
+    $("#afInvullen").focus();
+  }catch(e){
     console.error("Fout bij barcode lookup:", e);
-    toast(vertaal("artikel.barcodeFout") || "Kon productinfo niet ophalen", "err");
-  } finally {
-    naamVeld.placeholder = oudeNaam;
-    naamVeld.disabled = false;
+    toast(vertaal("artikel.barcodeFout"), "err");
+  }finally{
+    naamVeld.placeholder = oudePlh;
+    autofill.bezig = false;
+  }
+}
+
+$("#artBarcode").addEventListener("blur", () => { zoekProductinfo(false); });
+// Enter in het barcodeveld (ook van een USB-scanner) zoekt altijd
+$("#artBarcode").addEventListener("keydown", e => {
+  if(e.key === "Enter"){
+    e.preventDefault();
+    zoekProductinfo(true);
   }
 });
 
-// Ook triggeren bij Enter in barcode veld
-$("#artBarcode").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("#artBarcode").blur(); // trigger de blur event
+$("#afAlles").addEventListener("click", () => {
+  $$("#afLijst input[type=checkbox]").forEach(v => { v.checked = true; });
+  telAutofill();
+});
+$("#afNiets").addEventListener("click", () => {
+  $$("#afLijst input[type=checkbox]").forEach(v => { v.checked = false; });
+  telAutofill();
+});
+$("#afLijst").addEventListener("change", telAutofill);
+$("#afInvullen").addEventListener("click", () => {
+  const gekozen = $$("#afLijst input[type=checkbox]").filter(v => v.checked)
+    .map(v => autofill.opties[Number(v.dataset.af)]).filter(Boolean);
+  sluit("#ovAutofill");
+  if(!gekozen.length) return;
+  for(const o of gekozen){
+    try{ o.vul(); }catch(e){ console.warn("Veld niet ingevuld:", o.sleutel, e); }
   }
+  tekenPrijsInfo();
+  if($("#prijsSuggestie")) $("#prijsSuggestie").style.display = "none";
+  toast(gekozen.length === 1 ? vertaal("autofill.ingevuldEen")
+                             : vertaal("autofill.ingevuld", { aantal: gekozen.length }), "ok");
+  $("#artMag").focus();
 });
 
 /* --- scannen vanaf het boekscherm --- */
@@ -8954,13 +9134,13 @@ function exportCsv(){
      is óók het formaat waarmee je weer importeert (zie Instellingen ›
      Importeren). Een Engelse kop zou een export onbruikbaar maken als import. */
   const kop = ["sku","naam","locatie","magazijn","stelling","vak","aantal","min","eenheid","barcode",
-               "leverancier","bestelaantal","verpakking","notitie"]
+               "leverancier","bestelaantal","verpakking","notitie","link"]
     .concat(metPrijs ? ["inkoop","verkoop","btw","waarde"] : [])
     .concat(["besteld","status","gearchiveerd"]);
   download(`voorraad-${new Date().toISOString().slice(0,10)}.csv`,
     naarCsv(kop,
       db.artikelen.map(a => [a.sku,a.naam,locatie(a),a.magazijn,a.stelling,a.vak,a.aantal,a.min,a.eenheid,a.barcode,
-        levNaam(a),a.bestelaantal,a.verpakking || "", a.notitie || ""]
+        levNaam(a),a.bestelaantal,a.verpakking || "", a.notitie || "", a.link || ""]
         .concat(metPrijs ? [
           a.inkoop !== "" && a.inkoop != null ? a.inkoop : "",
           a.verkoop !== "" && a.verkoop != null ? a.verkoop : "",
@@ -9040,7 +9220,8 @@ const IMPORT_VELDEN = [
   { veld:"inkoop",       label:"tabel.inkoop" },
   { veld:"verkoop",      label:"importMap.verkoop" },
   { veld:"btw",          label:"tabel.btw" },
-  { veld:"notitie",      label:"tabel.notitie" }
+  { veld:"notitie",      label:"tabel.notitie" },
+  { veld:"link",         label:"artikel.link" }
 ];
 const IMPORT_SYNONIEMEN = {
   sku:          ["sku","artikelcode","code","artikelnummer","itemcode"],
@@ -9059,7 +9240,8 @@ const IMPORT_SYNONIEMEN = {
   inkoop:       ["inkoop","inkoopprijs","kostprijs","costprice"],
   verkoop:      ["verkoop","verkoopprijs","prijs","price","salesprice"],
   btw:          ["btw","btwtarief","btw%","vat","vattarief"],
-  notitie:      ["notitie","notities","opmerking","memo"]
+  notitie:      ["notitie","notities","opmerking","memo"],
+  link:         ["link","url","productlink","productpagina","website","webadres"]
 };
 function importNormKop(h){ return String(h||"").toLowerCase().trim().replace(/[^a-z0-9%]/g,""); }
 /* Beste gok per veld op basis van de koptekst — de gebruiker kan dit altijd
@@ -9102,6 +9284,8 @@ function importRijNaarArtikel(rij, mapping){
     bestelaantal: importGetal(cel("bestelaantal")),
     verpakking:   importGetal(cel("verpakking")),
     notitie:      cel("notitie"),
+    /* Zonder linkkolom sturen we geen link mee: dan blijft een bestaande link staan. */
+    ...(mapping.link > -1 ? { link: cel("link") } : {}),
     inkoop:       importBedrag(cel("inkoop")),
     verkoop:      importBedrag(cel("verkoop")),
     btw:          [0,9,21].includes(Number(cel("btw"))) ? Number(cel("btw")) : BTW_STD

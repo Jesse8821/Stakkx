@@ -306,6 +306,35 @@ function tekstStrikt(waarde, veld, omschrijving, max, verplicht){
   return t;
 }
 
+/* Een link bij een artikel. Alleen http(s), zodat er nooit een
+   javascript:-adres in de pagina belandt. Staat er geen http(s):// voor,
+   dan zetten we er https:// voor: "www.voorbeeld.nl" werkt dan gewoon. */
+function linkNorm(waarde){
+  const t = tekst(waarde).trim();
+  if(!t) return "";
+  return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t) ? t : "https://" + t;
+}
+function linkGeldig(t){
+  try{
+    const u = new URL(t);
+    return (u.protocol === "http:" || u.protocol === "https:") && !!u.hostname;
+  }catch(e){ return false; }
+}
+function linkStrikt(waarde){
+  const t = linkNorm(waarde);
+  if(!t) return "";
+  if(t.length > 500)
+    throw new Fout(`De link mag hoogstens 500 tekens lang zijn (nu ${t.length}).`, 400, "link");
+  if(!linkGeldig(t))
+    throw new Fout("Vul een geldige link in, bijvoorbeeld https://www.voorbeeld.nl/product.", 400, "link");
+  return t;
+}
+/* Back-up en CSV-import: een rare link houdt geen heel bestand tegen. */
+function linkLos(waarde){
+  const t = linkNorm(waarde);
+  return t && t.length <= 500 && linkGeldig(t) ? t : "";
+}
+
 let teller = 0;
 function uid(){
   teller = (teller + 1) % 46656;
@@ -318,7 +347,7 @@ function uid(){
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
   besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie, geen_voorraad`;
+  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie, geen_voorraad, link`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -328,6 +357,8 @@ function rijNaarArtikel(r){
     aantal: r.aantal, min: r.min, eenheid: r.eenheid,
     verpakking: Number(r.verpakking) || 0,
     notitie: r.notitie || "",
+    /* Een webadres bij het artikel, bv. de productpagina bij de leverancier. */
+    link: r.link || "",
     /* Geen voorraad bijhouden (diensten, arbeid): altijd te verkopen. */
     geenVoorraad: !!r.geen_voorraad,
     leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
@@ -410,6 +441,7 @@ function velden(v, strikt){
     bestelaantal: nietNeg(v.bestelaantal),
     verpakking:   nietNeg(v.verpakking),
     notitie:      tekst(v.notitie).slice(0, 2000),
+    link:         linkLos(v.link),
     geenVoorraad: !!v.geenVoorraad,
     inkoop:       bedrag(v.inkoop),
     verkoop:      bedrag(v.verkoop),
@@ -431,6 +463,7 @@ function velden(v, strikt){
     bestelaantal: geheelStrikt(v.bestelaantal, "bestelaantal", "Het bestelaantal"),
     verpakking:   geheelStrikt(v.verpakking, "verpakking", "Het aantal per verpakking"),
     notitie:      tekstStrikt(v.notitie, "notitie", "de notitie", 2000, false),
+    link:         linkStrikt(v.link),
     geenVoorraad: !!v.geenVoorraad,
     inkoop:       bedragStrikt(v.inkoop, "inkoop", "De inkoopprijs"),
     verkoop:      bedragStrikt(v.verkoop, "verkoop", "De verkoopprijs"),
@@ -485,11 +518,11 @@ async function nieuwArtikel(v, door){
     const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,geen_voorraad)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+       bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,geen_voorraad,link)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, aantal, w.geenVoorraad ? 0 : w.min,
            w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie,
-           w.inkoop, w.verkoop, w.btw, nu(), w.geenVoorraad ? 1 : 0);
+           w.inkoop, w.verkoop, w.btw, nu(), w.geenVoorraad ? 1 : 0, w.link);
     zetFoto(id, v.foto);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
@@ -511,10 +544,10 @@ async function wijzigArtikel(id, v){
     const lev = bepaalLeverancier(v);
     db.prepare(`UPDATE artikelen SET sku=?, naam=?, barcode=?, magazijn=?, stelling=?, vak=?,
       "min"=?, eenheid=?, leverancier=?, leverancier_id=?, bestelaantal=?, verpakking=?,
-      notitie=?, inkoop=?, verkoop=?, btw=?, geen_voorraad=? WHERE id=?`)
+      notitie=?, inkoop=?, verkoop=?, btw=?, geen_voorraad=?, link=? WHERE id=?`)
       .run(w.sku, w.naam, w.barcode, w.magazijn, w.stelling, w.vak, w.geenVoorraad ? 0 : w.min, w.eenheid,
            lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw,
-           w.geenVoorraad ? 1 : 0, id);
+           w.geenVoorraad ? 1 : 0, w.link, id);
     zetFoto(id, v.foto);
     bumpVersie();
     return await artikel(id);
@@ -3103,8 +3136,8 @@ async function importeerBackup(p){
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
        bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,
-       besteld_notitie,gearchiveerd,gearchiveerd_tijd,geen_voorraad)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+       besteld_notitie,gearchiveerd,gearchiveerd_tijd,geen_voorraad,link)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -3132,7 +3165,8 @@ async function importeerBackup(p){
               b ? tekst(b.notitie) : null,
               a.gearchiveerd ? 1 : 0,
               a.gearchiveerd ? (tekst(a.gearchiveerdTijd) || nu()) : null,
-              a.geenVoorraad ? 1 : 0);
+              a.geenVoorraad ? 1 : 0,
+              w.link);
       if(a.foto && /^data:image\//.test(String(a.foto))) zetFoto(id, a.foto);
       n++;
     }
@@ -3296,17 +3330,20 @@ async function importeerRijen(rijen){
           .run(w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
                nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
                w.notitie, w.inkoop, w.verkoop, w.btw, best.id);
+        /* Alleen als het bestand een linkkolom heeft; anders blijft de link staan. */
+        if(r && r.link !== undefined)
+          db.prepare("UPDATE artikelen SET link = ? WHERE id = ?").run(w.link, best.id);
         bij++;
       }else{
         const id = uid();
         const lev = bepaalLeverancier(r);
         db.prepare(`INSERT INTO artikelen
           (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
-           bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+           bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,link)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(id, w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
                nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
-               w.notitie, w.inkoop, w.verkoop, w.btw, nu());
+               w.notitie, w.inkoop, w.verkoop, w.btw, nu(), w.link);
         zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
         nieuw++;
       }

@@ -522,6 +522,15 @@ const MIGRATIES = [
          Het is altijd te verkopen en komt nooit op de bestellijst. */
       kolomErbij(db, "artikelen", "geen_voorraad", "geen_voorraad INTEGER NOT NULL DEFAULT 0");
     }
+  },
+  {
+    v: 19,
+    naam: "link bij een artikel",
+    doe(db){
+      /* link: een webadres bij het artikel, bijvoorbeeld de productpagina
+         bij de leverancier. Leeg = geen link. */
+      kolomErbij(db, "artikelen", "link", "link TEXT NOT NULL DEFAULT ''");
+    }
   }
 ];
 
