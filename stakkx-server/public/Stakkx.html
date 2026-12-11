@@ -145,26 +145,6 @@
     background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-xs);
     font-family:inherit;font-size:12.5px;font-weight:650;letter-spacing:.3px;color:var(--text);
   }
-  /* ---------- Magazijn of kassa ----------
-     Twee helften van één knop, bovenaan het menu. Hij staat er in dezelfde
-     stijl als de taalschakelaar: de gekozen kant krijgt het accentvlak, zodat
-     je in één oogopslag ziet in welk deel van de app je werkt. Daaronder
-     wisselt de hele menulijst mee. */
-  .moduswrap{padding:10px 6px 0}
-  .modus{
-    display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;padding:1px;
-    background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);
-  }
-  .modusknop{
-    display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:0;
-    padding:7px 1px;border:0;border-radius:var(--radius-xs);background:none;cursor:pointer;
-    color:var(--text-dim);font-family:inherit;font-size:10.5px;font-weight:640;line-height:1.4;
-    transition:background .13s,color .13s;
-  }
-  .modusknop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .modusknop .ic-s{width:12px;height:12px;flex-shrink:0}
-  .modusknop:hover{color:var(--text)}
-  .modusknop.actief{background:var(--accent-dim);color:var(--text)}
   /* ---------- Zoekbalk in de zijbalk ---------- */
   /* de lijst is breder dan de smalle zijbalk (voor leesbare namen/EAN's) en
      valt daardoor over het dashboard heen; #navZoekScrim (hieronder) dimt
@@ -185,7 +165,7 @@
     display:none;position:fixed;inset:0;background:rgba(6,10,14,.72);
     backdrop-filter:blur(2px);z-index:400;
   }
-  .zoekwrap:has(#navZoekLijst.open) ~ #navZoekScrim{display:block}
+  .zoekrij:has(#navZoekLijst.open) ~ #navZoekScrim{display:block}
   html[data-thema="licht"] #navZoekScrim{background:rgba(30,45,65,.35)}
   .zk .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .zk{
@@ -1112,7 +1092,7 @@ body.met-zijpaneel.zij-krap #ovArtikel{padding-right:508px}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profiel-pijl{font-size:15px;color:var(--text-dim);flex:0 0 auto}
 .profiel:hover .profiel-pijl{color:var(--accent-tekst)}
-.page-instellingen-open .profiel{border-color:var(--accent);background:var(--accent-dim)}
+.profiel.actief{border-color:var(--accent);background:var(--accent-dim)}
 
 /* kop van "Mijn account" */
 .account-kop{display:flex;align-items:center;gap:14px;margin-bottom:14px}
@@ -1234,10 +1214,96 @@ body.met-zijpaneel.zij-krap #ovArtikel{padding-right:508px}
 .nav-sub{padding-left:28px}
 .nav-sub[hidden]{display:none!important}
 
+/* ---------- Zoekregel bovenin de zijbalk: zoeken + chat ----------
+   De chatknop staat naast het zoekvak in plaats van als derde stand van
+   de oude schakelaar Magazijn / Chat / Kassa. */
+.zoekrij{display:flex;align-items:center;gap:6px;padding:10px 8px 4px;position:relative;z-index:401}
+.zoekrij .zoekwrap{padding:0;flex:1;min-width:0}
+#navZoekLijst.open{left:0}
+.icoknop{
+  display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 auto;
+  border-radius:var(--radius-s);border:1px solid var(--border);background:var(--surface-2);
+  color:var(--text-dim);cursor:pointer;transition:.13s;padding:0;
+}
+.icoknop:hover{color:var(--text);border-color:var(--accent)}
+.icoknop.actief{background:var(--accent-dim);color:var(--text);border-color:var(--accent)}
+.menuknop{display:none}
+
+/* ---------- Groepen in het hoofdmenu ----------
+   Een kopje per groep. Klikbaar (en met pijltje) alleen als de gebruiker
+   bij Weergave heeft gekozen voor inklappen: dat zet data-menu-inklappen. */
+.nav-groepkop{
+  display:flex;align-items:center;width:100%;background:none;border:0;border-radius:6px;
+  padding:13px 11px 5px;font:inherit;font-size:11px;text-transform:uppercase;letter-spacing:.7px;
+  font-weight:650;color:var(--text-dim);cursor:default;text-align:left;
+}
+.nav-groepkop .nav-pijl{margin-left:auto;display:none;transition:transform .15s}
+html[data-menu-inklappen="aan"] .nav-groepkop{cursor:pointer}
+html[data-menu-inklappen="aan"] .nav-groepkop:hover{color:var(--text)}
+html[data-menu-inklappen="aan"] .nav-groepkop .nav-pijl{display:block}
+.nav-groepkop[aria-expanded="false"] .nav-pijl{transform:rotate(-90deg)}
+.nav-groep-blok.dicht .nav-groep-inhoud{display:none}
+/* Staat de pagina waar je bent in een dichte groep, dan kleurt het kopje
+   mee — anders lijkt het alsof je nergens bent. */
+.nav-groep-blok.dicht.binnen .nav-groepkop{color:var(--accent-tekst)}
+
+/* ---------- Onderin: profiel en tandwiel naast elkaar ---------- */
+.foot-rij{display:flex;gap:6px;align-items:stretch}
+.foot-rij .profiel{flex:1;min-width:0}
+.foot-rij .icoknop{width:46px;height:auto;border-radius:var(--radius)}
+
+/* ---------- Instellingen › Overzicht ---------- */
+.inst-ov-zoek{position:relative;max-width:520px;margin-bottom:20px}
+.inst-ov-zoek .ic-s{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-dim);pointer-events:none}
+.inst-ov-zoek .field{width:100%;padding-left:36px}
+.inst-ov-groep{margin-bottom:24px}
+.inst-ov-kop{font-size:11px;text-transform:uppercase;letter-spacing:.7px;font-weight:650;color:var(--text-dim);margin:0 2px 10px}
+.inst-ov-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.inst-tegel{
+  display:flex;flex-direction:column;gap:7px;text-align:left;width:100%;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:15px 16px 13px;cursor:pointer;color:var(--text);font:inherit;box-shadow:var(--sch-1);
+  transition:border-color .13s,transform .13s;
+}
+.inst-tegel:hover{border-color:var(--accent);transform:translateY(-1px)}
+.inst-tegel-kop{display:flex;align-items:center;gap:11px;font-weight:640;font-size:14.5px}
+.inst-tegel-ico{
+  width:34px;height:34px;border-radius:9px;background:var(--accent-dim);color:var(--accent-tekst);
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.inst-tegel-uitleg{font-size:12.5px;color:var(--text-dim);line-height:1.45}
+.inst-tegel-status{
+  font-size:12px;color:var(--text-dim);margin-top:auto;padding-top:8px;border-top:1px dashed var(--border);
+}
+.inst-tegel-status strong{color:var(--text);font-weight:600}
+.inst-tegel-let{display:flex;gap:7px;align-items:flex-start;font-size:12px;color:var(--warn);font-weight:600;line-height:1.4}
+.inst-tegel-let::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn);flex:0 0 auto;margin-top:5px}
+.inst-tegel.let-op{border-color:color-mix(in srgb, var(--warn) 55%, var(--border))}
+.inst-ov-leeg{color:var(--text-dim);font-size:13.5px;padding:20px 2px}
+
+/* ---------- Relaties ---------- */
+.rel-tabs{
+  display:inline-flex;gap:2px;padding:3px;margin-bottom:14px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);
+}
+.rel-tab{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border:0;border-radius:var(--radius-xs);
+  background:none;cursor:pointer;color:var(--text-dim);font:inherit;font-size:13.5px;font-weight:600;
+}
+.rel-tab:hover{color:var(--text)}
+.rel-tab[aria-selected="true"]{background:var(--accent-dim);color:var(--text)}
+.rel-tel{font-size:11px;font-weight:650;color:var(--text-dim);background:var(--surface);border-radius:9px;padding:1px 7px}
+.rel-tel:empty{display:none}
+.rel-uitleg{color:var(--text-dim);font-size:13.5px;margin:0 0 12px;max-width:720px}
+/* het detailvenster van een klant of leverancier */
+.rel-gegevens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-bottom:16px}
+.rel-kop{font-size:12px;text-transform:uppercase;letter-spacing:.6px;font-weight:650;color:var(--text-dim);margin:16px 0 8px}
+.rel-leeg{color:var(--text-dim);font-size:13px;padding:10px 2px}
+
 /* ---------- Offerte/factuur als volledige pagina ----------
    Dezelfde vensters als eerst, maar ze vullen nu alles rechts van het menu.
    Kop en knoppenbalk blijven staan; alleen het midden scrolt. */
-.overlay.volpagina{left:228px;padding:0;background:var(--bg);backdrop-filter:none}
+.overlay.volpagina{left:240px;padding:0;background:var(--bg);backdrop-filter:none}
 .overlay.volpagina.open{display:block}
 .volpagina>.modal{max-width:1400px;min-height:100%;margin:0;border:0;border-radius:0;background:transparent;
   box-shadow:none;display:flex;flex-direction:column;animation:fade .18s ease}
@@ -1315,43 +1381,45 @@ body.met-zijpaneel.zij-krap #ovArtikel{padding-right:508px}
     .app{flex-direction:column}
     .sidebar{
       width:100%;height:auto;position:sticky;top:0;z-index:80;
-      display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+      display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;
       column-gap:10px;border-right:0;border-bottom:1px solid var(--border);
       box-shadow:var(--sch-1);
     }
-    .brand{border-bottom:0;white-space:nowrap;grid-row:1;grid-column:1;padding:10px 0 10px 14px;
+    .brand{border-bottom:0;white-space:nowrap;grid-row:1;grid-column:2;padding:10px 0 10px 4px;
            display:flex;align-items:center;gap:10px}
     .brand h1{font-size:17px}
     .brand p{display:none}
-    /* zoekbalk naast het merk, midden op de regel */
-    .zoekwrap{grid-column:2;grid-row:1;padding:8px 0;position:relative}
+    /* menuknop links, dan het merk, dan zoeken + chat, dan het profiel */
+    .menuknop{
+      display:inline-flex;align-items:center;justify-content:center;grid-row:1;grid-column:1;
+      width:40px;height:40px;margin-left:10px;border-radius:var(--radius-s);border:1px solid var(--border);
+      background:var(--surface-2);color:var(--text);cursor:pointer;padding:0;
+    }
+    .sidebar.menu-open .menuknop{background:var(--accent-dim);border-color:var(--accent)}
+    .zoekrij{grid-column:3;grid-row:1;padding:8px 0}
+    .zoekwrap{padding:0;position:relative}
     .zoekwrap .field{font-size:15px}      /* 15px voorkomt inzoomen op iOS */
     #navZoekLijst.open{left:0;right:0;width:auto;max-width:none}
     /* profiel rechts, alleen het rondje met de letter */
     .sidebar-foot{
-      grid-column:3;grid-row:1;border-top:0;padding:8px 12px 8px 0;margin-top:0;
+      grid-column:4;grid-row:1;border-top:0;padding:8px 12px 8px 0;margin-top:0;
       flex-direction:row;align-items:center;gap:8px;
     }
     .verb{display:none}                    /* de verbindingslamp past hier niet */
+    .foot-rij{gap:6px}
+    .foot-rij .icoknop{width:40px;height:40px;border-radius:50%}
     .profiel{padding:6px;gap:0;border-radius:50%}
     .profiel-tekst,.profiel-pijl{display:none}
-    /* Menu als strip die je opzij schuift: alle vijf de schermen blijven op
-       één regel staan in plaats van te gaan omslaan. */
-    /* De schakelaar magazijn/kassa krijgt een eigen regel over de volle
-       breedte: naast het merk erbij proppen maakt hem te klein om te raken. */
-    .moduswrap{grid-row:2;grid-column:1/-1;padding:0 12px 8px}
-    .modusknop{padding:9px 4px;font-size:13px}
+    /* Het menu klapt uit onder de balk (menuknop), als gewone lijst met de
+       kopjes erbij. Dicht = weg, zodat het scherm zelf bovenaan begint.
+       Eerst was dit een strip die je opzij schoof, maar met groepen erin
+       verdwenen de kopjes en werd de strip te lang om te overzien. */
     nav{
-      display:flex;gap:6px;padding:0 12px 9px;grid-row:3;grid-column:1/-1;
-      overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;
-      scrollbar-width:none;-webkit-overflow-scrolling:touch;
+      display:none;grid-row:2;grid-column:1/-1;padding:4px 12px 12px;
+      max-height:calc(100vh - 70px);overflow-y:auto;border-top:1px solid var(--border);
     }
-    nav::-webkit-scrollbar{display:none}
-    /* rechts vervaagt de strip, zodat je ziet dat er nog meer staat */
-    nav{mask-image:linear-gradient(to right, #000 calc(100% - 26px), transparent);
-        -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 26px), transparent)}
-    .nav-btn{width:auto;white-space:nowrap;flex-shrink:0;margin-bottom:0;padding:8px 13px}
-    .nav-kop{display:none}
+    .sidebar.menu-open nav:not(.verborgen){display:block}
+    .nav-btn{padding:11px 12px}
     #navInst .nav-btn.terug{padding-left:9px}
     main{padding:18px 15px 50px}
     .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
@@ -1501,28 +1569,25 @@ html[data-thema="licht"]{
 body{font-size:14.5px}
 
 /* ---------- Zijbalk: rustig, één niveau ---------- */
-.sidebar{width:228px;background:var(--bg);border-right:1px solid var(--border)}
+.sidebar{width:240px;background:var(--bg);border-right:1px solid var(--border)}
 .brand{padding:22px 20px 14px;border-bottom:0}
 .brand h1{font-size:18px;gap:9px}
 .brand .dot{width:10px;height:10px;border-radius:3px;box-shadow:none}
 .brand p{font-size:10.5px;letter-spacing:.5px;opacity:.6;margin-top:1px;padding-left:19px}
 
-/* Magazijn / Chat / Kassa: een stille schakelaar, niet nog een rij knoppen */
-.moduswrap{padding:6px 14px 0}
-.modus{background:var(--surface-2);border:0;padding:3px;gap:2px;border-radius:10px}
-.modusknop{font-size:12.5px;padding:6px 2px;border-radius:7px;gap:5px;font-weight:600}
-.modusknop .ic-s{display:none}
-.modusknop.actief{background:var(--surface);color:var(--text);
-  box-shadow:0 1px 2px rgba(0,0,0,.25)}
-html[data-thema="licht"] .modusknop.actief{box-shadow:0 1px 2px rgba(23,43,77,.12)}
-
 /* Zoeken: een vlak zonder harde rand */
-.zoekwrap{padding:12px 14px 6px}
+.zoekrij{padding:12px 14px 6px}
+.zoekwrap{padding:0}
 .zoekwrap .field{background:var(--surface-2);border-color:transparent;font-size:13.5px;
   padding:8px 11px;min-height:36px}
 .zoekwrap .field:hover{border-color:var(--border)}
 .zoekwrap .field:focus{border-color:var(--accent)}
-#navZoekLijst.open{left:14px}
+#navZoekLijst.open{left:0}
+/* chat- en tandwielknop: zelfde stille vlak als het zoekveld */
+.icoknop{background:var(--surface-2);border-color:transparent}
+.icoknop:hover{border-color:var(--border)}
+.icoknop.actief{background:var(--surface-2);border-color:var(--accent);color:var(--accent-tekst)}
+.nav-groepkop{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;padding:14px 10px 4px;opacity:.8}
 
 /* Menu: actief = licht vlak met een accentstreepje, geen fel blauw blok */
 nav{padding:8px 14px 12px}
@@ -1542,7 +1607,7 @@ nav{padding:8px 14px 12px}
 .verb{font-size:11.5px;padding:2px 4px}
 .profiel{border:0;background:none;padding:8px 6px;border-radius:9px}
 .profiel:hover{background:var(--surface-2)}
-.page-instellingen-open .profiel{background:var(--surface-2)}
+.profiel.actief{background:var(--surface-2)}
 .profiel-onder{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
 .profiel-inst{display:none}
 
@@ -1630,6 +1695,10 @@ tbody td{padding:13px 12px}
 #page-boeken .mut label>span{flex-direction:column;gap:3px}
 #page-boeken .mut label:hover{color:var(--text)}
 #page-boeken .mut input:checked+span{color:var(--text)}
+/* Thema-keuze in de instellingen: de gekozen kant was in het lichte thema
+   witte tekst op lichtblauw, en dus onleesbaar. */
+.inst-sectie .mut input:checked+span{color:var(--text)}
+.inst-sectie .mut label:has(input:checked) .ic-s{color:var(--accent-tekst)}
 #page-boeken .mut label:has(input:checked){background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.25);
   color:var(--text)}
 #page-boeken .mut label:has(input:checked) .ic-s{color:var(--accent-tekst)}
@@ -1660,12 +1729,11 @@ tbody td{padding:13px 12px}
   .sidebar{width:100%;background:var(--surface)}
   .brand{padding:10px 0 10px 14px}
   .brand p{display:none}
-  .zoekwrap{padding:8px 0}
-  .moduswrap{padding:0 12px 8px}
-  .modusknop{font-size:13px;padding:7px 4px}
-  .modusknop .ic-s{display:inline-block}
-  nav{padding:0 12px 9px}
-  .nav-btn{padding:7px 12px}
+  .zoekrij{padding:8px 0}
+  .zoekwrap{padding:0}
+  .brand{padding:10px 0 10px 4px}
+  nav{padding:4px 12px 12px}
+  .nav-btn{padding:10px 12px}
   .nav-btn.active::before{display:none}
   .nav-btn.active{background:var(--surface-2)}
   .sidebar-foot{border-top:0;padding:8px 12px 8px 0;margin-top:0}
@@ -1748,6 +1816,11 @@ tbody td{padding:13px 12px}
 <symbol id="i-retour" viewBox="0 0 24 24"><path d="M4.6 9.8h11.2a4.6 4.6 0 0 1 0 9.2H8.4"/><path d="m8.6 5.4-4 4.4 4 4.4"/></symbol>
 <!-- Chatknop: spraakbel en verzendpijl voor de AI-assistent -->
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.6A1.9 1.9 0 0 1 5.9 3.7h12.2A1.9 1.9 0 0 1 20 5.6v9.2a1.9 1.9 0 0 1-1.9 1.9H9.6L5 20.3v-3.6H5.9A1.9 1.9 0 0 1 4 14.8Z"/><path d="M8.2 8.6h7.6M8.2 12h5"/></symbol>
+<!-- Menuknop op een telefoon, Relaties, het instellingenoverzicht en de factuur -->
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6.8h16M4 12h16M4 17.2h16"/></symbol>
+<symbol id="i-relaties" viewBox="0 0 24 24"><rect x="5" y="3.4" width="14.6" height="17.2" rx="1.9"/><circle cx="12.3" cy="10" r="2.6"/><path d="M8.2 16.6a4.4 4.4 0 0 1 8.2 0M3 7.6h3.4M3 12h3.4M3 16.4h3.4"/></symbol>
+<symbol id="i-overzicht" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="7" height="7" rx="1.6"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.6"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.6"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-factuur" viewBox="0 0 24 24"><path d="M6.2 3.4h8.2l3.4 3.4v13.8H6.2Z"/><path d="M14.2 3.6v3.4h3.4"/><path d="M14.2 11.4a2.9 2.9 0 1 0 0 5.2M8.8 13.2h4.2M8.8 14.9h3.8"/></symbol>
 <symbol id="i-verzend" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-4-6-6-2Z"/></symbol>
 </defs></svg>
 <div class="app">
@@ -1761,79 +1834,108 @@ tbody td{padding:13px 12px}
            ongeluk voor je collega omzet. Op het inlogscherm staat een tweede
            schakelaar, omdat daar nog niemand is ingelogd. -->
     </div>
-    <!-- Magazijn of kassa. Twee helften van één knop, bovenaan het menu:
-         daaronder wisselt de hele menulijst mee. Wie alleen mag boeken ziet
-         geen prijzen en dus ook geen kassa — vandaar prijs-alleen. -->
-    <div class="moduswrap prijs-alleen">
-      <div class="modus" role="group" aria-label="Kies magazijn, chat of kassa" data-i18n-label="modus.label">
-        <button class="modusknop actief" data-modus="magazijn" aria-pressed="true">
-          <svg class="ic-s" aria-hidden="true"><use href="#i-doos"/></svg><span data-i18n="modus.magazijn">Magazijn</span>
-        </button>
-        <button class="modusknop" data-modus="chat" aria-pressed="false">
-          <svg class="ic-s" aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="modus.chat">Chat</span>
-        </button>
-        <button class="modusknop" data-modus="kassa" aria-pressed="false">
-          <svg class="ic-s" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="modus.kassa">Kassa</span>
-        </button>
-      </div>
-    </div>
+    <!-- Op een telefoon past het hele menu niet in de balk bovenin: deze knop
+         klapt het uit. Op een groot scherm is hij er niet. -->
+    <button class="menuknop" id="btnMenu" type="button" aria-expanded="false" aria-controls="navHoofd"
+            aria-label="Menu" data-i18n-label="nav.menuOpenen"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <!-- Zoeken en chatten op één regel. De chat was eerst een derde stand van
+         de schakelaar Magazijn / Chat / Kassa; die schakelaar is weg, het menu
+         is nu één lijst met kopjes. Wie alleen mag boeken ziet geen chat. -->
+    <div class="zoekrij">
     <div class="zoekwrap">
       <input class="lokvak" type="text" name="stakkx-lokvak-gebruiker" tabindex="-1" aria-hidden="true"
              autocomplete="username" value="">
       <input class="lokvak" type="password" name="stakkx-lokvak-wachtwoord" tabindex="-1" aria-hidden="true"
              autocomplete="current-password" value="">
-      <input class="field" id="navZoek" type="search" name="stakkx-zoeken" placeholder="Zoek artikel…  ({sneltoets})"
+      <input class="field" id="navZoek" type="search" name="stakkx-zoeken" placeholder="Zoeken…  ({sneltoets})"
              autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
              enterkeyhint="search" data-form-type="other" data-lpignore="true" data-1p-ignore
              aria-label="Zoek een artikel, waar je ook bent"
              data-i18n-plh="nav.zoekenPlaceholder" data-i18n-label="nav.zoekenLabel">
       <div id="navZoekLijst"></div>
     </div>
+    <button class="icoknop prijs-alleen" id="btnChat" type="button" data-page="chat"
+            aria-label="Chat" title="Chat met je AI-assistent" data-i18n-label="nav.chat" data-i18n-titel="nav.chatTitel">
+      <svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>
+    </button>
+    </div>
     <div id="navZoekScrim"></div>
-    <nav id="navHoofd">
+    <!-- Eén menu met kopjes. Elk kopje is een knop: in Instellingen › Weergave
+         kiest ieder voor zich of de groepen in te klappen zijn. Wat iemand met
+         zijn rol niet mag, staat er niet (prijs-alleen = niet voor wie alleen
+         mag boeken). -->
+    <nav id="navHoofd" aria-label="Hoofdmenu" data-i18n-label="nav.hoofdmenu">
       <button class="nav-btn active" data-page="dashboard"><svg class="ic" aria-hidden="true"><use href="#i-dashboard"/></svg><span data-i18n="nav.dashboard">Dashboard</span></button>
-      <button class="nav-btn" data-page="voorraad"><svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg><span data-i18n="nav.voorraad">Voorraad</span></button>
-      <button class="nav-btn" data-page="boeken"><svg class="ic" aria-hidden="true"><use href="#i-boeken"/></svg><span data-i18n="nav.boeken">Boeken</span></button>
-      <button class="nav-btn" data-page="bestellijst"><svg class="ic" aria-hidden="true"><use href="#i-bestellijst"/></svg><span data-i18n="nav.bestellijst">Bestellijst</span><span class="badge" id="navBadge" data-i18n-label="nav.nogTeBestellen" aria-label="artikelen die nog besteld moeten worden"></span></button>
-      <button class="nav-btn" data-page="historie"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg><span data-i18n="nav.historie">Historie</span></button>
-    </nav>
-
-    <!-- Kassamenu: vervangt het hoofdmenu zodra je bovenaan op Kassa klikt -->
-    <nav id="navKassa" class="verborgen">
-      <button class="nav-btn" data-page="kassa"><svg class="ic" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="nav.afrekenen">Afrekenen</span></button>
-      <button class="nav-btn" data-page="verkopen"><svg class="ic" aria-hidden="true"><use href="#i-bon"/></svg><span data-i18n="nav.verkopen">Verkopen</span></button>
-      <button class="nav-btn nav-groep" id="navDocGroep" type="button" aria-expanded="false" aria-controls="navDocSub"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="nav.documenten">Offertes &amp; facturen</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
-      <div class="nav-sub" id="navDocSub" hidden>
-        <button class="nav-btn" data-page="offertes"><span data-i18n="nav.offertes">Offertes</span></button>
-        <button class="nav-btn" data-page="facturen"><span data-i18n="nav.facturen">Facturen</span></button>
+      <div class="nav-groep-blok" data-groep="magazijn">
+        <button class="nav-groepkop" type="button" data-groep="magazijn" aria-expanded="true"><span data-i18n="nav.groepMagazijn">Magazijn</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <div class="nav-groep-inhoud">
+          <button class="nav-btn" data-page="voorraad"><svg class="ic" aria-hidden="true"><use href="#i-voorraad"/></svg><span data-i18n="nav.voorraad">Voorraad</span></button>
+          <button class="nav-btn" data-page="boeken"><svg class="ic" aria-hidden="true"><use href="#i-boeken"/></svg><span data-i18n="nav.boeken">Boeken</span></button>
+          <button class="nav-btn" data-page="bestellijst"><svg class="ic" aria-hidden="true"><use href="#i-bestellijst"/></svg><span data-i18n="nav.bestellijst">Bestellijst</span><span class="badge" id="navBadge" data-i18n-label="nav.nogTeBestellen" aria-label="artikelen die nog besteld moeten worden"></span></button>
+          <button class="nav-btn" data-page="historie"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg><span data-i18n="nav.historie">Historie</span></button>
+        </div>
+      </div>
+      <div class="nav-groep-blok prijs-alleen" data-groep="verkoop">
+        <button class="nav-groepkop" type="button" data-groep="verkoop" aria-expanded="true"><span data-i18n="nav.groepVerkoop">Verkoop</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <div class="nav-groep-inhoud">
+          <button class="nav-btn" data-page="kassa"><svg class="ic" aria-hidden="true"><use href="#i-kassa"/></svg><span data-i18n="nav.afrekenen">Afrekenen</span></button>
+          <button class="nav-btn" data-page="verkopen"><svg class="ic" aria-hidden="true"><use href="#i-bon"/></svg><span data-i18n="nav.verkopen">Verkopen</span></button>
+        </div>
+      </div>
+      <div class="nav-groep-blok prijs-alleen" data-groep="administratie">
+        <button class="nav-groepkop" type="button" data-groep="administratie" aria-expanded="true"><span data-i18n="nav.groepAdministratie">Administratie</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <div class="nav-groep-inhoud">
+          <button class="nav-btn" data-page="offertes"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="nav.offertes">Offertes</span></button>
+          <button class="nav-btn" data-page="facturen"><svg class="ic" aria-hidden="true"><use href="#i-factuur"/></svg><span data-i18n="nav.facturen">Facturen</span></button>
+        </div>
+      </div>
+      <div class="nav-groep-blok" data-groep="relaties">
+        <button class="nav-groepkop" type="button" data-groep="relaties" aria-expanded="true"><span data-i18n="nav.groepRelaties">Relaties</span><svg class="ic-s nav-pijl" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        <div class="nav-groep-inhoud">
+          <button class="nav-btn prijs-alleen" data-page="klanten"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="nav.klanten">Klanten</span></button>
+          <button class="nav-btn" data-page="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="nav.leveranciers">Leveranciers</span></button>
+        </div>
       </div>
     </nav>
 
-    <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent -->
-    <nav id="navInst" class="verborgen">
+    <!-- Instellingenmenu: vervangt het hoofdmenu zodra je Instellingen opent.
+         Bovenaan het overzicht, daaronder drie kopjes. Een kopje waar voor
+         jouw rol niets onder staat, verdwijnt mee (zie tekenInstKoppen). -->
+    <nav id="navInst" class="verborgen" aria-label="Instellingen" data-i18n-label="nav.instellingen">
       <button class="nav-btn terug" id="btnInstTerug"><svg class="ic" aria-hidden="true"><use href="#i-terug"/></svg><span data-i18n="nav.terugNaarMenu">Terug naar menu</span></button>
-      <div class="nav-kop" data-i18n="nav.instellingen">Instellingen</div>
       <div id="instZoekLeeg" hidden></div>
-      <button class="nav-btn inst-btn active" data-inst="account"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="instellingen.account">Mijn account</span></button>
-      <button class="nav-btn inst-btn" data-inst="personalisatie"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.personalisatie">Personalisatie</span></button>
-      <button class="nav-btn inst-btn" data-inst="gebruikers"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
-      <button class="nav-btn inst-btn" data-inst="leveranciers"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.leveranciers">Leveranciers</span></button>
-      <button class="nav-btn inst-btn" data-inst="bedrijven"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="instellingen.bedrijven">Klanten</span></button>
-      <button class="nav-btn inst-btn" data-inst="meldingen"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
-      <button class="nav-btn inst-btn" data-inst="api"><svg class="ic" aria-hidden="true"><use href="#i-etiket"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
-      <button class="nav-btn inst-btn" data-inst="database"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
+      <button class="nav-btn inst-btn" data-inst="overzicht"><svg class="ic" aria-hidden="true"><use href="#i-overzicht"/></svg><span data-i18n="instellingen.overzicht">Overzicht</span></button>
+      <div class="nav-kop" data-kop="jij" data-i18n="instellingen.kopJij">Jij</div>
+      <button class="nav-btn inst-btn active" data-inst="account" data-kop="jij"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="instellingen.account">Mijn account</span></button>
+      <button class="nav-btn inst-btn" data-inst="weergave" data-kop="jij"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.weergavePagina">Weergave</span></button>
+      <div class="nav-kop" data-kop="bedrijf" data-i18n="instellingen.kopBedrijf">Bedrijf</div>
+      <button class="nav-btn inst-btn" data-inst="bedrijf" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-doos"/></svg><span data-i18n="instellingen.bedrijfsgegevens">Bedrijfsgegevens</span></button>
+      <button class="nav-btn inst-btn" data-inst="gebruikers" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-gebruikers"/></svg><span data-i18n="instellingen.gebruikers">Gebruikers</span></button>
+      <button class="nav-btn inst-btn" data-inst="kassabon" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-bon"/></svg><span data-i18n="instellingen.kassabon">Kassabon</span></button>
+      <button class="nav-btn inst-btn" data-inst="documenten" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="instellingen.offertesFacturen">Offertes en facturen</span></button>
+      <button class="nav-btn inst-btn" data-inst="artikelen" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-etiket"/></svg><span data-i18n="instellingen.artikelenPagina">Artikelen</span></button>
+      <div class="nav-kop" data-kop="systeem" data-i18n="instellingen.kopSysteem">Systeem</div>
+      <button class="nav-btn inst-btn" data-inst="meldingen" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
+      <button class="nav-btn inst-btn" data-inst="api" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-verzend"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
+      <button class="nav-btn inst-btn" data-inst="database" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
     </nav>
+    <!-- Onderin: je eigen account (profielknop) en los daarvan het tandwiel
+         voor álle instellingen, dat op het overzicht opent. -->
     <div class="sidebar-foot">
       <div class="verb" id="verbinding"><span class="lamp"></span><span id="verbTekst" data-i18n="algemeen.verbonden">Verbonden</span></div>
-      <button class="profiel" id="btnProfiel" data-page="instellingen">
-        <span class="rond" id="wieLetter">?</span>
-        <span class="profiel-tekst">
-          <span class="profiel-naam" id="wieNaam">—</span>
-          <span class="profiel-onder" id="wieRol"></span>
-          <span class="profiel-inst" data-i18n="nav.instellingenPijl">Instellingen &rsaquo;</span>
-        </span>
-        <svg class="ic profiel-pijl" aria-hidden="true"><use href="#i-tandwiel"/></svg>
-      </button>
+      <div class="foot-rij">
+        <button class="profiel" id="btnProfiel" type="button">
+          <span class="rond" id="wieLetter">?</span>
+          <span class="profiel-tekst">
+            <span class="profiel-naam" id="wieNaam">—</span>
+            <span class="profiel-onder" id="wieRol"></span>
+          </span>
+        </button>
+        <button class="icoknop" id="btnInstellingen" type="button" aria-label="Instellingen" title="Instellingen"
+                data-i18n-label="nav.instellingen" data-i18n-titel="nav.instellingenTitel">
+          <svg class="ic" aria-hidden="true"><use href="#i-tandwiel"/></svg>
+        </button>
+      </div>
     </div>
   </aside>
 
@@ -2232,6 +2334,46 @@ tbody td{padding:13px 12px}
       </div>
     </section>
 
+    <!-- ============ RELATIES ============
+         Klanten en leveranciers stonden eerst bij Instellingen; het zijn
+         gegevens waar je mee werkt, geen instellingen. Eén pagina met twee
+         tabbladen: ga("klanten") en ga("leveranciers") openen hem elk op hun
+         eigen tabblad. -->
+    <section class="page" id="page-relaties">
+      <div class="page-head">
+        <div><h2 id="relTitel" data-i18n="relaties.titel">Relaties</h2><div class="sub" id="relSub"></div></div>
+        <div class="head-actions">
+          <button class="btn primary" id="btnNieuwBedrijf"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="relaties.klantToevoegen">Klant toevoegen</span></button>
+          <button class="btn primary schrijf-alleen" id="btnNieuweLev2"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="relaties.leverancierToevoegen">Leverancier toevoegen</span></button>
+        </div>
+      </div>
+      <div class="rel-tabs" role="tablist" aria-label="Relaties" data-i18n-label="relaties.titel">
+        <button class="rel-tab prijs-alleen" role="tab" type="button" data-rel="klanten" aria-selected="true" aria-controls="relKlanten"><svg class="ic-s" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="nav.klanten">Klanten</span><span class="rel-tel" id="relTelKlanten"></span></button>
+        <button class="rel-tab" role="tab" type="button" data-rel="leveranciers" aria-selected="false" aria-controls="relLeveranciers"><svg class="ic-s" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="nav.leveranciers">Leveranciers</span><span class="rel-tel" id="relTelLev"></span></button>
+      </div>
+      <div class="toolbar">
+        <input class="field" type="search" id="relZoek" name="stakkx-relzoek" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore
+               style="max-width:320px" placeholder="Zoek op naam, contact, e-mail of plaats…"
+               data-i18n-plh="relaties.zoekPlaceholder" aria-label="Zoek in relaties" data-i18n-label="relaties.zoekLabel">
+      </div>
+      <div id="relKlanten" role="tabpanel">
+        <p class="rel-uitleg" data-i18n="instellingen.bedrijvenUitleg">
+          Particulieren en bedrijven die bij je kopen. Je kiest een klant uit deze lijst bij een offerte,
+          een factuur of bij het afrekenen.
+        </p>
+        <div class="card" style="padding:6px 6px 2px"><div id="bedrLijst"></div></div>
+      </div>
+      <div id="relLeveranciers" role="tabpanel" hidden>
+        <p class="rel-uitleg" data-i18n="instellingen.leveranciersUitleg">
+          Bij een artikel kies je de leverancier uit deze lijst. Zo kan dezelfde partij niet
+          twee keer met een andere schrijfwijze in je voorraad staan. De levertijd gebruikt de app
+          om te bepalen wanneer iets écht dringend is.
+        </p>
+        <div id="levSamengevoegd"></div>
+        <div class="card" style="padding:6px 6px 2px"><div id="levLijst"></div></div>
+      </div>
+    </section>
+
     <!-- ============ CHAT ============ -->
     <section class="page" id="page-chat">
       <div class="page-head">
@@ -2263,7 +2405,19 @@ tbody td{padding:13px 12px}
       <div class="page-head">
         <div><h2 id="instTitel" data-i18n="instellingen.titel">Instellingen</h2><div class="sub" id="instSub"></div></div>
       </div>
-      <div class="card inst-sectie on" data-inst="account" style="margin-bottom:16px">
+      <!-- Overzicht: elke instellingenpagina als tegel, met een korte uitleg,
+           hoe het ervoor staat en een waarschuwing als er iets aandacht vraagt.
+           De tegels zelf tekent tekenInstOverzicht(). -->
+      <div class="inst-sectie on" data-inst="overzicht">
+        <div class="inst-ov-zoek">
+          <svg class="ic-s" aria-hidden="true"><use href="#i-zoeken"/></svg>
+          <input class="field" id="instOvZoek" type="search" name="stakkx-instzoek" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore
+                 placeholder="Zoek een instelling, bijv. pincode of accentkleur" data-i18n-plh="instellingen.overzichtZoekPlaceholder"
+                 aria-label="Zoek in de instellingen" data-i18n-label="nav.zoekenInstellingenLabel">
+        </div>
+        <div id="instOverzicht"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="account" style="margin-bottom:16px">
         <div class="account-kop">
           <span class="rond groot" id="accLetter">?</span>
           <div>
@@ -2327,11 +2481,7 @@ tbody td{padding:13px 12px}
         </div>
         <div class="err" id="aiErr" style="margin:-6px 0 4px"></div>
       </div>
-      <div class="card inst-sectie" data-inst="personalisatie" style="margin-bottom:16px">
-        <!-- Twee soorten instellingen op één pagina, en dat verschil is
-             belangrijk: de taal hierboven is van jóu (staat bij je naam op de
-             server, iedereen mag hem zetten), alles onder de streep geldt
-             voor de hele installatie en is daarom voor beheerders. -->
+      <div class="card inst-sectie" data-inst="weergave" style="margin-bottom:16px">
         <div class="inp" style="max-width:640px;margin-bottom:6px">
           <label data-i18n="instellingen.taal">Taal</label>
           <div class="taalkeuze" role="group" aria-label="Taal / Language">
@@ -2341,6 +2491,24 @@ tbody td{padding:13px 12px}
                     title="English" aria-label="English" aria-pressed="false">EN</button>
           </div>
           <div class="hint" data-i18n="instellingen.taalUitleg">Alleen voor jou. Je collega's houden hun eigen taal, ook op deze computer.</div>
+        </div>
+
+        <div class="inp" style="max-width:640px">
+          <label data-i18n="instellingen.thema">Thema</label>
+          <div class="mut" style="margin-bottom:0">
+            <label><input type="radio" name="mijnThema" value="donker"><span><svg class="ic-s" aria-hidden="true"><use href="#i-maan"/></svg> <span data-i18n="instellingen.donker">Donker</span></span></label>
+            <label><input type="radio" name="mijnThema" value="licht"><span><svg class="ic-s" aria-hidden="true"><use href="#i-zon"/></svg> <span data-i18n="instellingen.licht">Licht</span></span></label>
+          </div>
+          <div class="hint" id="mijnThemaHint" data-i18n="instellingen.mijnThemaHint">Alleen voor jou, op elke computer waarop je inlogt.</div>
+        </div>
+
+        <div style="max-width:640px;margin-bottom:16px">
+          <label class="schakelaar">
+            <input type="checkbox" id="mijnMenuInklappen">
+            <span class="schakelaar-slider"></span>
+            <span class="schakelaar-label" data-i18n="instellingen.menuInklappen">Groepen in het menu inklappen</span>
+          </label>
+          <div class="hint" style="margin-top:6px" data-i18n="instellingen.menuInklappenHint">Klik dan op een kopje (Magazijn, Verkoop …) om die groep dicht of open te doen. Je keuze blijft bewaard.</div>
         </div>
 
         <div class="inp" style="max-width:640px">
@@ -2354,9 +2522,9 @@ tbody td{padding:13px 12px}
           <div class="err" id="sneltoetsErr"></div>
         </div>
 
-        <div class="beheer-alleen">
-        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.dezeInstallatie">Deze installatie</span></div>
-        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.personalisatieUitleg">
+      </div>
+      <div class="card inst-sectie" data-inst="bedrijf" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.bedrijfUitleg">
           Maak de app van jezelf. Wijzigingen zie je direct, gelden voor iedereen en blijven bewaard.
         </p>
 
@@ -2374,11 +2542,12 @@ tbody td{padding:13px 12px}
         </div>
 
         <div class="inp" style="max-width:640px">
-          <label data-i18n="instellingen.weergave">Weergave</label>
+          <label data-i18n="instellingen.standaardThema">Standaardthema</label>
           <div class="mut" style="margin-bottom:0">
             <label><input type="radio" name="thema" value="donker"><span><svg class="ic-s" aria-hidden="true"><use href="#i-maan"/></svg> <span data-i18n="instellingen.donker">Donker</span></span></label>
             <label><input type="radio" name="thema" value="licht"><span><svg class="ic-s" aria-hidden="true"><use href="#i-zon"/></svg> <span data-i18n="instellingen.licht">Licht</span></span></label>
           </div>
+          <div class="hint" data-i18n="instellingen.standaardThemaHint">Voor het inlogscherm en voor wie zelf nog geen thema heeft gekozen bij Weergave.</div>
         </div>
 
         <div class="inp" style="max-width:640px">
@@ -2395,7 +2564,43 @@ tbody td{padding:13px 12px}
           </div>
         </div>
 
-        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.bonSectie">Bon</span></div>
+        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.factuurgegevens">Factuurgegevens</span></div>
+        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.factuurgegevensUitleg">
+          Komt op je offertes en facturen te staan, en op een kassabon met een bedrijf eraan gekoppeld.
+        </p>
+        <div class="inp" style="max-width:640px">
+          <label data-i18n="instellingen.eigenAdres">Adres</label>
+          <input class="field" id="setBedrijfAdres" placeholder="" maxlength="200">
+        </div>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label data-i18n="instellingen.kvkNummer">KVK-nummer</label>
+            <input class="field mono" id="setBedrijfKvk" placeholder="" maxlength="40">
+          </div>
+          <div class="inp">
+            <label data-i18n="instellingen.btwNummer">Btw-nummer</label>
+            <input class="field mono" id="setBedrijfBtw" placeholder="" maxlength="40">
+          </div>
+        </div>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label for="setBedrijfIban" data-i18n="instellingen.iban">IBAN</label>
+            <input class="field mono" id="setBedrijfIban" placeholder="NL00 BANK 0123 4567 89" maxlength="40">
+          </div>
+          <div class="inp">
+            <label for="setBedrijfTelefoon" data-i18n="instellingen.eigenTelefoon">Telefoon</label>
+            <input class="field" id="setBedrijfTelefoon" maxlength="40">
+          </div>
+        </div>
+        <div class="inp" style="max-width:640px">
+          <label for="setBedrijfEmail" data-i18n="instellingen.eigenEmail">E-mailadres</label>
+          <input class="field" type="email" id="setBedrijfEmail" maxlength="120">
+        </div>
+        <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn primary" id="btnInstOpslaan" data-i18n="algemeen.opslaan" style="display:none">Opslaan</button>
+        </div>
+      </div>
+      <div class="card inst-sectie" data-inst="kassabon" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.bonUitleg">
           Welke teksten op de bon staan. Lege velden worden overgeslagen.
         </p>
@@ -2512,10 +2717,8 @@ tbody td{padding:13px 12px}
         </div>
         </div>
 
-        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.factuurgegevens">Factuurgegevens</span></div>
-        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.factuurgegevensUitleg">
-          Komt op je offertes en facturen te staan, en op een kassabon met een bedrijf eraan gekoppeld.
-        </p>
+      </div>
+      <div class="card inst-sectie" data-inst="documenten" style="margin-bottom:16px">
         <div class="inst-extra" style="max-width:640px">
           <label class="vinkje"><input type="checkbox" id="setBtwKor"> <strong data-i18n="instellingen.btwKor">Kleineondernemersregeling (KOR)</strong></label>
           <div class="hint" data-i18n="instellingen.btwKorHint">Nieuwe offertes en facturen krijgen 0% btw, en op elke factuur en creditnota staat de vrijstellingstekst. Een document dat al bestaat verandert niet mee.</div>
@@ -2538,34 +2741,6 @@ tbody td{padding:13px 12px}
           <div id="vasteRegelsLijst"></div>
           <button class="btn sm" type="button" id="btnVasteRegelErbij"><svg class="ic-s" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="instellingen.vasteRegelErbij">Vaste regel toevoegen</span></button>
         </div>
-        <div class="inp" style="max-width:640px">
-          <label data-i18n="instellingen.eigenAdres">Adres</label>
-          <input class="field" id="setBedrijfAdres" placeholder="" maxlength="200">
-        </div>
-        <div class="grid2" style="max-width:640px">
-          <div class="inp">
-            <label data-i18n="instellingen.kvkNummer">KVK-nummer</label>
-            <input class="field mono" id="setBedrijfKvk" placeholder="" maxlength="40">
-          </div>
-          <div class="inp">
-            <label data-i18n="instellingen.btwNummer">Btw-nummer</label>
-            <input class="field mono" id="setBedrijfBtw" placeholder="" maxlength="40">
-          </div>
-        </div>
-        <div class="grid2" style="max-width:640px">
-          <div class="inp">
-            <label for="setBedrijfIban" data-i18n="instellingen.iban">IBAN</label>
-            <input class="field mono" id="setBedrijfIban" placeholder="NL00 BANK 0123 4567 89" maxlength="40">
-          </div>
-          <div class="inp">
-            <label for="setBedrijfTelefoon" data-i18n="instellingen.eigenTelefoon">Telefoon</label>
-            <input class="field" id="setBedrijfTelefoon" maxlength="40">
-          </div>
-        </div>
-        <div class="inp" style="max-width:640px">
-          <label for="setBedrijfEmail" data-i18n="instellingen.eigenEmail">E-mailadres</label>
-          <input class="field" type="email" id="setBedrijfEmail" maxlength="120">
-        </div>
         <div class="grid2" style="max-width:640px">
           <div class="inp">
             <label for="setFactuurTermijn" data-i18n="instellingen.factuurTermijn">Betaaltermijn factuur (dagen)</label>
@@ -2585,6 +2760,8 @@ tbody td{padding:13px 12px}
           <textarea class="field" id="setOfferteVoet" rows="2" maxlength="600" placeholder="bv. Prijzen zijn exclusief btw en onder voorbehoud van beschikbaarheid." data-i18n-plh="instellingen.offerteVoetPlaceholder"></textarea>
         </div>
 
+      </div>
+      <div class="card inst-sectie" data-inst="artikelen" style="margin-bottom:16px">
         <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.artikelnummers">Artikelnummers</span></div>
         <div style="max-width:640px;margin-bottom:16px">
           <label class="schakelaar">
@@ -2646,22 +2823,6 @@ tbody td{padding:13px 12px}
           <div class="hint" data-i18n="instellingen.autofillVeldenHint">Deze velden staan al aangevinkt als er productinfo gevonden is. Velden die je zelf al had ingevuld blijven altijd uit.</div>
         </div>
 
-        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.inloggen">Inloggen</span></div>
-        <div class="grid2" style="max-width:640px">
-          <div class="inp">
-            <label data-i18n="instellingen.autoUitloggen">Automatisch uitloggen na</label>
-            <select class="field" id="setSessie">
-              <option value="1" data-i18n="tijd.uur1">1 uur</option>
-              <option value="4" data-i18n="tijd.uur4">4 uur</option>
-              <option value="8" data-i18n="tijd.uur8">8 uur (een werkdag)</option>
-              <option value="12" data-i18n="tijd.uur12">12 uur</option>
-              <option value="24" data-i18n="tijd.dag1">1 dag</option>
-              <option value="168" data-i18n="tijd.week1">1 week</option>
-            </select>
-            <div class="hint" data-i18n="instellingen.autoUitloggenHint">Zonder handelingen. Daarna moet de pincode opnieuw ingetoetst worden.</div>
-          </div>
-        </div>
-
         <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.namenLocatievelden">Namen van locatievelden</span></div>
         <div class="grid3" style="max-width:640px">
           <div class="inp">
@@ -2681,11 +2842,6 @@ tbody td{padding:13px 12px}
           Bijvoorbeeld <span class="mono">Hal / Rek / Plank</span>. Je bestaande locaties blijven ongewijzigd.
         </div>
 
-        <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
-          <button class="btn primary" id="btnInstOpslaan" data-i18n="algemeen.opslaan" style="display:none">Opslaan</button>
-          <button class="btn" id="btnInstReset" data-i18n="instellingen.terugNaarStandaard">Terug naar standaard</button>
-        </div>
-        </div><!-- /beheer-alleen -->
       </div>
 
       <div class="card inst-sectie" data-inst="gebruikers" style="margin-bottom:16px">
@@ -2737,24 +2893,23 @@ tbody td{padding:13px 12px}
         </div>
         <div class="err" id="userErr" style="margin:-6px 0 12px"></div>
         <div id="userLijst"></div>
-      </div>
-      <div class="card inst-sectie" data-inst="leveranciers" style="margin-bottom:16px">
-        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n="instellingen.leveranciersUitleg">
-          Bij een artikel kies je de leverancier uit deze lijst. Zo kan dezelfde partij niet
-          twee keer met een andere schrijfwijze in je voorraad staan. De levertijd gebruikt de app
-          om te bepalen wanneer iets écht dringend is.
-        </p>
-        <div id="levSamengevoegd"></div>
-        <button class="btn primary" id="btnNieuweLev2" style="margin-bottom:14px" data-i18n="instellingen.leverancierToevoegen">+ Leverancier toevoegen</button>
-        <div id="levLijst"></div>
-      </div>
-      <div class="card inst-sectie" data-inst="bedrijven" style="margin-bottom:16px">
-        <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n="instellingen.bedrijvenUitleg">
-          Particulieren en bedrijven die bij je kopen. Je kiest een klant uit deze lijst bij een offerte,
-          een factuur of bij het afrekenen.
-        </p>
-        <button class="btn primary" id="btnNieuwBedrijf" style="margin-bottom:14px" data-i18n="instellingen.bedrijfToevoegen">+ Klant toevoegen</button>
-        <div id="bedrLijst"></div>
+
+        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.inloggen">Inloggen</span></div>
+        <div class="grid2" style="max-width:640px">
+          <div class="inp">
+            <label data-i18n="instellingen.autoUitloggen">Automatisch uitloggen na</label>
+            <select class="field" id="setSessie">
+              <option value="1" data-i18n="tijd.uur1">1 uur</option>
+              <option value="4" data-i18n="tijd.uur4">4 uur</option>
+              <option value="8" data-i18n="tijd.uur8">8 uur (een werkdag)</option>
+              <option value="12" data-i18n="tijd.uur12">12 uur</option>
+              <option value="24" data-i18n="tijd.dag1">1 dag</option>
+              <option value="168" data-i18n="tijd.week1">1 week</option>
+            </select>
+            <div class="hint" data-i18n="instellingen.autoUitloggenHint">Zonder handelingen. Daarna moet de pincode opnieuw ingetoetst worden.</div>
+          </div>
+        </div>
+
       </div>
       <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:14px" data-i18n="instellingen.meldingenUitleg">
@@ -2893,6 +3048,7 @@ tbody td{padding:13px 12px}
           <button class="btn danger" id="btnWisHist" data-i18n="instellingen.historieWissen">Historie wissen</button>
           <button class="btn danger" id="btnWisKassa" data-i18n="instellingen.kassaWissen">Kassabonnen wissen</button>
           <button class="btn danger" id="btnWisAlles" data-i18n="instellingen.allesWissen">Alles wissen</button>
+          <button class="btn" id="btnInstReset" data-i18n="instellingen.instellingenTerugzetten">Instellingen terug naar standaard</button>
         </div>
       </div>
     </section>
@@ -3302,6 +3458,22 @@ tbody td{padding:13px 12px}
 </div>
 
 <!-- ============ BEDRIJF ============ -->
+<!-- Een klant of leverancier bekijken: de gegevens, en wat erbij hoort
+     (offertes en facturen van een klant, artikelen van een leverancier). -->
+<div class="overlay" id="ovRelatie">
+  <div class="modal wide">
+    <div class="modal-head">
+      <h3 id="relDetTitel">—</h3>
+      <button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button>
+    </div>
+    <div class="modal-body" id="relDetInhoud"></div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.sluiten">Sluiten</button>
+      <button class="btn primary" id="btnRelBewerk" data-i18n="algemeen.bewerken">Bewerken</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="ovBedrijf">
   <div class="modal">
     <div class="modal-head">
@@ -3702,7 +3874,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.7";
+const STAKKX_VERSIE = "1.1.0";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -4369,10 +4541,19 @@ function lbl(sleutel){
   return vertaal(LB_SLEUTELS[sleutel] || sleutel, null, STD_INST[sleutel]);
 }
 
+/* Het thema dat nu geldt: dat van de ingelogde persoon als hij er een heeft
+   gekozen (Instellingen › Weergave), anders het standaardthema van het bedrijf. */
+function themaNu(){
+  let eigen = "";
+  try{ eigen = ikBenHet && ikBenHet.voorkeuren && ikBenHet.voorkeuren.thema; }catch(e){ /* nog niet opgestart */ }
+  if(eigen === "licht" || eigen === "donker") return eigen;
+  return (db.inst || STD_INST).thema === "licht" ? "licht" : "donker";
+}
+
 function pasInstellingenToe(){
   const i = db.inst || STD_INST;
-  document.documentElement.setAttribute("data-thema", i.thema === "licht" ? "licht" : "donker");
-  const licht = i.thema === "licht";
+  const licht = themaNu() === "licht";
+  document.documentElement.setAttribute("data-thema", licht ? "licht" : "donker");
   const acc = /^#[0-9a-fA-F]{6}$/.test(i.accent||"") ? i.accent : STD_INST.accent;
   const st = document.documentElement.style;
   st.setProperty("--accent", acc);
@@ -4504,42 +4685,47 @@ function parseCsv(tekst){
    de tekst komt bij het tekenen uit het vertaalbestand, zodat een taalwissel
    ook de kop van de pagina meeneemt. */
 const INST_SECTIES = {
-  personalisatie: "personalisatie",
-  account:        "account",
-  gebruikers:     "gebruikers",
-  leveranciers:   "leveranciers",
-  bedrijven:      "bedrijven",
-  meldingen:      "meldingen",
-  api:            "api",
-  database:       "database"
+  overzicht:   "overzicht",
+  account:     "account",
+  weergave:    "weergave",
+  bedrijf:     "bedrijf",
+  gebruikers:  "gebruikers",
+  kassabon:    "kassabon",
+  documenten:  "documenten",
+  artikelen:   "artikelen",
+  meldingen:   "meldingen",
+  api:         "api",
+  database:    "database"
 };
+/* Oude namen die nog ergens onthouden of gelinkt kunnen zijn. Klanten en
+   leveranciers zijn geen instellingen meer maar een eigen pagina. */
+const INST_OUDE_NAMEN = { personalisatie: "weergave" };
+const INST_NAAR_PAGINA = { leveranciers: "leveranciers", bedrijven: "klanten" };
+/* De drie kopjes in het instellingenmenu en op het overzicht, in volgorde. */
+const INST_KOPPEN = [
+  ["jij",     ["account", "weergave"]],
+  ["bedrijf", ["bedrijf", "gebruikers", "kassabon", "documenten", "artikelen"]],
+  ["systeem", ["meldingen", "api", "database"]]
+];
 let instSectie = "account";
 let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellingen opende
 
-/* De app heeft twee delen met een eigen menu: het magazijn en de kassa. De
-   schakelaar bovenaan de zijbalk wisselt ertussen, en onthoudt waar je in
-   elk deel gebleven was — zodat terugkomen niet betekent: opnieuw zoeken. */
-const KASSA_PAGINAS = ["kassa", "verkopen", "offertes", "facturen"];
+/* Pagina's die over geld gaan: wie alleen mag boeken, komt er niet. De
+   server weigert die adressen sowieso. */
+const KASSA_PAGINAS = ["kassa", "verkopen", "offertes", "facturen", "klanten"];
 /* Offertes en facturen zijn twee menu-items, maar één pagina in de HTML
-   die per soort een andere lijst laat zien. */
+   die per soort een andere lijst laat zien. Klanten en leveranciers net zo:
+   één pagina Relaties met twee tabbladen. */
 const DOC_PAGINAS = { offertes: "offerte", facturen: "facturen" };
-let laatsteMagazijnPagina = "dashboard";
-let laatsteKassaPagina = "kassa";
+const RELATIE_PAGINAS = { klanten: "klanten", leveranciers: "leveranciers" };
 
 /* De kassa gaat over geld; wie alleen mag boeken ziet geen prijzen en dus
    ook geen kassa. De server weigert die adressen sowieso. */
 function magKassa(){ return !alleenBoeken(); }
 
-function zetModusKnoppen(modus){
-  $$(".modusknop").forEach(b => {
-    const aan = b.dataset.modus === modus;
-    b.classList.toggle("actief", aan);
-    b.setAttribute("aria-pressed", aan ? "true" : "false");
-  });
-}
-
 function ga(pagina, zeker){
   if(pagina === "documenten") pagina = "offertes";   // oude naam, bv. nog onthouden
+  if(pagina === "relaties") pagina = magKassa() ? "klanten" : "leveranciers";
   /* Staat er een offerte of factuur open waar iets in veranderd is? Dan eerst
      vragen; anders ben je je werk kwijt met één klik in het menu. */
   if(!zeker && docEditorOpen() && docEditorGewijzigd()){
@@ -4548,31 +4734,30 @@ function ga(pagina, zeker){
   }
   $$(".overlay.volpagina.open").forEach(sluitOverlay);
   if(KASSA_PAGINAS.includes(pagina) && !magKassa()) pagina = "dashboard";
+  if(pagina === "chat" && !magKassa()) pagina = "dashboard";
   if(pagina === "instellingen"){
     const nu = ($(".page.active") || {}).id || "";
     if(nu && nu !== "page-instellingen") vorigePagina = nu.replace("page-", "");
+    if(vorigePagina === "relaties") vorigePagina = relatieTab;
+    if(vorigePagina === "documenten") vorigePagina = docFilter.soort === "offerte" ? "offertes" : "facturen";
   }
   $$(".nav-btn[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pagina));
-  const sectie = DOC_PAGINAS[pagina] ? "documenten" : pagina;
+  const sectie = DOC_PAGINAS[pagina] ? "documenten" : RELATIE_PAGINAS[pagina] ? "relaties" : pagina;
   $$(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + sectie));
   const bijDoc = !!DOC_PAGINAS[pagina];
-  $("#navDocGroep").classList.toggle("binnen", bijDoc);
-  if(bijDoc) zetDocGroepOpen(true);
+  /* het kopje van de groep waar je nu in zit, voor als die dichtgeklapt is */
+  $$(".nav-groep-blok").forEach(g =>
+    g.classList.toggle("binnen", !!g.querySelector(`.nav-btn[data-page="${pagina}"]`)));
   window.scrollTo(0,0);
+  zetMenuOpen(false);
 
-  // zijbalk wisselt tussen magazijnmenu, kassamenu en instellingenmenu — de
-  // chatpagina heeft geen eigen menu, die laat de zijbalk gewoon leeg
+  // de zijbalk wisselt tussen het hoofdmenu en het instellingenmenu
   const bijInst = pagina === "instellingen";
-  const bijKassa = KASSA_PAGINAS.includes(pagina);
-  const bijChat = pagina === "chat";
-  if(bijKassa) laatsteKassaPagina = pagina;
-  else if(!bijInst && !bijChat) laatsteMagazijnPagina = pagina;
-  $("#navHoofd").classList.toggle("verborgen", bijInst || bijKassa || bijChat);
-  $("#navKassa").classList.toggle("verborgen", bijInst || !bijKassa);
+  $("#navHoofd").classList.toggle("verborgen", bijInst);
   $("#navInst").classList.toggle("verborgen", !bijInst);
-  /* Bij de instellingen laten we de schakelaar staan zoals hij stond: je komt
-     daar straks terug in het deel waar je vandaan kwam. */
-  if(!bijInst) zetModusKnoppen(bijKassa ? "kassa" : bijChat ? "chat" : "magazijn");
+  $("#btnChat").classList.toggle("actief", pagina === "chat");
+  if(pagina === "chat") $("#btnChat").setAttribute("aria-current", "page");
+  else $("#btnChat").removeAttribute("aria-current");
   /* De zoekbalk zoekt in de instellingen naar instellingen-pagina's in
      plaats van naar artikelen — zie zetZoekModusInst hieronder. */
   zetZoekModusInst(bijInst);
@@ -4586,36 +4771,97 @@ function ga(pagina, zeker){
   if(pagina === "verkopen")     haalVerkopen();
   if(bijDoc){ docFilter.soort = DOC_PAGINAS[pagina]; docFilter.status = ""; docFilter.zoek = "";
               $("#docZoek").value = ""; tekenDocumenten(); haalDocumenten(); }
+  if(RELATIE_PAGINAS[pagina])  toonRelatieTab(RELATIE_PAGINAS[pagina]);
   if(pagina === "chat")        chatOpen();
   document.body.classList.toggle("page-instellingen-open", bijInst);
-  if(bijInst){ haalTellingen(); tekenGebruikers(); tekenLeveranciers(); tekenBedrijven(); tekenWisSub();
-               vulInstFormulier(); vulAiFormulier(); tekenAccount(); toonInstSectie(instSectie);
+  if(!bijInst){ $("#btnProfiel").classList.remove("actief"); $("#btnInstellingen").classList.remove("actief"); }
+  if(bijInst){ if(!alleenBoeken()) haalTellingen(); tekenGebruikers(); tekenWisSub();
+               vulInstFormulier(); vulAiFormulier(); vulWeergave(); tekenAccount(); toonInstSectie(instSectie);
                if(beheerder()) haalApiSleutels(); }
 }
 
+/* Naar één instellingenpagina, van waar je ook bent. */
+function naarInstellingen(naam){
+  instSectie = naam || "overzicht";
+  if((($(".page.active") || {}).id || "") === "page-instellingen") toonInstSectie(instSectie);
+  else ga("instellingen");
+}
+
 function toonInstSectie(naam){
-  if(!INST_SECTIES[naam] || !magInstSectie(naam)) naam = "account";
+  if(INST_NAAR_PAGINA[naam]){ ga(INST_NAAR_PAGINA[naam]); return; }
+  naam = INST_OUDE_NAMEN[naam] || naam;
+  if(!INST_SECTIES[naam] || !magInstSectie(naam)) naam = "overzicht";
   instSectie = naam;
   $$(".inst-sectie").forEach(el => el.classList.toggle("on", el.dataset.inst === naam));
   $$(".inst-btn").forEach(b => b.classList.toggle("active", b.dataset.inst === naam));
   $("#instTitel").textContent = vertaal("instSecties." + naam + ".titel");
   $("#instSub").textContent = vertaal("instSecties." + naam + ".sub");
+  /* Profielknop = je eigen account; het tandwiel = al het andere. */
+  $("#btnProfiel").classList.toggle("actief", naam === "account");
+  $("#btnInstellingen").classList.toggle("actief", naam !== "account");
+  if(naam === "overzicht") tekenInstOverzicht();
   window.scrollTo(0,0);
 }
 
 $$(".nav-btn[data-page]").forEach(b => b.addEventListener("click", () => ga(b.dataset.page)));
-/* "Offertes & facturen" klapt alleen open en dicht; kiezen doe je eronder. */
-function zetDocGroepOpen(aan){
-  $("#navDocGroep").setAttribute("aria-expanded", aan ? "true" : "false");
-  $("#navDocSub").hidden = !aan;
+$("#btnChat").addEventListener("click", () => ga("chat"));
+$("#btnProfiel").addEventListener("click", () => naarInstellingen("account"));
+$("#btnInstellingen").addEventListener("click", () => naarInstellingen("overzicht"));
+
+/* ---------------- Menu: groepen inklappen en de menuknop ----------------
+   Of de groepen in te klappen zijn, kiest ieder zelf bij Weergave; welke
+   groepen dicht staan, blijft ook per persoon bewaard op de server. */
+function mijnVoorkeuren(){
+  let v = {};
+  try{ v = (ikBenHet && ikBenHet.voorkeuren) || {}; }catch(e){ /* nog niet opgestart */ }
+  return { thema: v.thema || "", menuInklappen: !!v.menuInklappen,
+           menuDicht: Array.isArray(v.menuDicht) ? v.menuDicht : [] };
 }
-$("#navDocGroep").addEventListener("click", () =>
-  zetDocGroepOpen($("#navDocGroep").getAttribute("aria-expanded") !== "true"));
-$$(".modusknop").forEach(b => b.addEventListener("click", () => {
-  const modus = b.dataset.modus;
-  ga(modus === "kassa" ? laatsteKassaPagina : modus === "chat" ? "chat" : laatsteMagazijnPagina);
+function pasMenuToe(){
+  const v = mijnVoorkeuren();
+  document.documentElement.setAttribute("data-menu-inklappen", v.menuInklappen ? "aan" : "uit");
+  $$(".nav-groep-blok").forEach(g => {
+    const dicht = v.menuInklappen && v.menuDicht.includes(g.dataset.groep);
+    g.classList.toggle("dicht", dicht);
+    const kop = g.querySelector(".nav-groepkop");
+    kop.setAttribute("aria-expanded", dicht ? "false" : "true");
+    /* Zonder inklappen is het kopje gewoon tekst: niet in de tabvolgorde. */
+    kop.tabIndex = v.menuInklappen ? 0 : -1;
+    if(v.menuInklappen) kop.removeAttribute("aria-disabled");
+    else kop.setAttribute("aria-disabled", "true");
+  });
+}
+async function bewaarVoorkeuren(wijziging){
+  if(ikBenHet) ikBenHet.voorkeuren = Object.assign({}, mijnVoorkeuren(), wijziging);
+  try{
+    const r = await api("api/voorkeuren", { method:"POST", body: wijziging });
+    if(ikBenHet && r.voorkeuren) ikBenHet.voorkeuren = r.voorkeuren;
+  }catch(e){ meldFout(e); }
+}
+$$(".nav-groepkop").forEach(kop => kop.addEventListener("click", () => {
+  const v = mijnVoorkeuren();
+  if(!v.menuInklappen) return;
+  const groep = kop.dataset.groep;
+  const dicht = v.menuDicht.includes(groep)
+    ? v.menuDicht.filter(g => g !== groep) : v.menuDicht.concat(groep);
+  if(ikBenHet) ikBenHet.voorkeuren = Object.assign({}, v, { menuDicht: dicht });
+  pasMenuToe();
+  bewaarVoorkeuren({ menuDicht: dicht });
 }));
-$("#btnProfiel").addEventListener("click", () => ga("instellingen"));
+
+/* Op een telefoon: de knop links in de balk klapt het menu uit. */
+function zetMenuOpen(open){
+  const sb = $(".sidebar");
+  if(!sb) return;
+  sb.classList.toggle("menu-open", !!open);
+  $("#btnMenu").setAttribute("aria-expanded", open ? "true" : "false");
+  $("#btnMenu").setAttribute("aria-label", vertaal(open ? "nav.menuSluiten" : "nav.menuOpenen"));
+}
+$("#btnMenu").addEventListener("click", () =>
+  zetMenuOpen(!$(".sidebar").classList.contains("menu-open")));
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && $(".sidebar").classList.contains("menu-open")) zetMenuOpen(false);
+});
 $$(".inst-btn").forEach(b => b.addEventListener("click", () => {
   const gezocht = (zoekModusInst && $("#navZoek").value.trim()) || "";
   toonInstSectie(b.dataset.inst);
@@ -4631,6 +4877,126 @@ $$("[data-goto]").forEach(b => b.addEventListener("click", () => {
      De knop zegt zelf wat hij bedoelt met data-nieuw. */
   if(p === "voorraad" && b.hasAttribute("data-nieuw")) openArtikel(null);
 }));
+
+
+/* ---------------- Instellingen › Overzicht ----------------
+   Elke instellingenpagina als tegel: wat je er regelt, hoe het er nu voor
+   staat en — als er iets aandacht vraagt — een oranje regel. Alleen de
+   pagina's die jij met je rol mag zien. */
+const INST_ICOON = {
+  account: "account", weergave: "personalisatie", bedrijf: "doos", gebruikers: "gebruikers",
+  kassabon: "bon", documenten: "document", artikelen: "etiket",
+  meldingen: "meldingen", api: "verzend", database: "backup"
+};
+let laatsteBackup = null, backupOpgehaald = 0;
+function haalLaatsteBackup(){
+  if(!beheerder() || Date.now() - backupOpgehaald < 60000) return;
+  backupOpgehaald = Date.now();
+  api("api/backup/laatste").then(r => {
+    laatsteBackup = r;
+    if(instSectie === "overzicht" && $("#page-instellingen").classList.contains("active")) tekenInstOverzicht();
+  }).catch(() => {});
+}
+
+/* { status: tekst, letOp: [tekst] } voor één tegel */
+function instStatus(naam){
+  const i = db.inst || STD_INST;
+  const v = mijnVoorkeuren();
+  const letOp = [];
+  let status = "";
+  if(naam === "account"){
+    status = vertaal("instOverzicht.accountStatus", {
+      naam: ikBenHet ? ikBenHet.naam : "—", rol: rolLabel(ikBenHet ? ikBenHet.rol : "medewerker").toLowerCase() });
+    if(ikBenHet && ikBenHet.tijdelijk) letOp.push(vertaal("instOverzicht.letEigenTijdelijk"));
+  }else if(naam === "weergave"){
+    status = [vertaal(taalNu === "en" ? "instOverzicht.taalEn" : "instOverzicht.taalNl"),
+              vertaal(themaNu() === "licht" ? "instellingen.licht" : "instellingen.donker"),
+              vertaal(v.menuInklappen ? "instOverzicht.menuInklapbaar" : "instOverzicht.menuVast")].join(" · ");
+  }else if(naam === "bedrijf"){
+    status = i.bedrijf || STD_INST.bedrijf;
+    const mist = [];
+    if(!String(i.bedrijfAdres || "").trim()) mist.push(vertaal("instellingen.eigenAdres").toLowerCase());
+    if(!String(i.bedrijfKvk || "").trim()) mist.push(vertaal("instellingen.kvkNummer"));
+    if(!String(i.bedrijfIban || "").trim()) mist.push("IBAN");
+    if(mist.length) letOp.push(vertaal("instOverzicht.letFactuurgegevens", { velden: mist.join(", ") }));
+  }else if(naam === "gebruikers"){
+    const n = db.gebruikers.length;
+    const nb = db.gebruikers.filter(g => g.rol === "beheerder").length;
+    status = vertaalAantal("instOverzicht.nGebruikers", n) + " · " + vertaalAantal("instOverzicht.nBeheerders", nb);
+    const tijdelijk = db.gebruikers.filter(g => g.tijdelijk).length;
+    if(tijdelijk) letOp.push(vertaalAantal("instOverzicht.letTijdelijk", tijdelijk));
+  }else if(naam === "kassabon"){
+    status = vertaal(i.bonLogo ? "instOverzicht.bonMetLogo" : "instOverzicht.bonZonderLogo") + " · " +
+             vertaal("instOverzicht.bonPapier", { mm: i.bonBreedte || STD_INST.bonBreedte });
+  }else if(naam === "documenten"){
+    status = vertaal("instOverzicht.docStatus", {
+      termijn: i.factuurTermijn || STD_INST.factuurTermijn, geldig: i.offerteGeldig || STD_INST.offerteGeldig });
+    if(i.btwKor) status += " · KOR";
+  }else if(naam === "artikelen"){
+    status = [lbl("lbMagazijn"), lbl("lbStelling"), lbl("lbVak")].join(" › ") + " · " +
+             vertaal(i.autofillAan ? "instOverzicht.barcodeAan" : "instOverzicht.barcodeUit");
+  }else if(naam === "meldingen"){
+    status = (i.bestelExport
+      ? vertaal("instOverzicht.bestellijstOm", { tijd: i.bestelExportTijd || STD_INST.bestelExportTijd })
+      : vertaal("instOverzicht.bestellijstUit")) + " · " +
+      vertaal(String(i.webhook || "").trim() ? "instOverzicht.webhookAan" : "instOverzicht.webhookUit");
+  }else if(naam === "api"){
+    status = vertaalAantal("instOverzicht.nSleutels", apiSleutels.length);
+  }else if(naam === "database"){
+    status = vertaal("instOverzicht.dbStatus", {
+      artikelen: vertaalAantal("bulk.artikelen", db.artikelen.length), versie: db.schemaversie || "—" });
+    if(laatsteBackup){
+      if(!laatsteBackup.laatste) letOp.push(vertaal("instOverzicht.letGeenBackup"));
+      else{
+        status += " · " + vertaal("instOverzicht.laatsteBackup", { wanneer: datum(laatsteBackup.laatste.tijd) });
+        const dagen = (Date.now() - new Date(laatsteBackup.laatste.tijd).getTime()) / 86400000;
+        if(dagen > 2) letOp.push(vertaal("instOverzicht.letOudeBackup", { dagen: Math.floor(dagen) }));
+      }
+    }
+  }
+  return { status, letOp };
+}
+
+function tekenInstOverzicht(){
+  const vak = $("#instOverzicht");
+  if(!vak) return;
+  haalLaatsteBackup();
+  const q = ($("#instOvZoek").value || "").trim().toLowerCase();
+  let aantal = 0;
+  vak.innerHTML = INST_KOPPEN.map(([kop, namen]) => {
+    const zichtbaar = namen.filter(n => magInstSectie(n) && (!q || instZoekTekst(n).includes(q)));
+    if(!zichtbaar.length) return "";
+    aantal += zichtbaar.length;
+    return `<section class="inst-ov-groep">
+      <h3 class="inst-ov-kop">${esc(vertaal("instellingen.kop" + kop[0].toUpperCase() + kop.slice(1)))}</h3>
+      <div class="inst-ov-raster">${zichtbaar.map(n => {
+        const st = instStatus(n);
+        return `<button type="button" class="inst-tegel${st.letOp.length ? " let-op" : ""}" data-inst="${n}">
+          <span class="inst-tegel-kop"><span class="inst-tegel-ico">${ico(INST_ICOON[n] || "tandwiel", "ic")}</span>
+            <span>${esc(vertaal("instSecties." + n + ".titel"))}</span></span>
+          <span class="inst-tegel-uitleg">${esc(vertaal("instSecties." + n + ".sub"))}</span>
+          ${st.letOp.map(t => `<span class="inst-tegel-let">${esc(t)}</span>`).join("")}
+          ${st.status ? `<span class="inst-tegel-status">${esc(st.status)}</span>` : ""}
+        </button>`;
+      }).join("")}</div>
+    </section>`;
+  }).join("") || "";
+  if(!aantal) vak.innerHTML = `<div class="inst-ov-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: q }))}</div>`;
+}
+$("#instOverzicht").addEventListener("click", e => {
+  const t = e.target.closest(".inst-tegel");
+  if(!t) return;
+  const gezocht = $("#instOvZoek").value.trim();
+  toonInstSectie(t.dataset.inst);
+  if(gezocht){ $("#instOvZoek").value = ""; markeerInstTreffer(t.dataset.inst, gezocht); }
+});
+$("#instOvZoek").addEventListener("input", tekenInstOverzicht);
+$("#instOvZoek").addEventListener("keydown", e => {
+  if(e.key !== "Enter") return;
+  e.preventDefault();
+  const eerste = $("#instOverzicht .inst-tegel");
+  if(eerste) eerste.click();
+});
 
 /* ---------------- Zoekbalk in de zijbalk ---------------- */
 let zkTreffers = [], zkSel = -1;
@@ -4745,6 +5111,7 @@ function instZoekFilter(q){
     b.classList.toggle("zk-verborgen", !treft);
     if(treft) zichtbaar++;
   });
+  tekenInstKoppen();
   const leeg = $("#instZoekLeeg");
   if(leeg){
     const toon = !!t && zichtbaar === 0;
@@ -9506,6 +9873,10 @@ function toonInlog(start, melding){
      de vorige gebruiker en verdwijnen dus mee. Belangrijk op een gedeelde
      computer in het magazijn. */
   if(typeof chatReset === "function") chatReset();
+  /* Het thema van de vorige gebruiker hoort niet op het inlogscherm: terug
+     naar het standaardthema van het bedrijf. */
+  if(!ikBenHet && db.inst) pasInstellingenToe();
+  zetMenuOpen(false);
   const el = $("#inlogScherm");
   el.hidden = false;
   $("#inlogMerk").textContent = (start && start.bedrijf) || "Stakkx";
@@ -9696,19 +10067,24 @@ async function naInloggen(){
   if(ikBenHet && ikBenHet.tijdelijk) openPincode(true);
 }
 
-/* Welke onderdelen van de instellingen mag deze persoon zien? Je eigen account
-   en de leverancierslijst mag iedereen; de rest is voor beheerders. */
-/* Personalisatie staat er ook bij, maar alleen om de taal te kiezen: de
-   systeeminstellingen op die pagina staan in een blok met .beheer-alleen en
-   zijn voor een medewerker of boeker niet zichtbaar. De taal is een keuze
-   van de persoon, dus die moet iedereen kunnen maken. */
-const INST_VOOR_IEDEREEN = ["account", "leveranciers", "bedrijven", "personalisatie"];
+/* Welke onderdelen van de instellingen mag deze persoon zien? Het overzicht,
+   je eigen account en je eigen weergave (taal, thema, menu) mag iedereen;
+   de rest gaat over het hele bedrijf en is voor beheerders. Klanten en
+   leveranciers staan niet meer bij de instellingen maar bij Relaties. */
+const INST_VOOR_IEDEREEN = ["overzicht", "account", "weergave"];
 function magInstSectie(naam){
   if(beheerder()) return true;
-  /* Wie alleen mag boeken, ziet zijn eigen account (pincode wijzigen,
-     uitloggen) en de personalisatiepagina om zijn taal te kiezen. */
-  if(alleenBoeken()) return naam === "account" || naam === "personalisatie";
   return INST_VOOR_IEDEREEN.includes(naam);
+}
+
+/* Een kopje in het instellingenmenu zonder zichtbare knop eronder (door je
+   rol of door de zoekterm) verdwijnt mee. */
+function tekenInstKoppen(){
+  $$("#navInst .nav-kop[data-kop]").forEach(k => {
+    const knoppen = $$(`#navInst .inst-btn[data-kop="${k.dataset.kop}"]`)
+      .filter(b => b.style.display !== "none" && !b.classList.contains("zk-verborgen"));
+    k.hidden = !knoppen.length;
+  });
 }
 
 function pasRolToe(){
@@ -9733,7 +10109,9 @@ function pasRolToe(){
 
   /* menu-items die deze persoon niet mag zien, verdwijnen */
   $$(".inst-btn").forEach(b => { b.style.display = magInstSectie(b.dataset.inst) ? "" : "none"; });
-  if(!magInstSectie(instSectie)) instSectie = "account";
+  tekenInstKoppen();
+  if(!magInstSectie(instSectie)) instSectie = "overzicht";
+  pasMenuToe();
   if(($(".page.active")||{}).id === "page-instellingen") toonInstSectie(instSectie);
   tekenAccount();
 }
@@ -10240,8 +10618,8 @@ function leverancierVan(id){
 /* Vanuit het artikelscherm doorspringen naar de leverancier zelf. */
 function naarLeverancier(id){
   sluit("#ovDetail");
-  ga("instellingen");
-  toonInstSectie("leveranciers");
+  ga("leveranciers");
+  zetRelZoek("");
   requestAnimationFrame(() => {
     const rij = document.querySelector(`#levLijst tr[data-lev="${CSS.escape(id)}"]`);
     if(!rij) return;
@@ -10362,18 +10740,24 @@ function tekenLeveranciers(){
     sam.innerHTML = "";
   }
 
+  tekenRelatieTellers();
   if(!db.leveranciers.length){
     vak.innerHTML = `<div class="empty" style="padding:26px 12px">${ico("leveranciers","ic-groot")}
       ${esc(vertaal("leverancier.nogGeen"))}</div>`;
     return;
   }
-  vak.innerHTML = `<div class="table-wrap"><table>
+  const lijst = relSorteer(db.leveranciers.filter(l => relTreft(
+    [l.naam, l.contact, l.email, l.telefoon, l.klantnummer, l.notitie])), "leveranciers");
+  vak.innerHTML = `<div class="table-wrap"><table id="tblLev">
     <thead><tr>
-      <th class="nosort" scope="col">${esc(vertaal("tabel.naam"))}</th><th class="nosort" scope="col">${esc(vertaal("leverancier.contact"))}</th>
-      <th class="nosort" scope="col">${esc(vertaal("leverancier.emailKort"))}</th><th class="nosort num" scope="col">${esc(vertaal("leverancier.levertijdKort"))}</th>
-      <th class="nosort num" scope="col">${esc(vertaal("dashboard.tegelArtikelen"))}</th><th class="nosort" scope="col"></th>
+      <th data-sort="naam" scope="col">${esc(vertaal("tabel.naam"))}</th>
+      <th data-sort="contact" scope="col">${esc(vertaal("leverancier.contact"))}</th>
+      <th data-sort="email" scope="col">${esc(vertaal("leverancier.emailKort"))}</th>
+      <th data-sort="levertijd" class="num" scope="col">${esc(vertaal("leverancier.levertijdKort"))}</th>
+      <th data-sort="artikelen" class="num" scope="col">${esc(vertaal("dashboard.tegelArtikelen"))}</th>
+      <th class="nosort schrijf-alleen" scope="col"></th>
     </tr></thead>
-    <tbody>${db.leveranciers.map(l => `<tr data-lev="${esc(l.id)}">
+    <tbody>${lijst.map(l => `<tr class="klikbaar" data-lev="${esc(l.id)}" tabindex="0" role="button">
       <td><strong>${esc(l.naam)}</strong>${l.klantnummer
         ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(vertaal("leverancier.klantnrKort", { nummer: l.klantnummer }))}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(l.contact || "—")}${
@@ -10381,13 +10765,221 @@ function tekenLeveranciers(){
       <td style="color:var(--text-dim)">${esc(l.email || "—")}</td>
       <td class="num">${l.levertijd ? esc(vertaal("leverancier.dagen", { dagen: l.levertijd })) : "<span style='color:var(--text-dim)'>—</span>"}</td>
       <td class="num" style="color:var(--text-dim)">${l.artikelen || 0}</td>
-      <td><div class="row-actions">
+      <td class="schrijf-alleen"><div class="row-actions">
         <button class="btn sm lev-bewerk" data-id="${esc(l.id)}">${esc(vertaal("algemeen.bewerken"))}</button>
       </div></td>
-    </tr>`).join("")}</tbody></table></div>`;
-  vak.querySelectorAll(".lev-bewerk").forEach(b =>
-    b.addEventListener("click", () => openLeverancier(b.dataset.id)));
+    </tr>`).join("") || `<tr><td colspan="6"><div class="rel-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: relZoekTerm }))}</div></td></tr>`}</tbody></table></div>`;
+  tekenSorteerKoppen("#tblLev", relSort.leveranciers.key, relSort.leveranciers.asc);
 }
+
+/* ---------------- Relaties: tabbladen, zoeken, sorteren, bekijken ----------------
+   Klanten en leveranciers op één pagina. Zoeken en sorteren gebeurt hier in
+   het scherm: het zijn er hooguit een paar honderd. */
+let relatieTab = "klanten";
+let relZoekTerm = "";
+const relSort = {
+  klanten:      { key: "naam", asc: true },
+  leveranciers: { key: "naam", asc: true }
+};
+try{
+  const bewaard = JSON.parse(localStorage.getItem("stakkx.relSort") || "null");
+  if(bewaard && bewaard.klanten && bewaard.leveranciers) Object.assign(relSort, bewaard);
+}catch(e){ /* geen opslag beschikbaar: dan de standaard */ }
+
+function toonRelatieTab(tab){
+  if(tab === "klanten" && !magKassa()) tab = "leveranciers";
+  relatieTab = tab;
+  $$(".rel-tab").forEach(b => b.setAttribute("aria-selected", b.dataset.rel === tab ? "true" : "false"));
+  $("#relKlanten").hidden = tab !== "klanten";
+  $("#relLeveranciers").hidden = tab !== "leveranciers";
+  $("#btnNieuwBedrijf").hidden = tab !== "klanten";
+  $("#btnNieuweLev2").hidden = tab !== "leveranciers";
+  $("#relTitel").textContent = vertaal(tab === "klanten" ? "nav.klanten" : "nav.leveranciers");
+  $$('#navHoofd .nav-btn[data-page]').forEach(b => b.classList.toggle("active", b.dataset.page === tab));
+  if(tab === "klanten") tekenBedrijven(); else tekenLeveranciers();
+}
+function tekenRelatieTellers(){
+  $("#relTelKlanten").textContent = db.bedrijven.length ? getal(db.bedrijven.length) : "";
+  $("#relTelLev").textContent = db.leveranciers.length ? getal(db.leveranciers.length) : "";
+  const n = relatieTab === "klanten" ? db.bedrijven.length : db.leveranciers.length;
+  $("#relSub").textContent = vertaalAantal(relatieTab === "klanten" ? "relaties.nKlanten" : "relaties.nLeveranciers", n);
+}
+function zetRelZoek(q){
+  relZoekTerm = String(q || "").trim();
+  $("#relZoek").value = relZoekTerm;
+  if(relatieTab === "klanten") tekenBedrijven(); else tekenLeveranciers();
+}
+function relTreft(velden){
+  const t = relZoekTerm.toLowerCase();
+  return !t || velden.some(v => String(v || "").toLowerCase().includes(t));
+}
+function relSorteer(lijst, tab){
+  const { key, asc } = relSort[tab];
+  const waarde = x => {
+    if(key === "contact") return x.contact != null ? x.contact : x.contactpersoon;
+    if(key === "plaats") return klantPlaats(x.adres);
+    return x[key];
+  };
+  return lijst.slice().sort((a, b) => {
+    const va = waarde(a), vb = waarde(b);
+    let r;
+    if(typeof va === "number" || typeof vb === "number") r = (Number(va) || 0) - (Number(vb) || 0);
+    else {
+      /* lege waarden altijd onderaan, welke kant je ook op sorteert */
+      const la = String(va || ""), lb = String(vb || "");
+      if(!la !== !lb) return la ? -1 : 1;
+      r = la.localeCompare(lb, landInstelling(), { sensitivity: "base" });
+    }
+    if(!r) r = String(a.naam).localeCompare(String(b.naam), landInstelling());
+    return asc ? r : -r;
+  });
+}
+$$(".rel-tab").forEach(b => b.addEventListener("click", () => ga(b.dataset.rel)));
+$("#relZoek").addEventListener("input", e => zetRelZoek(e.target.value));
+/* Sorteren: op een kolomkop klikken, net als bij de voorraad. */
+$("#page-relaties").addEventListener("click", e => {
+  const th = e.target.closest("thead th[data-sort]");
+  if(!th) return;
+  const st = relSort[relatieTab];
+  if(st.key === th.dataset.sort) st.asc = !st.asc; else { st.key = th.dataset.sort; st.asc = true; }
+  try{ localStorage.setItem("stakkx.relSort", JSON.stringify(relSort)); }catch(err){}
+  if(relatieTab === "klanten") tekenBedrijven(); else tekenLeveranciers();
+});
+/* Een regel aanklikken opent hem; de knop Bewerken gaat meteen naar het formulier. */
+function relRijActie(e){
+  if(e.target.closest(".lev-bewerk, .bedr-bewerk")) return;
+  const tr = e.target.closest("tr[data-lev], tr[data-bedrijf]");
+  if(!tr) return;
+  if(e.type === "keydown"){
+    if(e.key !== "Enter" && e.key !== " ") return;
+    if(e.target !== tr) return;
+    e.preventDefault();
+  }
+  if(tr.dataset.lev) openLevDetail(tr.dataset.lev);
+  else openKlantDetail(tr.dataset.bedrijf);
+}
+["#levLijst", "#bedrLijst"].forEach(sel => {
+  $(sel).addEventListener("click", e => {
+    const knop = e.target.closest(".lev-bewerk, .bedr-bewerk");
+    if(knop){ knop.classList.contains("lev-bewerk") ? openLeverancier(knop.dataset.id) : openBedrijf(knop.dataset.id); return; }
+    relRijActie(e);
+  });
+  $(sel).addEventListener("keydown", relRijActie);
+});
+
+function relVeld(label, waarde, mono){
+  return `<div class="dt-veld"><div class="l">${esc(label)}</div><div class="w${mono ? " mono" : ""}">${
+    waarde ? esc(waarde) : "<span style='color:var(--text-dim)'>—</span>"}</div></div>`;
+}
+let relInBeeld = null;   // { soort: "klant" | "lev", id }
+
+async function openKlantDetail(id){
+  const b = bedrijfVan(id);
+  if(!b) return;
+  relInBeeld = { soort: "klant", id };
+  $("#relDetTitel").textContent = b.naam;
+  $("#btnRelBewerk").hidden = false;
+  $("#relDetInhoud").innerHTML = `
+    <div class="rel-gegevens">
+      ${relVeld(vertaal("bedrijf.soortLabel"), vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"))}
+      ${relVeld(vertaal("leverancier.contact"), b.contactpersoon)}
+      ${relVeld(vertaal("leverancier.emailKort"), b.email)}
+      ${relVeld(vertaal("relaties.telefoon"), b.telefoon)}
+      ${relVeld(vertaal("relaties.adres"), b.adres)}
+      ${b.soort === "zakelijk" ? relVeld(vertaal("relaties.kvk"), b.kvkNummer, true) + relVeld(vertaal("bedrijf.btw"), b.btwNummer, true) : ""}
+      ${b.notitie ? relVeld(vertaal("relaties.notitie"), b.notitie) : ""}
+    </div>
+    <div class="rel-kop">${esc(vertaal("relaties.documentenKop"))}</div>
+    <div id="relDetDocs"><div class="rel-leeg">${esc(vertaal("algemeen.laden"))}</div></div>`;
+  open_("#ovRelatie");
+  try{
+    const r = await api("api/documenten?bedrijf=" + encodeURIComponent(id));
+    if(!relInBeeld || relInBeeld.id !== id) return;
+    const docs = Array.isArray(r.documenten) ? r.documenten : [];
+    $("#relDetDocs").innerHTML = docs.length ? `<div class="table-wrap"><table class="muts">
+      <thead><tr>
+        <th class="nosort" scope="col">${esc(vertaal("documenten.nummer"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("relaties.soort"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("documenten.datum"))}</th>
+        <th class="nosort num" scope="col">${esc(vertaal("documenten.totaal"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("documenten.status"))}</th>
+      </tr></thead>
+      <tbody>${docs.map(d => `<tr class="klikbaar" data-doc="${esc(d.id)}" tabindex="0" role="button">
+        <td class="mono">${d.nr ? esc(d.nr) : `<span style="color:var(--text-dim)">${esc(vertaal("documenten.concept"))}</span>`}</td>
+        <td>${esc(docSoortNaam(d.soort))}</td>
+        <td>${esc(dagKort(d.datum))}</td>
+        <td class="num">${esc(euro(d.totaal))}</td>
+        <td>${docStatusPill(d)}</td>
+      </tr>`).join("")}</tbody></table></div>`
+      : `<div class="rel-leeg">${esc(vertaal("relaties.geenDocumenten"))}</div>`;
+    const kies = e => {
+      const tr = e.target.closest("tr[data-doc]");
+      if(!tr) return;
+      if(e.type === "keydown"){ if(e.key !== "Enter" && e.key !== " ") return; e.preventDefault(); }
+      const d = docs.find(x => x.id === tr.dataset.doc);
+      if(!d) return;
+      sluit("#ovRelatie");
+      toonDocument(d);
+    };
+    $("#relDetDocs").addEventListener("click", kies);
+    $("#relDetDocs").addEventListener("keydown", kies);
+  }catch(e){
+    $("#relDetDocs").innerHTML = `<div class="rel-leeg">${esc(e.message || vertaal("algemeen.onbekendeFout"))}</div>`;
+  }
+}
+
+function openLevDetail(id){
+  const l = leverancierVan(id);
+  if(!l) return;
+  relInBeeld = { soort: "lev", id };
+  $("#relDetTitel").textContent = l.naam;
+  /* een boeker mag kijken maar niets veranderen */
+  $("#btnRelBewerk").hidden = alleenBoeken();
+  const arts = db.artikelen.filter(a => a.leverancierId === id && !a.gearchiveerd)
+    .sort((a, b) => String(a.naam).localeCompare(String(b.naam), landInstelling()));
+  $("#relDetInhoud").innerHTML = `
+    <div class="rel-gegevens">
+      ${relVeld(vertaal("leverancier.contact"), l.contact)}
+      ${relVeld(vertaal("leverancier.emailKort"), l.email)}
+      ${relVeld(vertaal("relaties.telefoon"), l.telefoon)}
+      ${relVeld(vertaal("relaties.klantnummer"), l.klantnummer, true)}
+      ${relVeld(vertaal("leverancier.levertijdKort"), l.levertijd ? vertaal("leverancier.dagen", { dagen: l.levertijd }) : "")}
+      ${l.notitie ? relVeld(vertaal("relaties.notitie"), l.notitie) : ""}
+    </div>
+    <div class="rel-kop">${esc(vertaalAantal("relaties.artikelenKop", arts.length))}</div>
+    ${arts.length ? `<div class="table-wrap"><table class="muts">
+      <thead><tr>
+        <th class="nosort" scope="col">${esc(vertaal("tabel.sku"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("tabel.naam"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("tabel.locatie"))}</th>
+        <th class="nosort num" scope="col">${esc(vertaal("tabel.voorraad"))}</th>
+        <th class="nosort" scope="col">${esc(vertaal("tabel.status"))}</th>
+      </tr></thead>
+      <tbody>${arts.map(a => `<tr class="klikbaar" data-art="${esc(a.id)}" tabindex="0" role="button">
+        <td><span class="sku">${esc(a.sku)}</span></td>
+        <td>${esc(a.naam)}</td>
+        <td><span class="loc">${esc(locatie(a))}</span></td>
+        <td class="num">${a.geenVoorraad ? "—" : esc(getal(a.aantal))}</td>
+        <td>${statPill(a)}</td>
+      </tr>`).join("")}</tbody></table></div>`
+      : `<div class="rel-leeg">${esc(vertaal("relaties.geenArtikelen"))}</div>`}`;
+  const kies = e => {
+    const tr = e.target.closest("tr[data-art]");
+    if(!tr) return;
+    if(e.type === "keydown"){ if(e.key !== "Enter" && e.key !== " ") return; e.preventDefault(); }
+    sluit("#ovRelatie");
+    openDetail(tr.dataset.art);
+  };
+  $("#relDetInhoud").onclick = kies;
+  $("#relDetInhoud").onkeydown = kies;
+  open_("#ovRelatie");
+}
+$("#btnRelBewerk").addEventListener("click", () => {
+  if(!relInBeeld) return;
+  const { soort, id } = relInBeeld;
+  sluit("#ovRelatie");
+  if(soort === "klant") openBedrijf(id); else openLeverancier(id);
+});
 
 /* ---------------- Bedrijven (zakelijke klanten) ---------------- */
 
@@ -10524,31 +11116,38 @@ $("#btnNieuwBedrijf").addEventListener("click", () => openBedrijf(null));
 function tekenBedrijven(){
   const vak = $("#bedrLijst");
   if(!vak) return;
+  tekenRelatieTellers();
   if(!db.bedrijven.length){
-    vak.innerHTML = `<div class="empty" style="padding:26px 12px">${ico("leveranciers","ic-groot")}
+    vak.innerHTML = `<div class="empty" style="padding:26px 12px">${ico("account","ic-groot")}
       ${esc(vertaal("bedrijf.nogGeen"))}</div>`;
     return;
   }
-  vak.innerHTML = `<div class="table-wrap"><table>
+  const lijst = relSorteer(db.bedrijven.filter(b => relTreft(
+    [b.naam, b.contactpersoon, b.email, b.telefoon, b.adres, b.kvkNummer, b.btwNummer, b.notitie])), "klanten");
+  vak.innerHTML = `<div class="table-wrap"><table id="tblKlanten">
     <thead><tr>
-      <th class="nosort" scope="col">${esc(vertaal("tabel.naam"))}</th><th class="nosort" scope="col">${esc(vertaal("leverancier.contact"))}</th>
-      <th class="nosort" scope="col">${esc(vertaal("leverancier.emailKort"))}</th><th class="nosort" scope="col">${esc(vertaal("bedrijf.btw"))}</th>
-      <th class="nosort num" scope="col">${esc(vertaal("verkopen.titel"))}</th><th class="nosort" scope="col"></th>
+      <th data-sort="naam" scope="col">${esc(vertaal("tabel.naam"))}</th>
+      <th data-sort="contact" scope="col">${esc(vertaal("leverancier.contact"))}</th>
+      <th data-sort="email" scope="col">${esc(vertaal("leverancier.emailKort"))}</th>
+      <th data-sort="plaats" scope="col">${esc(vertaal("relaties.plaats"))}</th>
+      <th data-sort="documenten" class="num" scope="col">${esc(vertaal("relaties.documentenKort"))}</th>
+      <th data-sort="verkopen" class="num" scope="col">${esc(vertaal("verkopen.titel"))}</th>
+      <th class="nosort" scope="col"></th>
     </tr></thead>
-    <tbody>${db.bedrijven.map(b => `<tr data-bedrijf="${esc(b.id)}">
+    <tbody>${lijst.map(b => `<tr class="klikbaar" data-bedrijf="${esc(b.id)}" tabindex="0" role="button">
       <td><strong>${esc(b.naam)}</strong> <span class="pill concept">${esc(vertaal(b.soort === "particulier" ? "bedrijf.particulier" : "bedrijf.zakelijk"))}</span>${b.kvkNummer
         ? `<div class="mono" style="font-size:11.5px;color:var(--text-dim)">${esc(vertaal("bedrijf.kvkKort", { nummer: b.kvkNummer }))}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(b.contactpersoon || "—")}${
         b.telefoon ? `<div style="font-size:12px">${esc(b.telefoon)}</div>` : ""}</td>
       <td style="color:var(--text-dim)">${esc(b.email || "—")}</td>
-      <td class="mono" style="color:var(--text-dim)">${esc(b.btwNummer || "—")}</td>
+      <td style="color:var(--text-dim)">${esc(klantPlaats(b.adres) || "—")}</td>
+      <td class="num" style="color:var(--text-dim)">${b.documenten || 0}</td>
       <td class="num" style="color:var(--text-dim)">${b.verkopen || 0}</td>
       <td><div class="row-actions">
         <button class="btn sm bedr-bewerk" data-id="${esc(b.id)}">${esc(vertaal("algemeen.bewerken"))}</button>
       </div></td>
-    </tr>`).join("")}</tbody></table></div>`;
-  vak.querySelectorAll(".bedr-bewerk").forEach(b =>
-    b.addEventListener("click", () => openBedrijf(b.dataset.id)));
+    </tr>`).join("") || `<tr><td colspan="7"><div class="rel-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: relZoekTerm }))}</div></td></tr>`}</tbody></table></div>`;
+  tekenSorteerKoppen("#tblKlanten", relSort.klanten.key, relSort.klanten.asc);
 }
 
 /* ---------------- Meldingen ----------------
@@ -10946,10 +11545,7 @@ async function chatOpen(){
   if(chatHeeftSleutel) focusStraks("#chatInvoerVeld");
 }
 
-$("#btnChatNaarInst").addEventListener("click", () => {
-  ga("instellingen");
-  toonInstSectie("account");
-});
+$("#btnChatNaarInst").addEventListener("click", () => naarInstellingen("account"));
 $("#btnChatNieuw").addEventListener("click", () => {
   chatBerichten = [];
   chatBezig = false;
@@ -11105,7 +11701,7 @@ let bonLogoWerk = "";   // logo als data-URI, nog niet per se opgeslagen
 
 /* Laat de gekozen kleur meteen zien, nog voor het opslaan. */
 function voorbeeldKleur(kleur){
-  const licht = (document.querySelector('input[name="thema"]:checked')||{}).value === "licht";
+  const licht = document.documentElement.getAttribute("data-thema") === "licht";
   const st = document.documentElement.style;
   st.setProperty("--accent", kleur);
   st.setProperty("--accent-dim",
@@ -11352,10 +11948,32 @@ $("#btnVolgnr").addEventListener("click", () => {
 });
 
 /* Thema meteen wisselen bij het aanklikken, zodat je het ziet */
+/* Het standaardthema van het bedrijf: alleen meteen zichtbaar als je zelf
+   (nog) geen eigen thema hebt gekozen. */
 $$('input[name="thema"]').forEach(r => r.addEventListener("change", () => {
-  document.documentElement.setAttribute("data-thema", r.value === "licht" ? "licht" : "donker");
+  if(!mijnVoorkeuren().thema)
+    document.documentElement.setAttribute("data-thema", r.value === "licht" ? "licht" : "donker");
   voorbeeldKleur(kleurKeuze);
 }));
+
+/* ---------------- Instellingen › Weergave (alleen voor jezelf) ---------------- */
+function vulWeergave(){
+  const t = themaNu();
+  $$('input[name="mijnThema"]').forEach(r => r.checked = r.value === t);
+  $("#mijnMenuInklappen").checked = mijnVoorkeuren().menuInklappen;
+}
+$$('input[name="mijnThema"]').forEach(r => r.addEventListener("change", () => {
+  if(!r.checked) return;
+  if(ikBenHet) ikBenHet.voorkeuren = Object.assign({}, mijnVoorkeuren(), { thema: r.value });
+  pasInstellingenToe();
+  bewaarVoorkeuren({ thema: r.value });
+}));
+$("#mijnMenuInklappen").addEventListener("change", e => {
+  const aan = e.target.checked;
+  if(ikBenHet) ikBenHet.voorkeuren = Object.assign({}, mijnVoorkeuren(), { menuInklappen: aan });
+  pasMenuToe();
+  bewaarVoorkeuren({ menuInklappen: aan });
+});
 
 function bouwInstUit(){
   const start = Number($("#setStart").value);
@@ -12875,7 +13493,8 @@ function alles(){
   if(p === "page-kassa")        tekenKassa();
   if(p === "page-verkopen")     haalVerkopen();
   if(p === "page-documenten")   haalDocumenten();
-  if(p === "page-instellingen") tekenWisSub();
+  if(p === "page-relaties")     toonRelatieTab(relatieTab);
+  if(p === "page-instellingen"){ tekenWisSub(); if(instSectie === "overzicht") tekenInstOverzicht(); }
 }
 
 /* Het cijfertje bij Bestellijst: telt wat nog besteld moet worden. */

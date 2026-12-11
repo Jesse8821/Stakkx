@@ -127,22 +127,42 @@ async function inloggen(pagina, naam, pincode){
 
 /* ---------------- de doorloop ---------------- */
 async function doorloop(pagina, soort){
-  const paginas = ["dashboard","voorraad","boeken","bestellijst","historie"];
+  const paginas = ["dashboard","voorraad","boeken","bestellijst","historie","klanten","leveranciers"];
+  const sectieVan = p => ({ klanten:"relaties", leveranciers:"relaties" }[p] || p);
   for(const p of paginas){
     await test(`${soort}: scherm ${p}`, async () => {
       if(await pagina.locator("#page-instellingen.active").count()) await pagina.click("#btnInstTerug");
       await pagina.click(`.nav-btn[data-page="${p}"]`);
-      await pagina.waitForSelector(`#page-${p}.active`);
+      await pagina.waitForSelector(`#page-${sectieVan(p)}.active`);
       await pagina.waitForTimeout(500);
-      eis(await pagina.locator(`#page-${p} h2`).count() > 0, "er staat een kop op het scherm");
+      eis(await pagina.locator(`#page-${sectieVan(p)} h2`).count() > 0, "er staat een kop op het scherm");
       await geenOverloop(pagina, p);
       await plaatje(pagina, `${soort}-${p}`);
     });
   }
-  for(const sectie of ["account","personalisatie","gebruikers","leveranciers","meldingen","backup","importeren","wissen"]){
+  await test(`${soort}: een leverancier bekijken`, async () => {
+    await pagina.click('.nav-btn[data-page="leveranciers"]');
+    await pagina.click('#levLijst tr[data-lev]:has-text("Verpakking BV")');
+    await pagina.waitForSelector("#ovRelatie.open");
+    eis(await pagina.locator("#relDetInhoud tr[data-art]").count() >= 2, "zijn artikelen staan erbij");
+    await pagina.waitForTimeout(250);
+    await geenOverloop(pagina, "leverancier bekijken");
+    await plaatje(pagina, `${soort}-venster-leverancier`);
+    await pagina.click('#ovRelatie [data-close]');
+  });
+  await test(`${soort}: instellingen overzicht`, async () => {
+    if(await pagina.locator("#page-instellingen.active").count()) await pagina.click("#btnInstTerug");
+    await pagina.click("#btnInstellingen");
+    await pagina.waitForSelector('.inst-sectie[data-inst="overzicht"].on .inst-tegel');
+    eis(await pagina.locator("#instOverzicht .inst-tegel").count() === 10, "tien tegels voor een beheerder");
+    await pagina.waitForTimeout(300);
+    await geenOverloop(pagina, "instellingen/overzicht");
+    await plaatje(pagina, `${soort}-inst-overzicht`);
+  });
+  for(const sectie of ["account","weergave","bedrijf","gebruikers","kassabon","documenten","artikelen","meldingen","api","database"]){
     await test(`${soort}: instellingen ${sectie}`, async () => {
       if(!(await pagina.locator("#page-instellingen.active").count()))
-        await pagina.click("#btnProfiel");
+        await pagina.click("#btnInstellingen");
       await pagina.click(`.inst-btn[data-inst="${sectie}"]`);
       await pagina.waitForSelector(`.inst-sectie[data-inst="${sectie}"].on`);
       await pagina.waitForTimeout(300);
@@ -153,7 +173,7 @@ async function doorloop(pagina, soort){
   await test(`${soort}: terug naar het hoofdmenu`, async () => {
     await pagina.click("#btnInstTerug");
     await pagina.waitForSelector("#page-instellingen.active", { state:"detached" }).catch(() => {});
-    eis(await pagina.locator('nav:not(#navInst) .nav-btn').first().isVisible(), "het gewone menu is er weer");
+    eis(await pagina.locator('#navHoofd .nav-btn').first().isVisible(), "het gewone menu is er weer");
   });
 }
 
@@ -277,16 +297,31 @@ await meldFouten(tel, "telefoon");
 tel.setDefaultTimeout(15000);
 await inloggen(tel, "Anke", "5678");
 await test("telefoon: een medewerker ziet alleen zijn eigen instellingen", async () => {
-  await tel.click("#btnProfiel");
+  await tel.click("#btnInstellingen");
   await tel.waitForSelector("#page-instellingen.active");
+  eis(await tel.locator("#instOverzicht .inst-tegel").count() === 2, "alleen account en weergave");
+  await plaatje(tel, "telefoon-inst-overzicht");
+  await tel.click("#btnMenu");
   eis(await tel.locator('.inst-btn[data-inst="account"]').isVisible(), "wel Mijn account");
-  eis(!(await tel.locator('.inst-btn[data-inst="wissen"]').isVisible()), "geen Gegevens wissen");
+  eis(!(await tel.locator('.inst-btn[data-inst="database"]').isVisible()), "geen Database");
   await tel.click("#btnInstTerug");
   await geenOverloop(tel, "dashboard (medewerker)");
 });
+await test("telefoon: het menu klapt uit met de menuknop", async () => {
+  eis(!(await tel.locator('#navHoofd .nav-btn[data-page="voorraad"]').isVisible()), "dicht: geen menu over het scherm");
+  await tel.click("#btnMenu");
+  eis(await tel.locator('#navHoofd .nav-btn[data-page="voorraad"]').isVisible(), "open: de knoppen staan er");
+  await plaatje(tel, "telefoon-menu");
+  await tel.click("#btnMenu");
+});
+/* op een telefoon zit het menu achter de menuknop */
+async function telMenu(p){
+  if(!(await tel.locator(`#navHoofd .nav-btn[data-page="${p}"]`).isVisible())) await tel.click("#btnMenu");
+  await tel.click(`#navHoofd .nav-btn[data-page="${p}"]`);
+}
 for(const p of ["dashboard","voorraad","boeken","bestellijst","historie"]){
   await test(`telefoon: scherm ${p}`, async () => {
-    await tel.click(`.nav-btn[data-page="${p}"]`);
+    await telMenu(p);
     await tel.waitForSelector(`#page-${p}.active`);
     await tel.waitForTimeout(500);
     await geenOverloop(tel, "telefoon/" + p);
@@ -294,7 +329,7 @@ for(const p of ["dashboard","voorraad","boeken","bestellijst","historie"]){
   });
 }
 await test("telefoon: artikeldetail", async () => {
-  await tel.click('.nav-btn[data-page="voorraad"]');
+  await telMenu("voorraad");
   await tel.click("#tbodyVoorraad tr");
   await tel.waitForSelector("#ovDetail.open");
   await tel.waitForTimeout(600);
@@ -303,7 +338,7 @@ await test("telefoon: artikeldetail", async () => {
   await tel.click('#ovDetail [data-close]');
 });
 await test("telefoon: boeken met het aantalveld", async () => {
-  await tel.click('.nav-btn[data-page="boeken"]');
+  await telMenu("boeken");
   await tel.selectOption("#boekArtikel", { index: 1 });
   await tel.fill("#boekAantal", "2");
   await tel.waitForTimeout(300);
@@ -316,7 +351,7 @@ await test("telefoon: boeken met het aantalveld", async () => {
 await test("een back-up maken en weer terugzetten", async () => {
   if(await pc.locator("#page-instellingen.active").count() === 0)
     await pc.click("#btnProfiel");
-  await pc.click('.inst-btn[data-inst="backup"]');
+  await pc.click('.inst-btn[data-inst="database"]');
   const [download] = await Promise.all([
     pc.waitForEvent("download"),
     pc.click("#btnExportJson")
@@ -330,13 +365,13 @@ await test("een back-up maken en weer terugzetten", async () => {
   eis(back.mutaties.length > 10, "en de historie: " + back.mutaties.length);
 
   /* alles wissen en terugzetten */
-  await pc.click('.inst-btn[data-inst="wissen"]');
+  await pc.click('.inst-btn[data-inst="database"]');
   await pc.click("#btnWisAlles");
   await pc.waitForSelector("#ovConfirm.open");
   await pc.click("#cfOk");
   await pc.waitForFunction(() => db.artikelen.length === 0, null, { timeout: 15000 });
 
-  await pc.click('.inst-btn[data-inst="backup"]');
+  await pc.click('.inst-btn[data-inst="database"]');
   await pc.setInputFiles("#fileJson", bestand);
   await pc.waitForSelector("#ovConfirm.open");
   await pc.click("#cfOk");

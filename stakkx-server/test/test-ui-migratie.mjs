@@ -161,7 +161,7 @@ await test("CSV importeren voegt toe en werkt bij", async () => {
   const bestand = path.join(map, "import.csv");
   fs.writeFileSync(bestand, "﻿" + csv);
   await pagina.click("#btnProfiel");
-  await pagina.click('.inst-btn[data-inst="importeren"]');
+  await pagina.click('.inst-btn[data-inst="database"]');
   await pagina.setInputFiles("#fileCsv", bestand);
   await pagina.waitForFunction(() => db.artikelen.length === 3, null, { timeout: 10000 });
   const doos = await pagina.evaluate(() => db.artikelen.find(a => a.sku === "SF-1001"));
@@ -173,7 +173,7 @@ await test("back-up downloaden geeft een compleet bestand", async () => {
   const [download] = await Promise.all([
     pagina.waitForEvent("download"),
     (async () => { await pagina.click("#btnInstTerug"); await pagina.click("#btnProfiel");
-                   await pagina.click('.inst-btn[data-inst="backup"]'); await pagina.click("#btnExportJson"); })()
+                   await pagina.click('.inst-btn[data-inst="database"]'); await pagina.click("#btnExportJson"); })()
   ]);
   const pad = path.join(map, "back.json");
   await download.saveAs(pad);
@@ -194,13 +194,13 @@ await test("een kopie op de server maken lukt vanuit het scherm", async () => {
 await test("back-up terugzetten herstelt alles", async () => {
   await pagina.click("#btnInstTerug");
   await pagina.click("#btnProfiel");
-  await pagina.click('.inst-btn[data-inst="wissen"]');
+  await pagina.click('.inst-btn[data-inst="database"]');
   await pagina.click("#btnWisAlles");
   await pagina.waitForSelector("#ovConfirm.open");
   await pagina.click("#cfOk");
   await pagina.waitForFunction(() => db.artikelen.length === 0, null, { timeout: 10000 });
 
-  await pagina.click('.inst-btn[data-inst="backup"]');
+  await pagina.click('.inst-btn[data-inst="database"]');
   await pagina.setInputFiles("#fileJson", path.join(map, "back.json"));
   await pagina.waitForSelector("#ovConfirm.open");
   await pagina.click("#cfOk");

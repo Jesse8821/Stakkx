@@ -531,6 +531,16 @@ const MIGRATIES = [
          bij de leverancier. Leeg = geen link. */
       kolomErbij(db, "artikelen", "link", "link TEXT NOT NULL DEFAULT ''");
     }
+  },
+  {
+    v: 20,
+    naam: "weergave per gebruiker (thema en menu)",
+    doe(db){
+      /* voorkeuren: een klein JSON-object met wat iemand voor zijn eigen
+         scherm kiest — licht of donker thema en hoe het menu zich gedraagt.
+         Leeg = nog niets gekozen; dan geldt wat het bedrijf heeft ingesteld. */
+      kolomErbij(db, "gebruikers", "voorkeuren", "voorkeuren TEXT NOT NULL DEFAULT ''");
+    }
   }
 ];
 

@@ -75,7 +75,7 @@ async function eersteBeheerder(p, naam, pincode){
 }
 async function naarInst(p, sectie){
   if(!(await p.locator("#page-instellingen.active").count()))
-    await p.click("#btnProfiel");
+    await p.click("#btnInstellingen");
   await p.click(`.inst-btn[data-inst="${sectie}"]`);
 }
 
@@ -107,7 +107,12 @@ await test("de eerste beheerder is ingelogd en ziet de instellingen", async () =
   eis((await pagina.locator("#wieRol").textContent()) === "beheerder", "en de rol erbij");
   await pagina.click("#btnProfiel");
   eis(await pagina.locator("#page-instellingen.active").count() === 1, "de profielknop opent de instellingen");
-  eis(await pagina.locator('.inst-btn[data-inst="wissen"]').isVisible(), "een beheerder ziet Gegevens wissen");
+  eis(await pagina.locator('.inst-sectie[data-inst="account"].on').count() === 1, "en wel op Mijn account");
+  eis(await pagina.locator('.inst-btn[data-inst="database"]').isVisible(), "een beheerder ziet Database");
+  await pagina.click("#btnInstTerug");
+  await pagina.click("#btnInstellingen");
+  eis(await pagina.locator('.inst-sectie[data-inst="overzicht"].on').count() === 1, "het tandwiel opent het overzicht");
+  eis(await pagina.locator("#instOverzicht .inst-tegel").count() === 10, "met een tegel voor elke pagina");
 });
 
 await test("een medewerker toevoegen met pincode en rol", async () => {
@@ -138,8 +143,9 @@ await test("een medewerker ziet alleen zijn eigen instellingen", async () => {
   await inloggen(p, "Anna", "5678");
   await p.click("#btnProfiel");
   eis(await p.locator('.inst-btn[data-inst="account"]').isVisible(), "wel Mijn account");
-  eis(!(await p.locator('.inst-btn[data-inst="wissen"]').isVisible()), "geen Gegevens wissen");
+  eis(!(await p.locator('.inst-btn[data-inst="database"]').isVisible()), "geen Database");
   eis(!(await p.locator('.inst-btn[data-inst="gebruikers"]').isVisible()), "geen Gebruikers");
+  eis(!(await p.locator('.nav-kop[data-kop="bedrijf"]').isVisible()), "en dus ook geen kopje Bedrijf");
   eis((await p.locator("#wieRol").textContent()) === "medewerker", "rol klopt");
   /* En ook langs de knoppen om is er niets te halen: de server weigert het. */
   const status = await p.evaluate(async () => {
@@ -371,7 +377,7 @@ await test("+1 knop in het detailscherm boekt en werkt het scherm bij", async ()
 });
 
 await test("instellingen gelden voor iedereen", async () => {
-  await naarInst(pagina, "personalisatie");
+  await naarInst(pagina, "bedrijf");
   await pagina.fill("#setBedrijf", "Magazijn Jansen");
   await pagina.click("#btnInstOpslaan");
   await pagina.waitForFunction(() => document.querySelector("#merkNaam").textContent === "Magazijn Jansen");
@@ -600,10 +606,10 @@ await test("de historie is ook te sorteren", async () => {
 });
 
 await test("de teller voor artikelnummers is uit te leggen en te corrigeren", async () => {
-  await naarInst(pagina, "personalisatie");
-  const uitleg = await pagina.locator("details.help").first().textContent();
+  await naarInst(pagina, "artikelen");
+  const uitleg = await pagina.locator('.inst-sectie[data-inst="artikelen"] details.help').first().textContent();
   eis(uitleg.includes("nooit opnieuw gebruikt"), "de uitleg staat erbij");
-  await pagina.click("details.help summary");
+  await pagina.click('.inst-sectie[data-inst="artikelen"] details.help summary');
   await pagina.fill("#setVolgend", "2500");
   await pagina.click("#btnVolgnr");
   await pagina.waitForSelector("#ovConfirm.open");
@@ -1107,12 +1113,11 @@ await test("de dagelijkse bestellijst is in te stellen en nu al te maken", async
 });
 
 await test("vanuit het artikelscherm doorklikken naar de leverancier", async () => {
-  await naarInst(pagina, "leveranciers");
+  await naar(pagina, "leveranciers");
   await pagina.click("#btnNieuweLev2");
   await pagina.fill("#levNaam", "Doorklik BV");
   await pagina.click("#levOk");
   await pagina.waitForSelector("#ovLeverancier.open", { state:"hidden" });
-  await pagina.click("#btnInstTerug");
   await naar(pagina, "voorraad");
   await pagina.click("#tbodyVoorraad tr");
   await pagina.waitForSelector("#ovDetail.open");
@@ -1126,10 +1131,9 @@ await test("vanuit het artikelscherm doorklikken naar de leverancier", async () 
   await pagina.click("#tbodyVoorraad tr");
   await pagina.waitForSelector("#ovDetail.open");
   await pagina.click('#dtBody .veld-link:has-text("Doorklik BV")');
-  await pagina.waitForSelector('.inst-sectie[data-inst="leveranciers"].on');
+  await pagina.waitForSelector('#page-relaties.active #relLeveranciers:not([hidden])');
   await pagina.waitForTimeout(300);
   eis(await pagina.locator("#levLijst tr.oplichten").count() === 1, "de leverancier licht op");
-  await pagina.click("#btnInstTerug");
 });
 
 await test("vanuit het artikelscherm doorklikken naar de locatie", async () => {
@@ -1197,12 +1201,12 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
   await p.waitForSelector("#page-instellingen.active");
   const zichtbaar = await p.evaluate(() =>
     [...document.querySelectorAll(".inst-btn")].filter(b => b.offsetParent !== null).map(b => b.dataset.inst));
-  eis(zichtbaar.length === 2 && zichtbaar.includes("account") && zichtbaar.includes("personalisatie"),
-      "Mijn account en Personalisatie zijn bereikbaar, kreeg: " + zichtbaar.join(", "));
-  await p.click('.inst-btn[data-inst="personalisatie"]');
-  eis(await p.locator('.inst-sectie[data-inst="personalisatie"] .taalkeuze').isVisible(),
+  eis(zichtbaar.join(",") === "overzicht,account,weergave",
+      "Overzicht, Mijn account en Weergave zijn bereikbaar, kreeg: " + zichtbaar.join(", "));
+  await p.click('.inst-btn[data-inst="weergave"]');
+  eis(await p.locator('.inst-sectie[data-inst="weergave"] .taalkeuze').isVisible(),
       "de taalkeuze staat er voor iedereen");
-  eis(!(await p.locator('.inst-sectie[data-inst="personalisatie"] #setBedrijf').isVisible()),
+  eis(!(await p.locator("#setBedrijf").isVisible()),
       "de instellingen van de hele installatie blijven verborgen");
   eis(!(await p.locator("#btnInstOpslaan").isVisible()), "geen opslaanknop voor de systeeminstellingen");
   await p.click('.inst-btn[data-inst="account"]');
@@ -1223,11 +1227,11 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
 
 /* ---------------- Taal: per gebruiker, niet per computer ---------------- */
 
-/* De schakelaar staat bij Instellingen › Personalisatie. */
+/* De schakelaar staat bij Instellingen › Weergave. */
 async function kiesTaal(p, taal){
   if(!(await p.locator("#page-instellingen.active").count())) await p.click("#btnProfiel");
-  await p.click('.inst-btn[data-inst="personalisatie"]');
-  await p.click(`.inst-sectie[data-inst="personalisatie"] .taalknop[data-taal="${taal}"]`);
+  await p.click('.inst-btn[data-inst="weergave"]');
+  await p.click(`.inst-sectie[data-inst="weergave"] .taalknop[data-taal="${taal}"]`);
   await p.waitForFunction(t => document.documentElement.lang === t, taal);
 }
 
@@ -1235,9 +1239,9 @@ await test("de taalkeuze staat in de instellingen en niet meer in de zijbalk", a
   eis(!(await pagina.locator(".sidebar .taalkeuze").count()),
       "de zijbalk heeft geen taalknoppen meer");
   await pagina.click("#btnProfiel");
-  await pagina.click('.inst-btn[data-inst="personalisatie"]');
-  eis(await pagina.locator('.inst-sectie[data-inst="personalisatie"] .taalkeuze').isVisible(),
-      "de taalkeuze staat bij Personalisatie");
+  await pagina.click('.inst-btn[data-inst="weergave"]');
+  eis(await pagina.locator('.inst-sectie[data-inst="weergave"] .taalkeuze').isVisible(),
+      "de taalkeuze staat bij Weergave");
   /* En op het inlogscherm, want daar is nog niemand ingelogd. */
   eis(await pagina.locator("#inlogScherm .taalkeuze").count(),
       "het inlogscherm heeft een eigen schakelaar");
@@ -1272,7 +1276,7 @@ await test("terug naar Nederlands geeft exact de oude tekst terug", async () => 
   const koppen = await pagina.locator("#tblVoorraad thead").textContent();
   eis(/Locatie/.test(koppen) && /Voorraad/.test(koppen), "de koppen zijn weer Nederlands: " + koppen);
   const plh = await pagina.locator("#navZoek").getAttribute("placeholder");
-  eis(plh === "Zoek artikel…  (Ctrl+K)",
+  eis(plh === "Zoeken…  (Ctrl+K)",
       "ook de plaatshouder komt exact terug (inclusief de dubbele spatie): " + JSON.stringify(plh));
 });
 

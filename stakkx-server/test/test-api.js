@@ -458,6 +458,7 @@ async function vraag(pad, opties){
       ["api/inst",             { method:"PUT",  body:{ bedrijf:"Gekaapt" } }],
       ["api/gebruikers",       { method:"POST", body:{ naam:"X", pincode:"1111" } }],
       ["api/backup.json",      {}],
+      ["api/backup/laatste",   {}],
       ["api/waardeverloop",    {}],
       ["api/mutaties/x/terugdraaien", { method:"POST", body:{} }],
       /* de kassa gaat over geld en is dus helemaal dicht — ook het lezen */
@@ -482,12 +483,28 @@ async function vraag(pad, opties){
     eisGelijk(tl.data.taal, "en", "de server bevestigt de keuze");
     eisGelijk(tl.data.gebruiker.taal, "en", "en geeft de bijgewerkte gebruiker terug");
 
+    /* net als zijn eigen weergave (thema en menu) */
+    const vk = await rauw("api/voorkeuren", { method:"POST",
+      body:{ thema:"licht", menuInklappen:true, menuDicht:["magazijn","onzin"], gekaapt:"ja" } });
+    eisGelijk(vk.status, 200, "zijn eigen weergave kiezen mag");
+    eisGelijk(vk.data.voorkeuren, { thema:"licht", menuInklappen:true, menuDicht:["magazijn"] },
+      "alleen bekende sleutels en groepen komen erdoor");
+    eisGelijk(vk.data.gebruiker.voorkeuren.thema, "licht", "de sessie draagt de keuze mee");
+    const vk2 = await vraag("api/voorkeuren", { method:"POST", body:{ thema:"paars" } });
+    eisGelijk(vk2.voorkeuren.thema, "", "een onbekend thema betekent: zoals het bedrijf");
+    eisGelijk(vk2.voorkeuren.menuInklappen, true, "wat niet meegestuurd is blijft staan");
+    eis(!(await vraag("api/state")).gebruikers.some(g => g.voorkeuren),
+        "de weergave van collega's gaat niet met de namenlijst mee");
+
     /* en de beheerder ziet de prijzen nog gewoon */
     await vraag("api/uitloggen", { method:"POST" });
     koekje = beheerKoekje;
     const stB = await vraag("api/state");
     eis(stB.artikelen.some(a => a.inkoop !== "" && a.inkoop != null),
         "de beheerder ziet de prijzen wel");
+    const bk = await vraag("api/backup/laatste");
+    eis(bk.aantal >= 1 && bk.laatste && bk.laatste.naam.endsWith(".db"),
+        "de beheerder ziet wanneer de laatste back-up is gemaakt");
   });
 
   await test("de kassa rekent af, boekt de voorraad af en geeft de bon terug", async () => {

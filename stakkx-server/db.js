@@ -2490,14 +2490,36 @@ function taalVan(t){
   return TALEN.includes(w) ? w : TAAL_STANDAARD;
 }
 
+/* Wat iemand voor zijn eigen scherm kiest (Instellingen › Weergave).
+   Alleen bekende sleutels met een geldige waarde komen erdoor:
+   - thema:         "" (zoals het bedrijf), "donker" of "licht"
+   - menuInklappen: mag hij de groepen in het menu dichtklappen?
+   - menuDicht:     welke groepen hij dichtgeklapt heeft */
+const MENU_GROEPEN = ["magazijn", "verkoop", "administratie", "relaties"];
+function voorkeurenVan(v){
+  let o = v;
+  if(typeof v === "string"){
+    try{ o = v ? JSON.parse(v) : {}; }catch(e){ o = {}; }
+  }
+  if(!o || typeof o !== "object") o = {};
+  const thema = ["donker", "licht"].includes(o.thema) ? o.thema : "";
+  const dicht = Array.isArray(o.menuDicht)
+    ? [...new Set(o.menuDicht.filter(g => MENU_GROEPEN.includes(g)))] : [];
+  return { thema, menuInklappen: !!o.menuInklappen, menuDicht: dicht };
+}
+
 function rijNaarGebruiker(r){
-  return {
+  const g = {
     naam: r.naam,
     rol: rolVan(r.rol),
     tijdelijk: !!r.tijdelijk,
     taal: taalVan(r.taal),
     zonderPincode: !!r.zonder_pincode
   };
+  /* Alleen als de rij ze heeft (de namenlijst haalt ze niet op): de
+     weergavekeuzes van een collega zijn niet voor iedereen. */
+  if(r.voorkeuren !== undefined) g.voorkeuren = voorkeurenVan(r.voorkeuren);
+  return g;
 }
 
 /* De lijst met namen zoals de app hem gebruikt. */
@@ -2578,6 +2600,19 @@ async function zetEigenTaal(naam, taal){
   if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
   db.prepare("UPDATE gebruikers SET taal = ? WHERE naam = ?").run(t, g.naam);
   return t;
+}
+
+/* Net als de taal: alleen voor jezelf, en het verandert niets aan de
+   gegevens van het magazijn — dus ook geen bumpVersie(). Wat er niet in
+   staat, blijft zoals het was. */
+async function zetEigenVoorkeuren(naam, wijziging){
+  const g = await gebruiker(naam);
+  if(!g) throw new Fout("Die gebruiker bestaat niet (meer).", 404);
+  const r = db.prepare("SELECT voorkeuren FROM gebruikers WHERE naam = ?").get(g.naam);
+  const nu = voorkeurenVan(r ? r.voorkeuren : "");
+  const nieuw = voorkeurenVan(Object.assign({}, nu, wijziging && typeof wijziging === "object" ? wijziging : {}));
+  db.prepare("UPDATE gebruikers SET voorkeuren = ? WHERE naam = ?").run(JSON.stringify(nieuw), g.naam);
+  return nieuw;
 }
 
 /* ---------------- Eigen AI-assistent (bring-your-own-key) ----------------
@@ -3426,7 +3461,7 @@ module.exports = {
   mutaties, mutatie, mutatiesVanArtikel, mutatiesTotaal, zoekMutaties, draaiTerug, mutatiesPerGebruiker,
   waardeVerloop, verbruik, verbruikPerDag, bestellijst,
   ROLLEN, ROL_LABEL, rolVan, magPrijzen,
-  TALEN, TAAL_STANDAARD, taalVan, zetEigenTaal,
+  TALEN, TAAL_STANDAARD, taalVan, zetEigenTaal, voorkeurenVan, zetEigenVoorkeuren, MENU_GROEPEN,
   mijnAi, zetMijnAi, wisMijnAi, aiVoorGebruiker,
   gebruikers, gebruiker, voegGebruikerToe, hernoemGebruiker, verwijderGebruiker,
   zetRol, zetPincode, resetPincode, zetZonderPincode, wijzigEigenPincode, aantalBeheerders,

@@ -72,4 +72,18 @@ function plan(dbfile, data){
   return t;
 }
 
-module.exports = { maak, plan, opruimen, map };
+/* De nieuwste kopie en hoeveel er zijn — voor het instellingenoverzicht.
+   Geen map (bv. bij PostgreSQL) = nog geen kopieën. */
+function laatste(data){
+  const m = path.join(data, "backups");
+  let lijst = [];
+  try{
+    lijst = fs.readdirSync(m).filter(n => n.endsWith(".db"))
+      .map(n => ({ naam: n, t: fs.statSync(path.join(m, n)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+  }catch(e){ return { aantal: 0, laatste: null }; }
+  return { aantal: lijst.length,
+           laatste: lijst.length ? { naam: lijst[0].naam, tijd: new Date(lijst[0].t).toISOString() } : null };
+}
+
+module.exports = { maak, plan, opruimen, map, laatste };

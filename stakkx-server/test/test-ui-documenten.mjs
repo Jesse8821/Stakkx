@@ -64,10 +64,10 @@ async function inloggen(naam, pincode){
   await p.waitForSelector("#dashStats .stat");
 }
 
-/* "Offertes & facturen" is een uitklapmenu met twee pagina's eronder. */
+/* Offertes en facturen staan in het menu onder het kopje Administratie. */
 async function naarDocPagina(soort){
-  const knop = `.nav-btn[data-page="${soort}"]`;
-  if(!(await p.isVisible(knop))) await p.click("#navDocGroep");
+  const knop = `#navHoofd .nav-btn[data-page="${soort}"]`;
+  if(await p.locator("#page-instellingen.active").count()) await p.click("#btnInstTerug");
   await p.click(knop);
   await p.waitForSelector("#page-documenten.active");
 }
@@ -75,8 +75,7 @@ const voorraad = () => p.evaluate(id => db.artikelen.find(a => a.id === id).aant
 
 await inloggen("Jesse", "1234");
 
-await test("de pagina staat in het kassamenu", async () => {
-  await p.click('.modusknop[data-modus="kassa"]');
+await test("de pagina staat in het menu onder Administratie", async () => {
   await naarDocPagina("offertes");
   await p.waitForSelector("#page-documenten.active");
   eis((await p.locator("#tbodyDocumenten .empty").count()) === 1, "lege staat met uitleg");
@@ -177,10 +176,11 @@ await test("weggaan met niet-opgeslagen wijzigingen vraagt het eerst", async () 
   eis(!(await p.isVisible("#ovConfirm.open")), "geen vraag als er niets veranderd is");
 });
 
-await test("een boeker ziet het kassamenu en dus deze pagina niet", async () => {
+await test("een boeker ziet de kassa en dus deze pagina niet", async () => {
   await p.evaluate(() => api("api/uitloggen", { method:"POST" }));
   await inloggen("Bram", "4321");
-  eis(!(await p.locator('.modusknop[data-modus="kassa"]').isVisible()), "kassaknop verborgen");
+  eis(!(await p.locator('#navHoofd .nav-btn[data-page="kassa"]').isVisible()), "kassa verborgen");
+  eis(!(await p.locator('#navHoofd .nav-btn[data-page="offertes"]').isVisible()), "offertes verborgen");
 });
 
 await test("geen fouten in de console", async () => {

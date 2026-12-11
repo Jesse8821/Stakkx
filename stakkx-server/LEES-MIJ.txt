@@ -44,7 +44,7 @@ meer zomaar een andere naam kiezen.
     door een beheerder. Kwijt? Dan geeft een beheerder je een nieuwe.
   - Na vijf keer een verkeerde pincode moet je een minuutje wachten.
   - Na 8 uur zonder werken word je automatisch uitgelogd. Die tijd is
-    instelbaar bij Instellingen > Personalisatie.
+    instelbaar bij Instellingen > Gebruikers, onderaan.
   - Er zijn drie rollen:
 
       ALLEEN BOEKEN  kijken en in-, uit- en overboeken. Geen prijzen, geen
@@ -97,10 +97,12 @@ Stakkx praat Nederlands en Engels. De taal hoort bij de persoon, niet bij de
 computer: in een magazijn staat vaak één scherm waar meerdere mensen achter
 elkaar op inloggen, en dan hoort ieder zijn eigen taal te krijgen.
 
-  - Je kiest hem bij Instellingen > Personalisatie, bovenaan.
+  - Je kiest hem bij Instellingen > Weergave, bovenaan. Daar kies je ook je
+    eigen thema (licht of donker) en of je de groepen in het menu wilt
+    kunnen inklappen. Dat is allemaal alleen voor jou.
   - Iedereen mag dat zelf doen — ook een medewerker of iemand met de rol
-    "alleen boeken". Van die pagina zien zij alleen het taalblokje; de rest
-    (bedrijfsnaam, kleuren, artikelnummers) blijft voor de beheerder.
+    "alleen boeken". Wat voor het hele bedrijf geldt (bedrijfsnaam, kleuren,
+    artikelnummers) blijft voor de beheerder.
   - De keuze staat bij je naam op de server. Log je op een andere computer in,
     dan gaat je taal met je mee.
   - Op het inlogscherm staat rechtsboven een klein NL | EN. Daar is nog niemand
@@ -142,7 +144,7 @@ De server maakt zelf kopieën van de database in de map  data\backups :
 De laatste 40 kopieën blijven bewaard, oudere worden opgeruimd.
 
 Zet daarnaast af en toe een kopie buiten de deur (externe schijf, OneDrive).
-Dat kan via Instellingen > Back-up > "Back-up downloaden": dat bestand bevat
+Dat kan via Instellingen > Database > "Back-up downloaden": dat bestand bevat
 alles, inclusief de historie, de kassabonnen, de foto's, de leveranciers en de
 gebruikers met hun versleutelde pincode.
 
@@ -184,10 +186,22 @@ mailserver-gegevens, en de webhook lost hetzelfde op zonder die rompslomp.
 7. DE KASSA
 -------------------------------------------------------------------------------
 
-Linksboven in het menu staat een schakelaar met twee helften: Magazijn en
-Kassa. Klik je op Kassa, dan wisselt het hele menu mee en krijg je drie
-schermen: Afrekenen, Verkopen en Offertes & facturen. Klik je terug op Magazijn, dan sta je weer
-waar je gebleven was.
+Het menu is één lijst met kopjes: Magazijn (Voorraad, Boeken, Bestellijst,
+Historie), Verkoop (Afrekenen, Verkopen), Administratie (Offertes, Facturen)
+en Relaties (Klanten, Leveranciers). De chat met je AI-assistent zit in het
+knopje naast het zoekvak. Wil je minder in beeld, zet dan bij Instellingen >
+Weergave "Groepen in het menu inklappen" aan; dan klap je een groep dicht met
+een klik op het kopje. Op een telefoon zit het menu achter de knop linksboven.
+
+Linksonder staan je naam en een tandwiel. Je naam opent je eigen account
+(pincode, uitloggen, je AI-assistent). Het tandwiel opent het overzicht van
+alle instellingen: een tegel per onderdeel, met wat het doet, hoe het er nu
+voor staat en een oranje regel als er iets aandacht vraagt (bijvoorbeeld
+een gebruiker met een tijdelijke pincode of een back-up die te oud is).
+Bovenin dat overzicht zoek je op een woord, zoals "pincode" of "accentkleur".
+De instellingen staan onder drie kopjes: Jij (Mijn account, Weergave),
+Bedrijf (Bedrijfsgegevens, Gebruikers, Kassabon, Offertes en facturen,
+Artikelen) en Systeem (Meldingen, API-toegang, Database).
 
 AFREKENEN
   Links zoek of scan je het artikel, rechts groeit de bon. Zonder zoekterm
@@ -228,11 +242,12 @@ WAT DE KASSA MET DE VOORRAAD DOET
 
 WIE ERBIJ MAG
   Beheerders en medewerkers. Wie de rol "alleen boeken" heeft ziet geen
-  prijzen en dus ook geen kassa: de schakelaar staat er niet, en de server
+  prijzen en dus ook geen kassa: Verkoop en Administratie staan niet in zijn
+  menu (bij Relaties alleen de leveranciers, om te bekijken), en de server
   weigert de adressen ook als iemand ze rechtstreeks probeert.
 
 OFFERTES & FACTUREN
-  Het derde scherm onder Kassa. Bovenin de knoppen "+ Offerte" en
+  Onder het kopje Administratie in het menu. Bovenin de knoppen "+ Offerte" en
   "+ Factuur", daaronder vier tellers: wat er openstaat, wat te laat is, de
   open offertes en het aantal conceptfacturen. Met Alles / Offertes /
   Facturen, de statuslijst en het zoekvak vind je een document terug.
@@ -271,11 +286,18 @@ OFFERTES & FACTUREN
 
   Je eigen gegevens voor op het vel — adres, KVK, btw-nummer, IBAN,
   telefoon, e-mail, betaaltermijn, hoe lang een offerte geldig is en een
-  vaste tekst onderaan — staan bij Instellingen > Personalisatie >
-  Factuurgegevens. Het logo is hetzelfde als op de kassabon.
+  vaste tekst onderaan — staan bij Instellingen > Bedrijfsgegevens en
+  Instellingen > Offertes en facturen. Het logo is hetzelfde als op de kassabon.
 
   Wie erbij mag: beheerders en medewerkers, net als de kassa. Een bedrijf
   waar offertes of facturen op staan kan niet meer weg uit de lijst.
+
+  KLANTEN EN LEVERANCIERS: RELATIES
+  Klanten en leveranciers staan niet (meer) bij de instellingen maar in het
+  menu onder Relaties: één pagina met twee tabbladen, met een zoekvak en
+  kolommen waarop je sorteert door op de kop te klikken. Klik op een klant
+  en je ziet zijn offertes en facturen; klik op een leverancier en je ziet
+  welke artikelen je bij hem haalt.
 
   KLANTEN: PARTICULIER OF ZAKELIJK
   In de nieuwe versie heet de lijst Bedrijven "Klanten". Bij een nieuwe
@@ -285,8 +307,8 @@ OFFERTES & FACTUREN
   staat dan de telefoon of plaats erachter, zodat je de goede kiest.
 
   KOR (kleineondernemersregeling)
-  Gebruik je de KOR, zet dan bij Instellingen > Personalisatie >
-  Factuurgegevens het vinkje "Kleineondernemersregeling (KOR)" aan. Nieuwe
+  Gebruik je de KOR, zet dan bij Instellingen > Offertes en facturen het
+  vinkje "Kleineondernemersregeling (KOR)" aan. Nieuwe
   offertes en facturen krijgen dan geen btw, en op een factuur en
   creditnota staat "Factuur vrijgesteld van OB o.g.v. artikel 25
   Wet OB". Wat al bestond blijft zoals het was.

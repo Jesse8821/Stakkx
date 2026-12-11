@@ -152,7 +152,7 @@ function alleenBeheerder(p, m){
 
 /* Ook wie alleen mag boeken kiest zijn eigen taal: dat verandert niets aan
    de gegevens, alleen aan zijn eigen scherm. */
-const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal",
+const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal", "/api/voorkeuren",
   "/api/mijn-ai", "/api/mijn-ai/test", "/api/chat", "/api/chat/boeken"]);
 const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/tellingen"]);
 
@@ -479,6 +479,13 @@ async function route(req, res, url){
     const { taal } = await lees(req);
     const gekozen = await db.zetEigenTaal(wie.naam, taal);
     return stuur(res, 200, { taal: gekozen, gebruiker: await db.sessie(token) });
+  }
+
+  /* Thema en menu: ook alleen voor jezelf, de naam komt uit de sessie. */
+  if(p === "/api/voorkeuren" && m === "POST"){
+    const wijziging = await lees(req);
+    const voorkeuren = await db.zetEigenVoorkeuren(wie.naam, wijziging);
+    return stuur(res, 200, { voorkeuren, gebruiker: await db.sessie(token) });
   }
 
   if(p === "/api/pincode" && m === "POST"){
@@ -990,6 +997,9 @@ async function route(req, res, url){
     await meld();
     return stuur(res, 200, { ok: true, versie: await db.versie() });
   }
+
+  if(p === "/api/backup/laatste" && m === "GET")
+    return stuur(res, 200, backup.laatste(DATA));
 
   if(p === "/api/backup/nu" && m === "POST"){
     const naam = backup.maak(DBFILE, DATA, "handmatig");

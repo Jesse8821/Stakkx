@@ -62,10 +62,10 @@ async function inloggen(naam, pincode){
   await p.waitForSelector("#dashStats .stat");
 }
 
-/* "Offertes & facturen" is een uitklapmenu met twee pagina's eronder. */
+/* Offertes en facturen staan in het menu onder het kopje Administratie. */
 async function naarDocPagina(soort){
-  const knop = `.nav-btn[data-page="${soort}"]`;
-  if(!(await p.isVisible(knop))) await p.click("#navDocGroep");
+  const knop = `#navHoofd .nav-btn[data-page="${soort}"]`;
+  if(await p.locator("#page-instellingen.active").count()) await p.click("#btnInstTerug");
   await p.click(knop);
   await p.waitForSelector("#page-documenten.active");
 }
@@ -74,7 +74,6 @@ const regelTeksten = () => p.$$eval("#docRegels [data-v=omschrijving]", els => e
 await inloggen("Jesse", "1234");
 
 await test("standaard: geen soorten werk, geen plakvak en geen vaste regels in de editor", async () => {
-  await p.click('.modusknop[data-modus="kassa"]');
   await naarDocPagina("offertes");
   await p.click("#btnNieuweOfferte");
   await p.waitForSelector("#ovDocument.open");
@@ -85,7 +84,7 @@ await test("standaard: geen soorten werk, geen plakvak en geen vaste regels in d
 
 await test("in de instellingen soorten werk, het plakvak en vaste regels instellen", async () => {
   await p.evaluate(() => ga("instellingen"));
-  await p.evaluate(() => toonInstSectie("personalisatie"));
+  await p.evaluate(() => toonInstSectie("documenten"));
   eis(await p.isChecked("#setPdfDelen"), "PDF delen staat standaard aan");
   eis(!(await p.isChecked("#setPcppPlakken")), "plakvak staat standaard uit");
   eis(await p.locator("#vasteRegelsVak").isVisible(), "vaste regels altijd te zien");
@@ -120,7 +119,6 @@ await test("in de instellingen soorten werk, het plakvak en vaste regels instell
 
 let klantId = "";
 await test("een particuliere klant toevoegen vanuit de editor", async () => {
-  await p.click('.modusknop[data-modus="kassa"]');
   await naarDocPagina("offertes");
   await p.click("#btnNieuweOfferte");
   await p.waitForSelector("#ovDocument.open");
