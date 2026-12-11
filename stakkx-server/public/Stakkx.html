@@ -3702,7 +3702,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.5";
+const STAKKX_VERSIE = "1.0.6";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -9786,13 +9786,15 @@ async function tekenUpdate(st){
     else if(!st.sleutel) regels.push(vertaal("update.geenSleutel"));
     else if(st.beschikbaar){
       regels.push(vertaal("update.beschikbaar", { versie: st.beschikbaar.versie }));
-      const n = st.beschikbaar.notities;
-      const tekst = n && (n[taalNu] || n.nl);
-      /* Lijstjes ("* " of "- ") als bolletjes, `code` zonder de streepjes. */
-      if(tekst){
-        notities.textContent = String(tekst).replace(/^\s*[*-]\s+/gm, "• ").replace(/`([^`]*)`/g, "$1");
-        notities.style.display = "";
-      }
+      /* Geen hele changelog hier (neemt veel plek): alleen een link naar GitHub. */
+      notities.textContent = "";
+      const a = document.createElement("a");
+      a.href = "https://github.com/Jesse8821/Stakkx/releases";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = vertaal("update.notitiesLink");
+      notities.appendChild(a);
+      notities.style.display = "";
       if(st.magHerstarten){
         knop.textContent = vertaal("update.bijwerkenNaar", { versie: st.beschikbaar.versie });
         knop.dataset.versie = st.beschikbaar.versie;
