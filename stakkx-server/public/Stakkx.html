@@ -786,6 +786,28 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
 .af-rij .w img{display:block;max-width:72px;max-height:72px;border-radius:6px;background:#fff}
 .af-rij .af-nu{display:block;white-space:normal;font-size:11.5px;color:var(--warn);margin-top:3px}
 .af-rij .af-noot{display:block;white-space:normal;font-size:11.5px;color:var(--text-dim);margin-top:3px}
+/* instelling: welke productinfo-velden standaard aan staan */
+.af-instvelden{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;
+  border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+#autofillVeldenVak.uit{opacity:.45;pointer-events:none}
+/* Zijpaneel: schuift rechts naast het artikelvenster uit; het formulier blijft bruikbaar */
+.overlay.zijpaneel{background:none;backdrop-filter:none;pointer-events:none;
+  justify-content:flex-end;align-items:flex-start;padding:24px}
+.overlay.zijpaneel .modal{pointer-events:auto;max-width:460px;margin:0;
+  max-height:calc(100vh - 48px);display:flex;flex-direction:column;
+  animation:zijIn .22s ease;position:fixed;top:24px;right:24px}
+.overlay.zijpaneel .modal-body{overflow-y:auto;min-height:0}
+.overlay.zijpaneel .af-rij{grid-template-columns:auto 110px minmax(0,1fr)}
+@keyframes zijIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+/* alleen als er rechts te weinig ruimte is, schuift het artikelvenster op */
+body.met-zijpaneel.zij-krap #ovArtikel{padding-right:508px}
+/* te smal voor twee vensters naast elkaar: dan weer gewoon een venster erboven */
+@media (max-width:1150px){
+  .overlay.zijpaneel{background:rgba(6,10,14,.72);backdrop-filter:blur(3px);pointer-events:auto;
+    justify-content:center}
+  .overlay.zijpaneel .modal{margin:auto;position:static}
+  body.met-zijpaneel.zij-krap #ovArtikel{padding-right:24px}
+}
 @media (max-width:560px){
   .af-rij{grid-template-columns:auto minmax(0,1fr)}
   .af-rij .w{grid-column:2}
@@ -2609,6 +2631,21 @@ tbody td{padding:13px 12px}
           <button class="btn sm" id="btnVolgnr" style="margin-top:9px" data-i18n="instellingen.tellerAanpassen">Teller aanpassen</button>
         </details>
 
+        <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.autofillSectie">Productinfo via barcode</span></div>
+        <div style="max-width:640px;margin-bottom:12px">
+          <label class="schakelaar">
+            <input type="checkbox" id="setAutofillAan">
+            <span class="schakelaar-slider"></span>
+            <span class="schakelaar-label" data-i18n="instellingen.autofillAan">Productinfo automatisch opzoeken</span>
+          </label>
+          <div class="hint" style="margin-top:6px" data-i18n="instellingen.autofillAanHint">Zoekt bij een gescande of ingetypte barcode de productgegevens op (bv. via Open Food Facts) en toont ze naast het artikelvenster.</div>
+        </div>
+        <div class="inp" id="autofillVeldenVak" style="max-width:640px">
+          <label data-i18n="instellingen.autofillVelden">Standaard aangevinkt</label>
+          <div class="af-instvelden" id="setAutofillVelden"></div>
+          <div class="hint" data-i18n="instellingen.autofillVeldenHint">Deze velden staan al aangevinkt als er productinfo gevonden is. Velden die je zelf al had ingevuld blijven altijd uit.</div>
+        </div>
+
         <div class="scheiding" style="max-width:640px"><span data-i18n="instellingen.inloggen">Inloggen</span></div>
         <div class="grid2" style="max-width:640px">
           <div class="inp">
@@ -3032,7 +3069,7 @@ tbody td{padding:13px 12px}
 </div>
 
 <!-- ============ PRODUCTINFO: KIEZEN WAT JE OVERNEEMT ============ -->
-<div class="overlay" id="ovAutofill">
+<div class="overlay zijpaneel" id="ovAutofill">
   <div class="modal">
     <div class="modal-head">
       <h3 data-i18n="autofill.titel">Productinfo gevonden</h3>
@@ -3665,7 +3702,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.0.4";
+const STAKKX_VERSIE = "1.0.5";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -3735,7 +3772,10 @@ const STD_INST = {
   bonLettergrootte: "normaal",
   bonBreedte: "80",
   factuurTermijn: 14,
-  offerteGeldig: 30
+  offerteGeldig: 30,
+  autofillAan: true,
+  autofillVelden: { naam: true, sku: true, link: true, notitie: true, leverancier: true, eenheid: true,
+                    btw: true, inkoop: false, min: true, bestelaantal: true, foto: true }
 };
 
 /* ---------------- Praten met de server ---------------- */
@@ -4846,6 +4886,43 @@ function open_(id){
   if(eerste) eerste.focus();
 }
 
+/* Zijpaneel naast het artikelvenster: geen focus-diefstal, formulier blijft bruikbaar */
+function openZijpaneel(id){
+  const o = $(id);
+  o.setAttribute("role", "complementary");
+  o.removeAttribute("aria-modal");
+  if(!o.classList.contains("open"))
+    o.style.zIndex = String(101 + document.querySelectorAll(".overlay.open").length);
+  o.classList.add("open");
+  document.body.classList.add("met-zijpaneel");
+  plaatsZijpaneel();
+}
+
+/* Zet het paneel direct rechts naast het venster "Nieuw artikel". Is daar te
+   weinig ruimte, dan schuift het artikelvenster een stukje naar links. */
+function plaatsZijpaneel(){
+  const zij = $("#ovAutofill");
+  if(!zij || !zij.classList.contains("open")) return;
+  const paneel = zij.querySelector(".modal");
+  const art = $("#ovArtikel .modal");
+  paneel.style.left = ""; paneel.style.top = ""; paneel.style.width = "";
+  if(window.innerWidth <= 1150 || !art){ document.body.classList.remove("zij-krap"); return; }
+  const breed = 460, tussen = 16, rand = 24;
+  document.body.classList.remove("zij-krap");
+  let r = art.getBoundingClientRect();
+  if(window.innerWidth - r.right - tussen - rand < breed){
+    document.body.classList.add("zij-krap");
+    r = art.getBoundingClientRect();
+  }
+  const ruimte = window.innerWidth - r.right - tussen - rand;
+  paneel.style.left = (r.right + tussen) + "px";
+  paneel.style.right = "auto";
+  paneel.style.width = Math.max(320, Math.min(breed, ruimte)) + "px";
+  paneel.style.top = Math.max(rand, r.top) + "px";
+}
+window.addEventListener("resize", plaatsZijpaneel);
+$("#ovArtikel").addEventListener("scroll", plaatsZijpaneel);
+
 /* Tab blijft binnen het bovenste venster; anders zou je ongemerkt in de
    pagina eronder terechtkomen. */
 document.addEventListener("keydown", e => {
@@ -4856,6 +4933,7 @@ document.addEventListener("keydown", e => {
   const vak = vensters.length ? vensters[vensters.length - 1]
             : (inlog && !inlog.hidden ? inlog : null);
   if(!vak) return;
+  if(vak.classList.contains("zijpaneel")) return;   // zijpaneel: gewoon vrij tabben
   const lijst = focusbaar(vak);
   if(!lijst.length) return;
   const eerste = lijst[0], laatste = lijst[lijst.length - 1];
@@ -4882,6 +4960,9 @@ function focusStraks(sel){
 function sluitOverlay(o){
   o.classList.remove("open");
   o.style.zIndex = "";
+  if(o.id === "ovAutofill") document.body.classList.remove("met-zijpaneel", "zij-krap");
+  // artikelvenster dicht? Dan gaat het zijpaneel ook dicht
+  if(o.id === "ovArtikel" && $("#ovAutofill").classList.contains("open")) sluitOverlay($("#ovAutofill"));
   const terug = o._terugNaar;
   o._terugNaar = null;
   if(terug && terug.focus && document.contains(terug) && terug.offsetParent !== null){
@@ -4901,6 +4982,8 @@ document.addEventListener("keydown", e => {
      offerte- of factuurpagina eronder blijft dan gewoon staan. */
   const open = $$(".overlay.open");
   const gewoon = open.filter(o => !o.classList.contains("volpagina"));
+  const zij = gewoon.filter(o => o.classList.contains("zijpaneel"));
+  if(zij.length){ zij.forEach(sluitOverlay); return; }
   if(gewoon.length){ gewoon.forEach(sluitOverlay); return; }
   open.forEach(o => o.id === "ovDocument" ? docEditorSluiten() : sluitOverlay(o));
 });
@@ -8787,6 +8870,12 @@ function autofillOpties(info, barcode){
       opmerking: fotoTijdelijk ? vertaal("autofill.fotoVervangt") : "", aan: !fotoTijdelijk,
       vul: () => { laadProductfoto(info.foto); } });
 
+  /* Instelling: welke velden standaard aangevinkt staan. Wat je zelf al
+     had ingevuld (of een foto die al klaarstaat) blijft altijd uit. */
+  for(const o of opties){
+    if(!autofillStandaardAan(o.sleutel)) o.aan = false;
+    else if(o.sleutel === "inkoop") o.aan = !o.huidig;
+  }
   return opties;
 }
 
@@ -8813,6 +8902,7 @@ function telAutofill(){
 async function zoekProductinfo(opVerzoek){
   const barcode = $("#artBarcode").value.trim();
   if(!barcode || autofill.bezig) return;
+  if(db.inst && db.inst.autofillAan === false) return;   // uitgezet in de instellingen
   if(!opVerzoek){
     if($("#artId").value) return;                  // bestaand artikel: alleen op verzoek
     if($("#artNaam").value.trim()) return;         // je bent al zelf aan het invullen
@@ -8841,8 +8931,7 @@ async function zoekProductinfo(opVerzoek){
       return;
     }
     tekenAutofill(info, barcode);
-    open_("#ovAutofill");
-    $("#afInvullen").focus();
+    openZijpaneel("#ovAutofill");
   }catch(e){
     console.error("Fout bij barcode lookup:", e);
     toast(vertaal("artikel.barcodeFout"), "err");
@@ -11106,6 +11195,8 @@ function vulInstFormulier(){
   $("#setOfferteVoet").value  = i.offerteVoet || "";
   $("#setPdfDelen").checked = i.pdfDelen !== false;
   $("#setPcppPlakken").checked = !!i.pcppPlakken;
+  $("#setAutofillAan").checked = i.autofillAan !== false;
+  tekenAutofillInstelling();
   werksoortenWerk = (Array.isArray(i.werksoorten) ? i.werksoorten : []).map(w => Object.assign({}, w));
   tekenWerksoorten();
   $("#setBtwKor").checked = !!i.btwKor;
@@ -11307,6 +11398,9 @@ function bouwInstUit(){
     offerteVoet:  $("#setOfferteVoet").value.trim(),
     pdfDelen:     $("#setPdfDelen").checked,
     pcppPlakken:  $("#setPcppPlakken").checked,
+    autofillAan:  $("#setAutofillAan").checked,
+    autofillVelden: Object.fromEntries($$("#setAutofillVelden input[data-veld]")
+      .map(v => [v.dataset.veld, v.checked])),
     /* Een soort zonder naam is nog in de maak: niet meesturen. */
     werksoorten:  werksoortenWerk.filter(w => String(w.naam || "").trim())
       .map(w => ({ id: w.id, naam: String(w.naam).trim(), budget: !!w.budget })),
@@ -11377,6 +11471,29 @@ const INST_AUTO_CHANGE_VELDEN = [
   "#setSessie","#setBonLettergrootte","#setBonBreedte","#setPdfDelen","#setPcppPlakken","#setBtwKor","#setLogoZwarteBalk",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
+/* ---- Productinfo via barcode: aan/uit en welke velden standaard aangevinkt ---- */
+function autofillStandaardAan(sleutel){
+  const v = (db.inst && db.inst.autofillVelden) || STD_INST.autofillVelden;
+  return sleutel in v ? !!v[sleutel] : !!STD_INST.autofillVelden[sleutel];
+}
+function tekenAutofillInstelling(){
+  const velden = [
+    ["naam","autofill.veldNaam"], ["sku","autofill.veldSku"], ["link","autofill.veldLink"],
+    ["notitie","autofill.veldNotitie"], ["leverancier","autofill.veldLeverancier"],
+    ["eenheid","autofill.veldEenheid"], ["btw","autofill.veldBtw"], ["inkoop","autofill.veldInkoop"],
+    ["min","autofill.veldMin"], ["bestelaantal","autofill.veldBestelaantal"], ["foto","autofill.veldFoto"]
+  ];
+  $("#setAutofillVelden").innerHTML = velden.map(([k, lbl]) =>
+    `<label class="vinkje"><input type="checkbox" data-veld="${k}"${autofillStandaardAan(k) ? " checked" : ""}> <span>${esc(vertaal(lbl))}</span></label>`
+  ).join("");
+  $("#autofillVeldenVak").classList.toggle("uit", !$("#setAutofillAan").checked);
+}
+$("#setAutofillAan").addEventListener("change", () => {
+  $("#autofillVeldenVak").classList.toggle("uit", !$("#setAutofillAan").checked);
+  planInstAutoOpslaan();
+});
+$("#setAutofillVelden").addEventListener("change", planInstAutoOpslaan);
+
 INST_AUTO_INPUT_VELDEN.forEach(s => $(s).addEventListener("input", planInstAutoOpslaan));
 INST_AUTO_CHANGE_VELDEN.forEach(s => $(s).addEventListener("change", planInstAutoOpslaan));
 $$('input[name="thema"]').forEach(r => r.addEventListener("change", planInstAutoOpslaan));

@@ -1101,7 +1101,12 @@
       "werksoortNaam": "Naam van de soort",
       "werksoortBudget": "Budget",
       "werksoortWeg": "Soort weghalen",
-      "vasteRegelAlle": "Alle soorten"
+      "vasteRegelAlle": "Alle soorten",
+      "autofillSectie": "Productinfo via barcode",
+      "autofillAan": "Productinfo automatisch opzoeken",
+      "autofillAanHint": "Zoekt bij een gescande of ingetypte barcode de productgegevens op (bv. via Open Food Facts) en toont ze naast het artikelvenster.",
+      "autofillVelden": "Standaard aangevinkt",
+      "autofillVeldenHint": "Deze velden staan al aangevinkt als er productinfo gevonden is. Velden die je zelf al had ingevuld blijven altijd uit."
     },
     "importMap": {
       "titel": "Kolommen koppelen",
@@ -2578,7 +2583,12 @@
       "werksoortNaam": "Name of the type",
       "werksoortBudget": "Budget",
       "werksoortWeg": "Remove type",
-      "vasteRegelAlle": "All types"
+      "vasteRegelAlle": "All types",
+      "autofillSectie": "Product info from barcode",
+      "autofillAan": "Look up product info automatically",
+      "autofillAanHint": "When a barcode is scanned or typed, looks up the product details (e.g. via Open Food Facts) and shows them next to the item window.",
+      "autofillVelden": "Selected by default",
+      "autofillVeldenHint": "These fields are already ticked when product info is found. Fields you already filled in yourself always stay unticked."
     },
     "importMap": {
       "titel": "Map columns",

@@ -78,8 +78,23 @@ const STD_INST = {
   vasteRegels: [],
   pdfDelen: true,          // knop "PDF delen" bij een document
   pcppPlakken: false,      // vak om een PCPartPicker-lijst te plakken
-  logoZwarteBalk: false    // logo op een donkere balk bovenaan de PDF
+  logoZwarteBalk: false,   // logo op een donkere balk bovenaan de PDF
+  /* Productinfo opzoeken bij een barcode (Open Food Facts e.d.) */
+  autofillAan: true,
+  /* Welke velden in "Productinfo gevonden" standaard aangevinkt staan */
+  autofillVelden: { naam: true, sku: true, link: true, notitie: true, leverancier: true, eenheid: true,
+                    btw: true, inkoop: false, min: true, bestelaantal: true, foto: true }
 };
+
+/* Alleen bekende velden, alleen ja/nee; wat ontbreekt houdt de huidige keuze. */
+function autofillVeldenVan(v, huidig){
+  const basis = Object.assign({}, STD_INST.autofillVelden, huidig && typeof huidig === "object" ? huidig : {});
+  if(!v || typeof v !== "object" || Array.isArray(v)) return basis;
+  const uit = {};
+  for(const k of Object.keys(STD_INST.autofillVelden))
+    uit[k] = v[k] === undefined ? !!basis[k] : !!v[k];
+  return uit;
+}
 
 /* Hoeveel mutaties het scherm meekrijgt. De database bewaart ze allemaal;
    dit is puur om de browser niet te overladen. */
@@ -3024,6 +3039,8 @@ async function zetInst(v){
     logoZwarteBalk: v.logoZwarteBalk === undefined ? !!huidig.logoZwarteBalk : !!v.logoZwarteBalk,
     pdfDelen:       v.pdfDelen === undefined ? huidig.pdfDelen !== false : !!v.pdfDelen,
     pcppPlakken:    v.pcppPlakken === undefined ? !!huidig.pcppPlakken : !!v.pcppPlakken,
+    autofillAan:    v.autofillAan === undefined ? huidig.autofillAan !== false : !!v.autofillAan,
+    autofillVelden: autofillVeldenVan(v.autofillVelden, huidig.autofillVelden),
     werksoorten,
     vasteRegels:    v.vasteRegels === undefined ? vasteRegelsVan(huidig.vasteRegels, werksoorten)
                                                 : vasteRegelsStrikt(v.vasteRegels, werksoorten)
