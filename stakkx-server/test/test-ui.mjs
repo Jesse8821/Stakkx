@@ -30,12 +30,41 @@ process.removeAllListeners("warning");
 const server = require("../server.js");
 const db = require("../db.js");
 
+/* Hoeveel instellingenpagina's een beheerder als tegel ziet. */
+const INST_TEGELS = 12;
+
 let goed = 0, fout = 0;
 const fouten = [];
+
+/* Het boekscherm kiest een artikel door te zoeken en een treffer aan te
+   klikken, zoals een gebruiker dat doet. { index: n } is het n-de artikel op
+   naam (zoals de oude keuzelijst), een tekst is een artikel-id, "" laat los. */
+async function kiesBoekArtikel(p, keuze){
+  const sku = await p.evaluate(k => {
+    if(k === "") return "";
+    const lijst = actieveArtikelen().filter(a => !a.geenVoorraad)
+      .sort((a,b) => a.naam.localeCompare(b.naam, landInstelling()));
+    const a = (k && typeof k === "object") ? lijst[k.index - 1]
+                                           : db.artikelen.find(x => x.id === k);
+    return a ? a.sku : null;
+  }, keuze);
+  if(sku === null) throw new Error("artikel om te boeken niet gevonden");
+  if(sku === ""){
+    await p.click("#boekZoek");
+    await p.fill("#boekZoek", "");
+    await p.evaluate(() => { const s = document.querySelector("#boekArtikel");
+      s.innerHTML = '<option value=""></option>'; s.value = ""; tekenBoekPreview(); tekenBoekSnel(); });
+    return;
+  }
+  await p.click("#boekZoek");
+  await p.fill("#boekZoek", sku);
+  await p.locator("#boekZoekLijst .zk", { has: p.locator(".mono", { hasText: new RegExp("^" + sku + "$") }) }).first().click();
+}
+
 async function test(naam, fn){
   process.stdout.write("  · " + naam + " ... ");
   try{ await fn(); goed++; console.log("ok"); }
-  catch(e){ fout++; fouten.push([naam, e]); console.log("MISLUKT"); }
+  catch(e){ fout++; fouten.push([naam, e]); console.log("MISLUKT"); if(process.env.SCHERM) try{ await globalThis.pagina.screenshot({ path: "/tmp/fail-" + fout + ".png" }); }catch(x){} }
   // opruimen: open vensters sluiten zodat de volgende test schoon begint
   for(const p of [globalThis.pagina, globalThis.pagina2]){
     if(!p) continue;
@@ -84,6 +113,25 @@ await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
 const browser = await chromium.launch();
+
+/* Automatische artikelnummering is een keuze per browser en staat standaard
+   uit. Deze tests rekenen erop dat hij aan staat, behalve waar een test hem
+   zelf uitzet. Het schermslot staat in de tests uit. */
+{
+  const nieuwContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nieuwContext(...a);
+    await c.addInitScript(() => {
+      try{ if(localStorage.getItem("autoNummeringAan") === null)
+             localStorage.setItem("autoNummeringAan", "true");
+           /* Het schermslot (standaard na 10 minuten) hoort niet midden in
+              een lange testreeks toe te slaan; de schermslottest zet hem zelf aan. */
+           if(localStorage.getItem("stakkxSchermslotUit") === null)
+             localStorage.setItem("stakkxSchermslotUit", "1"); }catch(e){}
+    });
+    return c;
+  };
+}
 const pc1 = await browser.newContext();
 const pagina = await pc1.newPage();
 pagina.setDefaultTimeout(8000);
@@ -112,7 +160,7 @@ await test("de eerste beheerder is ingelogd en ziet de instellingen", async () =
   await pagina.click("#btnInstTerug");
   await pagina.click("#btnInstellingen");
   eis(await pagina.locator('.inst-sectie[data-inst="overzicht"].on').count() === 1, "het tandwiel opent het overzicht");
-  eis(await pagina.locator("#instOverzicht .inst-tegel").count() === 10, "met een tegel voor elke pagina");
+  eis(await pagina.locator("#instOverzicht .inst-tegel").count() === INST_TEGELS, "met een tegel voor elke pagina");
 });
 
 await test("een medewerker toevoegen met pincode en rol", async () => {
@@ -224,7 +272,7 @@ await test("het artikelnummer komt van de server", async () => {
 
 await test("boeken past de voorraad aan en logt de mutatie", async () => {
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(pagina, { index: 1 });
   await kiesType(pagina, "uit");
   await pagina.fill("#boekAantal", "30");
   await pagina.click("#btnBoek");
@@ -245,7 +293,7 @@ await test("de snelkoppelingen op het boekscherm kiezen een artikel in één kli
       "het laatst geboekte artikel staat vooraan: " + (await eerste.textContent()));
 
   /* eerst het artikel loslaten, zodat de klik ook echt iets doet */
-  await pagina.selectOption("#boekArtikel", "");
+  await kiesBoekArtikel(pagina, "");
   await eerste.click();
   await pagina.waitForFunction(() => document.querySelector("#boekArtikel").value !== "");
   eis(await pagina.locator("#boekSnel .snelchip.gekozen").count() === 1,
@@ -266,7 +314,7 @@ await test("de snelkoppelingen op het boekscherm kiezen een artikel in één kli
 
 await test("meer uitboeken dan er ligt wordt geweigerd", async () => {
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(pagina, { index: 1 });
   await kiesType(pagina, "uit");
   await pagina.fill("#boekAantal", "9999");
   await pagina.click("#btnBoek");
@@ -294,7 +342,7 @@ await test("de tweede computer ziet dezelfde voorraad", async () => {
 
 await test("een boeking op pc 1 verschijnt vanzelf op pc 2", async () => {
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(pagina, { index: 1 });
   await kiesType(pagina, "in");
   await pagina.fill("#boekAantal", "5");
   await pagina.click("#btnBoek");
@@ -342,7 +390,7 @@ await test("een boeking staat op naam van wie er is ingelogd", async () => {
 
 await test("besteld-tag zetten werkt op beide computers", async () => {
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(pagina, { index: 1 });
   await kiesType(pagina, "correctie");
   await pagina.fill("#boekAantal", "2");
   await pagina.click("#btnBoek");
@@ -378,8 +426,8 @@ await test("+1 knop in het detailscherm boekt en werkt het scherm bij", async ()
 
 await test("instellingen gelden voor iedereen", async () => {
   await naarInst(pagina, "bedrijf");
+  /* instellingen slaan zichzelf op; een opslaanknop is er niet meer */
   await pagina.fill("#setBedrijf", "Magazijn Jansen");
-  await pagina.click("#btnInstOpslaan");
   await pagina.waitForFunction(() => document.querySelector("#merkNaam").textContent === "Magazijn Jansen");
   await pagina2.waitForFunction(
     () => document.querySelector("#merkNaam").textContent === "Magazijn Jansen",
@@ -388,7 +436,7 @@ await test("instellingen gelden voor iedereen", async () => {
 
 await test("een mutatie terugdraaien in plaats van weggooien", async () => {
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(pagina, { index: 1 });
   await kiesType(pagina, "in");
   await pagina.fill("#boekAantal", "7");
   const eerst = await pagina.evaluate(() => db.artikelen[0].aantal);
@@ -825,7 +873,7 @@ await test("verplaatsen verandert de locatie en niet het aantal", async () => {
     return { aantal: a.aantal, locatie: [a.magazijn,a.stelling,a.vak].filter(Boolean).join("-") };
   }, id);
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", id);
+  await kiesBoekArtikel(pagina, id);
   await kiesType(pagina, "verplaatsing");
   await pagina.waitForSelector("#boekNaarVak:visible");
   eis(!(await pagina.locator("#boekAantalVak").isVisible()), "het aantalveld is niet in beeld bij verplaatsen");
@@ -849,12 +897,8 @@ await test("verplaatsen verandert de locatie en niet het aantal", async () => {
   eis(rij.includes(voor.locatie) && rij.includes("Z-9-2"), "beide locaties staan erbij");
 });
 
-await test("verplaatsingen tellen niet mee als in- of uitgaand", async () => {
-  await naar(pagina, "dashboard");
-  await pagina.waitForSelector("#dashStats .stat");
-  const kaart = await pagina.locator("#dashStats .stat").last().textContent();
-  eis(/verplaatsing/.test(kaart), "de teller noemt de verplaatsing apart: " + kaart);
-});
+/* De tegel met in- en uitgaande mutaties van vandaag staat sinds 1.1.0 niet
+   meer op het dashboard; de bijbehorende test is daarmee vervallen. */
 
 await test("een verplaatsing terugdraaien legt het artikel terug", async () => {
   await naar(pagina, "historie");
@@ -881,7 +925,7 @@ await test("boeken per verpakking rekent de stuks uit", async () => {
   eis(id, "artikel aangemaakt");
 
   await naar(pagina, "boeken");
-  await pagina.selectOption("#boekArtikel", id);
+  await kiesBoekArtikel(pagina, id);
   await kiesType(pagina, "in");
   await pagina.waitForSelector("#boekEenheidKeuze:visible");
   await pagina.click('#boekEenheidKeuze label:has(input[value="verpakking"])');
@@ -1019,6 +1063,7 @@ await test("de trendgrafiek verschijnt op het dashboard", async () => {
   await pagina.waitForTimeout(700);
   eis((await pagina.locator("#trendWrap svg").count()) === 1, "ook na het wisselen van periode");
   /* muis erover: tekstballon met de waarde */
+  await pagina.locator("#trendWrap svg").scrollIntoViewIfNeeded();
   const doos = await pagina.locator("#trendWrap svg").boundingBox();
   await pagina.mouse.move(doos.x + doos.width * 0.6, doos.y + doos.height / 2);
   await pagina.waitForSelector(".gr-tip", { state:"visible", timeout: 5000 });
@@ -1098,7 +1143,7 @@ await test("de dagelijkse bestellijst is in te stellen en nu al te maken", async
   await naarInst(pagina, "meldingen");
   await pagina.click('.mut label:has(input[name="bestelExport"][value="aan"])');
   await pagina.fill("#setBestelTijd", "06:45");
-  await pagina.click("#btnMeldingOpslaan");
+  await pagina.dispatchEvent("#setBestelTijd", "change");
   await pagina.waitForFunction(() => db.inst.bestelExport === true && db.inst.bestelExportTijd === "06:45",
     null, { timeout: 8000 });
   await pagina.click("#btnBestelNu");
@@ -1189,7 +1234,7 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
 
   /* boeken werkt gewoon */
   await naar(p, "boeken");
-  await p.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(p, { index: 1 });
   await kiesType(p, "uit");
   await p.fill("#boekAantal", "1");
   await p.click("#btnBoek");
@@ -1201,8 +1246,8 @@ await test("de rol alleen boeken ziet geen prijzen en geen instellingen", async 
   await p.waitForSelector("#page-instellingen.active");
   const zichtbaar = await p.evaluate(() =>
     [...document.querySelectorAll(".inst-btn")].filter(b => b.offsetParent !== null).map(b => b.dataset.inst));
-  eis(zichtbaar.join(",") === "overzicht,account,weergave",
-      "Overzicht, Mijn account en Weergave zijn bereikbaar, kreeg: " + zichtbaar.join(", "));
+  eis(zichtbaar.join(",") === "overzicht,account,verbinding,weergave",
+      "Overzicht, Mijn account, App en verbinding en Weergave zijn bereikbaar, kreeg: " + zichtbaar.join(", "));
   await p.click('.inst-btn[data-inst="weergave"]');
   eis(await p.locator('.inst-sectie[data-inst="weergave"] .taalkeuze').isVisible(),
       "de taalkeuze staat er voor iedereen");

@@ -47,6 +47,25 @@ await db.zetInst(Object.assign({}, await db.inst(), {
 }));
 
 const browser = await chromium.launch();
+
+/* Automatische artikelnummering is een keuze per browser en staat standaard
+   uit. Deze tests rekenen erop dat hij aan staat, behalve waar een test hem
+   zelf uitzet. Het schermslot staat in de tests uit. */
+{
+  const nieuwContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nieuwContext(...a);
+    await c.addInitScript(() => {
+      try{ if(localStorage.getItem("autoNummeringAan") === null)
+             localStorage.setItem("autoNummeringAan", "true");
+           /* Het schermslot (standaard na 10 minuten) hoort niet midden in
+              een lange testreeks toe te slaan; de schermslottest zet hem zelf aan. */
+           if(localStorage.getItem("stakkxSchermslotUit") === null)
+             localStorage.setItem("stakkxSchermslotUit", "1"); }catch(e){}
+    });
+    return c;
+  };
+}
 const p = await (await browser.newContext()).newPage();
 p.setDefaultTimeout(8000);
 const consoleFouten = [];

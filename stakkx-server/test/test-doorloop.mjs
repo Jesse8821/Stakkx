@@ -42,6 +42,32 @@ const URL = "http://127.0.0.1:" + s.address().port + "/";
 let goed = 0, fout = 0;
 const fouten = [];
 const jsFouten = [];
+
+/* Het boekscherm kiest een artikel door te zoeken en een treffer aan te
+   klikken, zoals een gebruiker dat doet. { index: n } is het n-de artikel op
+   naam (zoals de oude keuzelijst), een tekst is een artikel-id, "" laat los. */
+async function kiesBoekArtikel(p, keuze){
+  const sku = await p.evaluate(k => {
+    if(k === "") return "";
+    const lijst = actieveArtikelen().filter(a => !a.geenVoorraad)
+      .sort((a,b) => a.naam.localeCompare(b.naam, landInstelling()));
+    const a = (k && typeof k === "object") ? lijst[k.index - 1]
+                                           : db.artikelen.find(x => x.id === k);
+    return a ? a.sku : null;
+  }, keuze);
+  if(sku === null) throw new Error("artikel om te boeken niet gevonden");
+  if(sku === ""){
+    await p.click("#boekZoek");
+    await p.fill("#boekZoek", "");
+    await p.evaluate(() => { const s = document.querySelector("#boekArtikel");
+      s.innerHTML = '<option value=""></option>'; s.value = ""; tekenBoekPreview(); tekenBoekSnel(); });
+    return;
+  }
+  await p.click("#boekZoek");
+  await p.fill("#boekZoek", sku);
+  await p.locator("#boekZoekLijst .zk", { has: p.locator(".mono", { hasText: new RegExp("^" + sku + "$") }) }).first().click();
+}
+
 async function test(naam, fn){
   process.stdout.write("  · " + naam + " ... ");
   try{ await fn(); goed++; console.log("ok"); }
@@ -91,6 +117,25 @@ await db.boek({ artikelId: arts[0].id, type:"verplaatsing", door:"Jesse",
 await db.zetBesteld(arts[2].id, true, { door:"Jesse", notitie:"besteld bij Houthandel" });
 
 const browser = await chromium.launch();
+
+/* Automatische artikelnummering is een keuze per browser en staat standaard
+   uit. Deze tests rekenen erop dat hij aan staat, behalve waar een test hem
+   zelf uitzet. Het schermslot staat in de tests uit. */
+{
+  const nieuwContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nieuwContext(...a);
+    await c.addInitScript(() => {
+      try{ if(localStorage.getItem("autoNummeringAan") === null)
+             localStorage.setItem("autoNummeringAan", "true");
+           /* Het schermslot (standaard na 10 minuten) hoort niet midden in
+              een lange testreeks toe te slaan; de schermslottest zet hem zelf aan. */
+           if(localStorage.getItem("stakkxSchermslotUit") === null)
+             localStorage.setItem("stakkxSchermslotUit", "1"); }catch(e){}
+    });
+    return c;
+  };
+}
 
 async function meldFouten(pagina, waar){
   pagina.on("pageerror", e => jsFouten.push(`${waar}: ${e}`));
@@ -154,7 +199,7 @@ async function doorloop(pagina, soort){
     if(await pagina.locator("#page-instellingen.active").count()) await pagina.click("#btnInstTerug");
     await pagina.click("#btnInstellingen");
     await pagina.waitForSelector('.inst-sectie[data-inst="overzicht"].on .inst-tegel');
-    eis(await pagina.locator("#instOverzicht .inst-tegel").count() === 10, "tien tegels voor een beheerder");
+    eis(await pagina.locator("#instOverzicht .inst-tegel").count() === 12, "twaalf tegels voor een beheerder");
     await pagina.waitForTimeout(300);
     await geenOverloop(pagina, "instellingen/overzicht");
     await plaatje(pagina, `${soort}-inst-overzicht`);
@@ -299,7 +344,7 @@ await inloggen(tel, "Anke", "5678");
 await test("telefoon: een medewerker ziet alleen zijn eigen instellingen", async () => {
   await tel.click("#btnInstellingen");
   await tel.waitForSelector("#page-instellingen.active");
-  eis(await tel.locator("#instOverzicht .inst-tegel").count() === 2, "alleen account en weergave");
+  eis(await tel.locator("#instOverzicht .inst-tegel").count() === 3, "alleen account, weergave en app en verbinding");
   await plaatje(tel, "telefoon-inst-overzicht");
   await tel.click("#btnMenu");
   eis(await tel.locator('.inst-btn[data-inst="account"]').isVisible(), "wel Mijn account");
@@ -339,7 +384,7 @@ await test("telefoon: artikeldetail", async () => {
 });
 await test("telefoon: boeken met het aantalveld", async () => {
   await telMenu("boeken");
-  await tel.selectOption("#boekArtikel", { index: 1 });
+  await kiesBoekArtikel(tel, { index: 1 });
   await tel.fill("#boekAantal", "2");
   await tel.waitForTimeout(300);
   eis(await tel.locator("#btnBoek").isVisible(), "de boekknop is bereikbaar");

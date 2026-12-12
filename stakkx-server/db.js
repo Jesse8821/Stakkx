@@ -35,6 +35,7 @@ const STD_INST = {
   lbStelling: "Stelling",
   lbVak: "Vak",
   sessieUren: 8,           // na hoeveel uur zonder werken je opnieuw moet inloggen
+  schermslotMinuten: 10,   // na hoeveel minuten zonder aanraken het scherm teruggaat naar de pincode (0 = uit)
   bestelExport: false,     // elke dag een bestellijst-bestand wegschrijven?
   bestelExportTijd: "07:30",
   webhook: "",             // adres dat een POST krijgt als iets onder het minimum zakt
@@ -246,13 +247,25 @@ function bumpVersie(){
    rollback() komen van de driver (zie opslag/driver.js) in plaats van
    letterlijke SQL-strings, zodat een Postgres-driver hier straks zijn eigen
    "BEGIN" (zonder IMMEDIATE) kan leveren. */
+/* Mag genest worden: boekMeerdere() roept boek() aan voor elke regel, en
+   die zijn dan samen één transactie. Alleen de buitenste begint en sluit
+   af; gaat er binnenin iets mis, dan rolt de buitenste alles terug. */
+let transactieDiepte = 0;
 async function transactie(fn){
+  if(transactieDiepte > 0){
+    transactieDiepte++;
+    try{ return await fn(); }
+    finally{ transactieDiepte--; }
+  }
   db.begin();
+  transactieDiepte = 1;
   try{
     const uit = await fn();
+    transactieDiepte = 0;
     db.commit();
     return uit;
   }catch(e){
+    transactieDiepte = 0;
     try{ db.rollback(); }catch(_){}
     throw e;
   }
@@ -361,8 +374,9 @@ function uid(){
 
 const ART_KOLOMMEN = `id, sku, naam, barcode, magazijn, stelling, vak, aantal, "min", eenheid,
   leverancier, bestelaantal, inkoop, verkoop, btw, aangemaakt,
-  besteld_tijd, besteld_door, besteld_notitie, foto_versie,
-  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie, geen_voorraad, link`;
+  besteld_tijd, besteld_door, besteld_notitie, besteld_aantal, foto_versie,
+  gearchiveerd, gearchiveerd_tijd, leverancier_id, verpakking, notitie, geen_voorraad, link,
+  serienummer_verplicht`;
 
 /* Databaserij -> het artikelobject dat de app kent. */
 function rijNaarArtikel(r){
@@ -386,20 +400,37 @@ function rijNaarArtikel(r){
     foto: r.foto_versie > 0 ? `api/foto/${r.id}?v=${r.foto_versie}` : "",
     /* Gearchiveerd = uit het zicht, maar niet weg: de historie blijft staan. */
     gearchiveerd: !!r.gearchiveerd,
-    gearchiveerdTijd: r.gearchiveerd_tijd || ""
+    gearchiveerdTijd: r.gearchiveerd_tijd || "",
+    /* Bij verkoop en op de factuur per stuk een serienummer invullen. */
+    serienummerVerplicht: !!r.serienummer_verplicht,
+    /* Voorraad die vastligt voor een geaccepteerde offerte (zie reserveringen). */
+    gereserveerd: 0,
+    fotos: []
   };
   if(r.besteld_tijd){
-    a.besteld = { tijd: r.besteld_tijd, door: r.besteld_door || "", notitie: r.besteld_notitie || "" };
+    a.besteld = { tijd: r.besteld_tijd, door: r.besteld_door || "", notitie: r.besteld_notitie || "",
+                  aantal: Number(r.besteld_aantal) || 0 };
   }
   return a;
 }
 
 async function artikelen(){
-  return db.prepare(`SELECT ${ART_KOLOMMEN} FROM artikelen`).all().map(rijNaarArtikel);
+  const res = gereserveerdKaart();
+  const fotoKaart = extraFotoKaart();
+  return db.prepare(`SELECT ${ART_KOLOMMEN} FROM artikelen`).all().map(r => {
+    const a = rijNaarArtikel(r);
+    a.gereserveerd = res.get(a.id) || 0;
+    a.fotos = fotoKaart.get(a.id) || [];
+    return a;
+  });
 }
 async function artikel(id){
   const r = db.prepare(`SELECT ${ART_KOLOMMEN} FROM artikelen WHERE id = ?`).get(id);
-  return r ? rijNaarArtikel(r) : null;
+  if(!r) return null;
+  const a = rijNaarArtikel(r);
+  a.gereserveerd = gereserveerdKaart(id).get(id) || 0;
+  a.fotos = extraFotoKaart(id).get(id) || [];
+  return a;
 }
 
 function skuVrij(sku, behalveId){
@@ -539,6 +570,9 @@ async function nieuwArtikel(v, door){
            w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie,
            w.inkoop, w.verkoop, w.btw, nu(), w.geenVoorraad ? 1 : 0, w.link);
     zetFoto(id, v.foto);
+    if(v.serienummerVerplicht)
+      db.prepare("UPDATE artikelen SET serienummer_verplicht = 1 WHERE id = ?").run(id);
+    logPrijs(id, w.inkoop, w.verkoop, door);
     zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
     let mutatie = null;
     if(aantal > 0){
@@ -550,9 +584,9 @@ async function nieuwArtikel(v, door){
   });
 }
 
-async function wijzigArtikel(id, v){
+async function wijzigArtikel(id, v, door){
   return transactie(async () => {
-    const bestaat = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(id);
+    const bestaat = db.prepare("SELECT id, naam, inkoop, verkoop FROM artikelen WHERE id = ?").get(id);
     if(!bestaat) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     const w = velden(v, true);
     controleer(w, id);
@@ -564,6 +598,11 @@ async function wijzigArtikel(id, v){
            lev.naam, lev.id, w.bestelaantal, w.verpakking, w.notitie, w.inkoop, w.verkoop, w.btw,
            w.geenVoorraad ? 1 : 0, w.link, id);
     zetFoto(id, v.foto);
+    if(v.serienummerVerplicht !== undefined)
+      db.prepare("UPDATE artikelen SET serienummer_verplicht = ? WHERE id = ?").run(v.serienummerVerplicht ? 1 : 0, id);
+    if(logPrijs(id, w.inkoop, w.verkoop, door))
+      logBeheer(door, "prijs", w.naam || bestaat.naam,
+        `inkoop ${prijsTekst(bestaat.inkoop)} → ${prijsTekst(w.inkoop)}, verkoop ${prijsTekst(bestaat.verkoop)} → ${prijsTekst(w.verkoop)}`);
     bumpVersie();
     return await artikel(id);
   });
@@ -889,7 +928,7 @@ async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naar
 
   return transactie(async () => {
     const r = db.prepare('SELECT id, sku, naam, aantal, eenheid, gearchiveerd, verpakking, ' +
-                         'magazijn, stelling, vak, geen_voorraad FROM artikelen WHERE id = ?').get(artikelId);
+                         'magazijn, stelling, vak, geen_voorraad, besteld_tijd, besteld_aantal FROM artikelen WHERE id = ?').get(artikelId);
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     if(r.gearchiveerd)
       throw new Fout(`"${r.naam}" is gearchiveerd. Zet het artikel eerst weer op actief als je erop wilt boeken.`, 409);
@@ -944,6 +983,22 @@ async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naar
     const naar = t === "in" ? van + n : t === "uit" ? van - n : n;
     db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, artikelId);
 
+    /* De levering is binnen: wat er besteld was gaat eraf. Is alles binnen
+       (of weten we niet hoeveel er besteld was), dan gaat de tag weg. Bij een
+       deellevering blijft hij staan met wat er nog moet komen. */
+    let besteld = null;
+    if(t === "in" && r.besteld_tijd){
+      const rest = (Number(r.besteld_aantal) || 0) - n;
+      if(rest > 0){
+        db.prepare("UPDATE artikelen SET besteld_aantal = ? WHERE id = ?").run(rest, artikelId);
+        besteld = { rest };
+      }else{
+        db.prepare("UPDATE artikelen SET besteld_tijd=NULL, besteld_door=NULL, besteld_notitie=NULL, " +
+                   "besteld_aantal=0 WHERE id=?").run(artikelId);
+        besteld = { rest: 0 };
+      }
+    }
+
     const eigen = tekst(notitie).trim();
     const mutatie = schrijfMutatie({
       artikelId, sku: r.sku, naam: r.naam, type: t,
@@ -952,7 +1007,31 @@ async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naar
       notitie: uitleg ? (eigen ? `${uitleg} — ${eigen}` : uitleg) : eigen
     });
     bumpVersie();
-    return { artikel: await artikel(artikelId), mutatie };
+    return { artikel: await artikel(artikelId), mutatie, besteld };
+  });
+}
+
+/* Een hele pakbon (of een rij uitgiftes) in één keer: alles of niets. Gaat
+   er één regel mis, dan wordt er niets geboekt en zegt de fout welke regel
+   het was. */
+async function boekMeerdere({ type, regels, door, notitie }){
+  const t = ["in","uit"].includes(type) ? type : "in";
+  const lijst = Array.isArray(regels) ? regels : [];
+  if(!lijst.length) throw new Fout("Er staan nog geen regels op de lijst.", 400);
+  if(lijst.length > 200) throw new Fout("Hoogstens 200 regels tegelijk.", 400);
+  return transactie(async () => {
+    const uit = [];
+    for(let i = 0; i < lijst.length; i++){
+      const r = lijst[i] || {};
+      try{
+        uit.push(await boek({ artikelId: tekst(r.artikelId), type: t, aantal: r.aantal,
+                              verpakkingen: r.verpakkingen, door, notitie }));
+      }catch(e){
+        const naam = (db.prepare("SELECT naam FROM artikelen WHERE id = ?").get(tekst(r.artikelId)) || {}).naam;
+        throw new Fout(`Regel ${i + 1}${naam ? ` (${naam})` : ""}: ${e.message}`, e.code || 400);
+      }
+    }
+    return { boekingen: uit };
   });
 }
 
@@ -961,17 +1040,75 @@ async function boekEen(artikelId, type, door){
   return boek({ artikelId, type, aantal: 1, door, notitie: "Snel geboekt" });
 }
 
+/* ---------------- Overal zoeken (zijbalk) ----------------
+   De zoekbalk in de zijbalk vindt artikelen al in de browser. Klanten,
+   leveranciers, offertes, facturen en bonnen staan niet allemaal in het
+   geheugen van het scherm, dus die zoekt de server. Een boeker krijgt alleen
+   leveranciers: klanten, documenten en bonnen gaan over geld. */
+async function zoekOveral(zoek, { alles = true } = {}){
+  const q = tekst(zoek).trim().toLowerCase();
+  const leeg = { klanten: [], leveranciers: [], documenten: [], bonnen: [] };
+  if(q.length < 2) return leeg;
+  const p = "%" + q.replace(/[\\%_]/g, m => "\\" + m) + "%";
+  const L = kolom => `lower(${kolom}) LIKE ? ESCAPE '\\'`;
+
+  const uit = Object.assign({}, leeg);
+  uit.leveranciers = db.prepare(
+    `SELECT id, naam, contact, email FROM leveranciers
+     WHERE ${L("naam")} OR ${L("contact")} OR ${L("email")} OR ${L("klantnummer")}
+     ORDER BY lower(naam) LIMIT 5`).all(p, p, p, p)
+    .map(r => ({ id: r.id, naam: r.naam, contact: r.contact || "", email: r.email || "" }));
+  if(!alles) return uit;
+
+  uit.klanten = db.prepare(
+    `SELECT id, naam, contactpersoon, email, telefoon FROM bedrijven
+     WHERE ${L("naam")} OR ${L("contactpersoon")} OR ${L("email")} OR ${L("telefoon")}
+     ORDER BY lower(naam) LIMIT 5`).all(p, p, p, p)
+    .map(r => ({ id: r.id, naam: r.naam, contact: r.contactpersoon || "", email: r.email || "",
+                 telefoon: r.telefoon || "" }));
+
+  uit.documenten = db.prepare(
+    `SELECT id, soort, nr, status, datum, bedrijf_naam, totaal FROM documenten
+     WHERE ${L("nr")} OR ${L("bedrijf_naam")} OR ${L("referentie")}
+     ORDER BY datum DESC, aangemaakt DESC LIMIT 6`).all(p, p, p)
+    .map(r => ({ id: r.id, soort: r.soort, nr: r.nr || "", status: r.status, datum: r.datum || "",
+                 klant: r.bedrijf_naam || "", totaal: Number(r.totaal) || 0 }));
+
+  /* Een bon zoek je op nummer ("123", "#123", "bon 123") of op klantnaam. */
+  const nr = Number(q.replace(/^(bon|#)\s*/, ""));
+  const bonRijen = Number.isInteger(nr) && nr > 0
+    ? db.prepare("SELECT id FROM verkopen WHERE nr = ? OR " + L("klant") + " ORDER BY tijd DESC LIMIT 5").all(nr, p)
+    : db.prepare("SELECT id FROM verkopen WHERE " + L("klant") + " ORDER BY tijd DESC LIMIT 5").all(p);
+  /* Een serienummer (garantie!) vindt de bon of factuur waarop het staat. */
+  const serieBonnen = db.prepare(`SELECT DISTINCT verkoop_id id FROM verkoopregels WHERE ${L("serienummers")} LIMIT 5`).all(p);
+  const ids = [...new Set([...bonRijen, ...serieBonnen].map(r => r.id))].slice(0, 6);
+  uit.bonnen = (await Promise.all(ids.map(id => verkoop(id)))).filter(Boolean);
+  const serieDocs = db.prepare(
+    `SELECT DISTINCT d.id, d.soort, d.nr, d.status, d.datum, d.bedrijf_naam, d.totaal
+     FROM documentregels r JOIN documenten d ON d.id = r.document_id WHERE ${L("r.serienummers")} LIMIT 5`).all(p);
+  for(const r of serieDocs) if(!uit.documenten.some(d => d.id === r.id))
+    uit.documenten.push({ id: r.id, soort: r.soort, nr: r.nr || "", status: r.status, datum: r.datum || "",
+                          klant: r.bedrijf_naam || "", totaal: Number(r.totaal) || 0 });
+  return uit;
+}
+
 /* ---------------- Besteld-tag ---------------- */
 
 async function zetBesteld(id, aan, gegevens){
   return transactie(async () => {
-    const r = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(id);
+    const r = db.prepare("SELECT id, bestelaantal FROM artikelen WHERE id = ?").get(id);
     if(!r) throw new Fout("Dit artikel bestaat niet meer.", 404);
     if(aan){
-      db.prepare("UPDATE artikelen SET besteld_tijd=?, besteld_door=?, besteld_notitie=? WHERE id=?")
-        .run(nu(), tekst(gegevens && gegevens.door) || "—", tekst(gegevens && gegevens.notitie).trim(), id);
+      /* Hoeveel er besteld is: wat er meegegeven wordt, anders het vaste
+         bestelaantal van het artikel. */
+      const g = gegevens || {};
+      const opgegeven = g.aantal === undefined || g.aantal === null || g.aantal === ""
+        ? null : geheelStrikt(g.aantal, "aantal", "Het bestelde aantal");
+      const aantal = opgegeven !== null ? opgegeven : (Number(r.bestelaantal) || 0);
+      db.prepare("UPDATE artikelen SET besteld_tijd=?, besteld_door=?, besteld_notitie=?, besteld_aantal=? WHERE id=?")
+        .run(nu(), tekst(g.door) || "—", tekst(g.notitie).trim(), aantal, id);
     }else{
-      db.prepare("UPDATE artikelen SET besteld_tijd=NULL, besteld_door=NULL, besteld_notitie=NULL WHERE id=?")
+      db.prepare("UPDATE artikelen SET besteld_tijd=NULL, besteld_door=NULL, besteld_notitie=NULL, besteld_aantal=0 WHERE id=?")
         .run(id);
     }
     bumpVersie();
@@ -1233,15 +1370,13 @@ async function waardeVerloop(maanden){
   const nuMs = Date.now();
   const startMs = nuMs - m * 30.44 * 24 * 3600 * 1000;
 
+  /* Sinds 1.2.0 met de prijs van toen: de prijshistorie zegt wat de
+     inkoopprijs op elk moment was. Zonder historie geldt de huidige prijs. */
   const arts = db.prepare('SELECT id, aantal, inkoop FROM artikelen').all();
-  const prijs = new Map();
-  let totaal = 0, stuks = 0;
-  for(const a of arts){
-    const p = Number(a.inkoop) || 0;
-    prijs.set(a.id, p);
-    totaal += p * a.aantal;
-    stuks  += a.aantal;
-  }
+  const prijzen = prijsKaart();
+  const aantal = new Map();
+  let stuks = 0;
+  for(const a of arts){ aantal.set(a.id, a.aantal); stuks += a.aantal; }
 
   /* Mutaties van nieuw naar oud. Een verplaatsing verandert het aantal niet,
      dus die valt vanzelf weg (van en naar zijn gelijk). */
@@ -1258,11 +1393,16 @@ async function waardeVerloop(maanden){
     eind.setHours(23, 59, 59, 999);
     const grens = eind.toISOString();
     while(i < muts.length && muts[i].tijd > grens){
-      const p = prijs.get(muts[i].artikel_id);
+      const id = muts[i].artikel_id;
       const verschil = muts[i].naar - muts[i].van;
-      if(p !== undefined) totaal -= p * verschil;
+      if(aantal.has(id)) aantal.set(id, aantal.get(id) - verschil);
       stuks -= verschil;
       i++;
+    }
+    let totaal = 0;
+    for(const a of arts){
+      const n = aantal.get(a.id);
+      if(n) totaal += n * inkoopOp(prijzen, a.id, grens, a.inkoop);
     }
     punten.push({ dag: dagSleutel(eind.toISOString()), waarde: Math.round(totaal * 100) / 100, stuks });
   }
@@ -1400,7 +1540,7 @@ function volgendVerkoopNr(){
 function rijNaarBonregel(r){
   return { id: r.id, artikelId: r.artikel_id, sku: r.sku, naam: r.naam,
            aantal: r.aantal, eenheid: r.eenheid, prijs: r.prijs, btw: r.btw,
-           regel: r.regel };
+           regel: r.regel, serienummers: serieLijst(r.serienummers) };
 }
 
 function rijNaarVerkoop(r, regels){
@@ -1535,7 +1675,8 @@ function verdeelKorting(brutoInclCent, brutoBtwCent, korting){
   };
 }
 
-async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId, notitie, door } = {}){
+async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bedrijfId, notitie, door,
+                               reserveringNegeren } = {}){
   const lijst = Array.isArray(regels) ? regels : [];
   if(!lijst.length) throw new Fout("Er staat niets op de bon.", 400);
   if(lijst.length > 300) throw new Fout("Een bon kan hoogstens 300 regels hebben.", 400);
@@ -1565,7 +1706,7 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
     let brutoExclCent = 0, brutoBtwCent = 0;
     for(const r of lijst){
       const a = db.prepare(
-        "SELECT id, sku, naam, aantal, eenheid, verkoop, btw, gearchiveerd, geen_voorraad FROM artikelen WHERE id = ?")
+        "SELECT id, sku, naam, aantal, eenheid, verkoop, btw, gearchiveerd, geen_voorraad, serienummer_verplicht FROM artikelen WHERE id = ?")
         .get(tekst(r && r.artikelId));
       if(!a) throw new Fout("Een artikel op de bon bestaat niet meer — haal die regel weg.", 404);
       if(a.gearchiveerd)
@@ -1578,7 +1719,25 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
       if(!a.geen_voorraad && al + n > a.aantal)
         throw new Fout(`Er ${a.aantal === 1 ? "ligt" : "liggen"} maar ${a.aantal} ` +
                        `${a.eenheid || "stuks"} van "${a.naam}". Boek eerst in, of pas het aantal aan.`, 409);
+      /* Voorraad die vastligt voor een geaccepteerde offerte gaat niet zomaar
+         over de toonbank. Een beheerder mag doorzetten (reserveringNegeren). */
+      if(!a.geen_voorraad && !reserveringNegeren){
+        const vast = reserveringenVan(a.id);
+        const totaalVast = vast.reduce((t, x) => t + x.aantal, 0);
+        if(totaalVast > 0 && al + n > a.aantal - totaalVast)
+          throw new Fout(`Van "${a.naam}" ${totaalVast === 1 ? "ligt" : "liggen"} er ${totaalVast} vast voor ` +
+            vast.map(x => `offerte ${x.nr}${x.klant ? " (" + x.klant + ")" : ""}`).join(", ") +
+            `. Vrij te verkopen: ${Math.max(0, a.aantal - totaalVast - al)}.`, 409, "reservering");
+      }
       geteld.set(a.id, al + n);
+
+      /* Serienummers: bij een artikel waar dat verplicht is één per stuk. */
+      const series = serieLijst(r.serienummers);
+      if(a.serienummer_verplicht && series.length !== n)
+        throw new Fout(`Vul bij "${a.naam}" ${n === 1 ? "het serienummer" : n + " serienummers"} in ` +
+                       `(één per stuk).`, 400, "serienummers");
+      if(new Set(series.map(x => x.toLowerCase())).size !== series.length)
+        throw new Fout(`Bij "${a.naam}" staat een serienummer dubbel.`, 400, "serienummers");
 
       const prijs = Number(a.verkoop);
       if(!Number.isFinite(prijs) || prijs <= 0)
@@ -1588,7 +1747,7 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
       const regelCent = naarCent(prijs) * n;
       brutoExclCent += regelCent;
       brutoBtwCent  += rondAf(regelCent * tarief / 100);
-      klaar.push({ a, n, prijs: uitCent(naarCent(prijs)), tarief, regelExcl: uitCent(regelCent) });
+      klaar.push({ a, n, prijs: uitCent(naarCent(prijs)), tarief, regelExcl: uitCent(regelCent), series });
     }
 
     const bedragen = verdeelKorting(brutoExclCent + brutoBtwCent, brutoBtwCent, kortingIn);
@@ -1618,11 +1777,11 @@ async function nieuweVerkoop({ regels, betaalwijze, korting, gegeven, klant, bed
            betaaldNu, betaaldNu ? tijd : null, betaaldNu ? wie : null);
 
     const inRegel = db.prepare(`INSERT INTO verkoopregels
-      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel,serienummers) VALUES(?,?,?,?,?,?,?,?,?,?,?)`);
     const mutaties = [];
     for(const k of klaar){
       inRegel.run(uid(), id, k.a.id, k.a.sku, k.a.naam, k.n, k.a.eenheid || "",
-                  k.prijs, k.tarief, k.regelExcl);
+                  k.prijs, k.tarief, k.regelExcl, k.series.join("\n"));
       /* de voorraad in dezelfde beweging bij; de rij is hierboven al gelezen,
          dus we pakken hem opnieuw voor de juiste beginstand */
       const vers = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(k.a.id);
@@ -1663,10 +1822,10 @@ async function retourneerVerkoop(id, { door, notitie } = {}){
            bron.bedrijf_kvk || "", bron.bedrijf_btw || "");
 
     const inRegel = db.prepare(`INSERT INTO verkoopregels
-      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel,serienummers) VALUES(?,?,?,?,?,?,?,?,?,?,?)`);
     for(const r of regels){
       inRegel.run(uid(), id2, r.artikel_id, r.sku, r.naam, -r.aantal, r.eenheid,
-                  r.prijs, r.btw, cent(-r.regel));
+                  r.prijs, r.btw, cent(-r.regel), r.serienummers || "");
       /* Het artikel kan intussen verwijderd zijn; de bon blijft dan kloppen,
          alleen de voorraad valt niets meer op terug te boeken. */
       const a = r.artikel_id
@@ -1799,7 +1958,7 @@ function rijNaarDocregel(r){
   return { id: r.id, artikelId: r.artikel_id || null, sku: r.sku || "",
            omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid || "",
            prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw,
-           regel: Number(r.regel) };
+           regel: Number(r.regel), serienummers: serieLijst(r.serienummers) };
 }
 
 /* "Te laat" en "verlopen" zijn geen opgeslagen status maar volgen uit de
@@ -1827,6 +1986,7 @@ function rijNaarDocument(r, regels){
     definitiefTijd: r.definitief_tijd || null, verzondenTijd: r.verzonden_tijd || null,
     betaaldTijd: r.betaald_tijd || null, betaaldDoor: r.betaald_door || null,
     teLaat: !!teLaat, verlopen: !!verlopen,
+    herinneringen: Number(r.herinneringen) || 0, herinneringTijd: r.herinnering_tijd || null,
     kor: !!r.kor, werksoort: r.werksoort || "",
     budget: r.budget === null || r.budget === undefined ? null : Number(r.budget),
     regels: regelLijst
@@ -1893,6 +2053,578 @@ async function documentTotalen(){
   };
 }
 
+/* ---------------- Dashboard: de geldkant ----------------
+   Voor beheerder en medewerker: wat er vandaag binnenkwam, wat er nog
+   openstaat en welke offertes bijna verlopen. van/tot (ISO) en dag
+   (JJJJ-MM-DD) komen van het scherm, zodat "vandaag" de dag van de
+   gebruiker is en niet die van de server. */
+async function dashboardGeld({ van, tot, dag } = {}){
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(tekst(dag)) ? tekst(dag) : vandaag();
+  const kassa = await verkoopTotalen({ van, tot });
+  const f = db.prepare(
+    `SELECT coalesce(sum(totaal),0) bedrag, count(*) n FROM documenten
+     WHERE soort IN ('factuur','creditnota') AND nr <> '' AND datum = ?`).get(d);
+  const tot7 = plusDagen(d, 7);
+  const offertes = db.prepare(
+    `SELECT id, nr, bedrijf_naam, totaal, vervaldatum, status FROM documenten
+     WHERE soort = 'offerte' AND status IN ('concept','verzonden')
+       AND vervaldatum <> '' AND vervaldatum >= ? AND vervaldatum <= ?
+     ORDER BY vervaldatum, nr LIMIT 20`).all(d, tot7)
+    .map(r => ({ id: r.id, nr: r.nr, klant: r.bedrijf_naam || "", totaal: cent(r.totaal),
+                 vervaldatum: r.vervaldatum, status: r.status }));
+  const teLaat = db.prepare(
+    `SELECT id, nr, bedrijf_naam, totaal, vervaldatum FROM documenten
+     WHERE soort = 'factuur' AND status = 'open' AND vervaldatum <> '' AND vervaldatum < ?
+     ORDER BY vervaldatum LIMIT 20`).all(d)
+    .map(r => ({ id: r.id, nr: r.nr, klant: r.bedrijf_naam || "", totaal: cent(r.totaal), vervaldatum: r.vervaldatum }));
+  return {
+    dag: d,
+    kassa: { omzet: kassa.omzet, bonnen: kassa.bonnen },
+    gefactureerd: { bedrag: cent(f.bedrag), n: Number(f.n) || 0 },
+    documenten: await documentTotalen(),
+    offertesBijnaVerlopen: offertes,
+    facturenTeLaat: teLaat
+  };
+}
+
+/* =====================================================================
+   Nieuw in 1.2.0
+   ===================================================================== */
+
+/* ---------------- Serienummers ----------------
+   Opgeslagen als tekst met één serienummer per regel; in en uit de API als
+   lijst. Komma's en puntkomma's mogen ook als scheiding. */
+function serieLijst(v){
+  const delen = Array.isArray(v) ? v : tekst(v).split(/[\n,;]+/);
+  const uit = delen.map(x => tekst(x).trim()).filter(Boolean);
+  if(uit.length > 500) throw new Fout("Hoogstens 500 serienummers per regel.", 400, "serienummers");
+  for(const x of uit) if(x.length > 80) throw new Fout(`Serienummer "${x.slice(0, 20)}…" is te lang (max 80 tekens).`, 400, "serienummers");
+  return uit;
+}
+
+/* ---------------- Reserveringen ----------------
+   Een geaccepteerde offerte houdt de voorraad van zijn artikelen vast, tot
+   de factuur ervan definitief is (dan is het afgeboekt, of bewust niet). */
+const RESERVERING_SQL = `
+  FROM documentregels r
+  JOIN documenten o ON o.id = r.document_id
+  LEFT JOIN documenten f ON f.id = o.factuur_id
+  WHERE o.soort = 'offerte' AND o.status = 'geaccepteerd'
+    AND (o.factuur_id IS NULL OR f.status = 'concept')
+    AND r.artikel_id IS NOT NULL`;
+function gereserveerdKaart(artikelId){
+  const kaart = new Map();
+  const rijen = artikelId
+    ? db.prepare(`SELECT r.artikel_id id, sum(r.aantal) n ${RESERVERING_SQL} AND r.artikel_id = ? GROUP BY r.artikel_id`).all(artikelId)
+    : db.prepare(`SELECT r.artikel_id id, sum(r.aantal) n ${RESERVERING_SQL} GROUP BY r.artikel_id`).all();
+  for(const r of rijen) kaart.set(r.id, Math.ceil(Number(r.n) || 0));
+  return kaart;
+}
+function reserveringenVan(artikelId){
+  return db.prepare(`SELECT o.id, o.nr, o.bedrijf_naam klant, sum(r.aantal) n ${RESERVERING_SQL}
+                     AND r.artikel_id = ? GROUP BY o.id, o.nr, o.bedrijf_naam ORDER BY o.nr`).all(artikelId)
+    .map(r => ({ id: r.id, nr: r.nr, klant: r.klant || "", aantal: Math.ceil(Number(r.n) || 0) }));
+}
+async function reserveringen(artikelId){ return reserveringenVan(tekst(artikelId)); }
+
+/* ---------------- Prijshistorie ---------------- */
+const prijsTekst = v => v === null || v === undefined || v === "" ? "—" : "€ " + Number(v).toFixed(2).replace(".", ",");
+/* Schrijft een regel als de prijs anders is dan de laatst bekende. Geeft
+   true terug als er iets veranderd is. */
+function logPrijs(artikelId, inkoop, verkoop, door){
+  const ink = inkoop === "" || inkoop === undefined ? null : inkoop;
+  const ver = verkoop === "" || verkoop === undefined ? null : verkoop;
+  const vorige = db.prepare("SELECT inkoop, verkoop FROM prijshistorie WHERE artikel_id = ? ORDER BY tijd DESC, id DESC LIMIT 1")
+                   .get(artikelId);
+  const gelijk = (a, b) => (a === null || a === undefined) ? (b === null || b === undefined) : Number(a) === Number(b);
+  if(vorige && gelijk(vorige.inkoop, ink) && gelijk(vorige.verkoop, ver)) return false;
+  db.prepare("INSERT INTO prijshistorie(id,artikel_id,tijd,inkoop,verkoop,door) VALUES(?,?,?,?,?,?)")
+    .run(uid(), artikelId, nu(), ink, ver, tekst(door) || "—");
+  return !!vorige;
+}
+async function prijsHistorie(artikelId){
+  return db.prepare("SELECT tijd, inkoop, verkoop, door FROM prijshistorie WHERE artikel_id = ? ORDER BY tijd DESC, id DESC LIMIT 200")
+    .all(tekst(artikelId))
+    .map(r => ({ tijd: r.tijd, inkoop: r.inkoop === null ? null : Number(r.inkoop),
+                 verkoop: r.verkoop === null ? null : Number(r.verkoop), door: r.door }));
+}
+/* Inkoopprijs van een artikel op een bepaald moment (voor marge en grafiek). */
+function prijsKaart(){
+  const kaart = new Map();
+  for(const r of db.prepare("SELECT artikel_id, tijd, inkoop, verkoop FROM prijshistorie ORDER BY artikel_id, tijd, id").all()){
+    if(!kaart.has(r.artikel_id)) kaart.set(r.artikel_id, []);
+    kaart.get(r.artikel_id).push({ tijd: r.tijd, inkoop: r.inkoop === null ? null : Number(r.inkoop) });
+  }
+  return kaart;
+}
+function inkoopOp(kaart, artikelId, tijd, terugval){
+  const lijst = kaart.get(artikelId);
+  if(!lijst || !lijst.length) return Number(terugval) || 0;
+  let p = null;
+  for(const x of lijst){ if(x.tijd <= tijd) p = x.inkoop; else break; }
+  if(p === null) p = lijst[0].inkoop;
+  return p === null ? (Number(terugval) || 0) : p;
+}
+
+/* ---------------- Logboek van beheeracties ---------------- */
+function logBeheer(door, actie, onderwerp, details){
+  try{
+    db.prepare("INSERT INTO beheerlog(id,tijd,door,actie,onderwerp,details) VALUES(?,?,?,?,?,?)")
+      .run(uid(), nu(), tekst(door) || "—", tekst(actie).slice(0, 40), tekst(onderwerp).slice(0, 200),
+           tekst(details).slice(0, 2000));
+  }catch(e){ /* het logboek mag een actie nooit tegenhouden */ }
+}
+async function logboek({ limiet, offset, actie } = {}){
+  const l = Math.min(Math.max(geheel(limiet) || 200, 1), 2000);
+  const o = Math.max(0, geheel(offset));
+  const a = tekst(actie).trim();
+  const rijen = a
+    ? db.prepare("SELECT * FROM beheerlog WHERE actie = ? ORDER BY tijd DESC, id DESC LIMIT ? OFFSET ?").all(a, l, o)
+    : db.prepare("SELECT * FROM beheerlog ORDER BY tijd DESC, id DESC LIMIT ? OFFSET ?").all(l, o);
+  const totaal = a ? db.prepare("SELECT count(*) n FROM beheerlog WHERE actie = ?").get(a).n
+                   : db.prepare("SELECT count(*) n FROM beheerlog").get().n;
+  return { regels: rijen.map(r => ({ id: r.id, tijd: r.tijd, door: r.door, actie: r.actie,
+                                     onderwerp: r.onderwerp, details: r.details })), totaal: Number(totaal) || 0 };
+}
+/* Welke instellingen zijn er veranderd? Voor het logboek. */
+function instVerschil(oud, nieuw){
+  const geheim = new Set(["bonLogo"]);
+  return Object.keys(nieuw).filter(k => JSON.stringify(oud[k]) !== JSON.stringify(nieuw[k]))
+    .map(k => geheim.has(k) ? `${k} gewijzigd` : `${k}: ${kort(oud[k])} → ${kort(nieuw[k])}`).join("; ");
+}
+function kort(v){
+  const t = typeof v === "string" ? v : JSON.stringify(v);
+  return t === undefined ? "—" : (t.length > 60 ? t.slice(0, 57) + "…" : t);
+}
+
+/* ---------------- Telrondes (inventarisatie) ---------------- */
+function rijNaarTelronde(r, regels, metVerwacht){
+  const lijst = regels || [];
+  const geteld = lijst.filter(x => x.geteld !== null).length;
+  const uit = {
+    id: r.id, nr: r.nr, naam: r.naam, magazijn: r.magazijn, stelling: r.stelling, status: r.status,
+    aangemaakt: r.aangemaakt, door: r.door, afgerondTijd: r.afgerond_tijd || null, afgerondDoor: r.afgerond_door || null,
+    aantalRegels: lijst.length, aantalGeteld: geteld
+  };
+  if(regels) uit.regels = lijst.map(x => {
+    const regel = { artikelId: x.artikel_id, sku: x.sku || "", naam: x.naam || "(verwijderd)",
+                    locatie: [x.magazijn, x.stelling, x.vak].filter(Boolean).join("-") || "—",
+                    eenheid: x.eenheid || "", geteld: x.geteld === null ? null : Number(x.geteld),
+                    door: x.tdoor || "", tijd: x.ttijd || null };
+    if(metVerwacht){
+      regel.verwacht = Number(x.verwacht);
+      regel.verschil = regel.geteld === null ? null : regel.geteld - regel.verwacht;
+    }
+    return regel;
+  });
+  return uit;
+}
+async function telrondes(){
+  const rondes = db.prepare("SELECT * FROM telrondes ORDER BY aangemaakt DESC LIMIT 100").all();
+  return rondes.map(r => {
+    const t = db.prepare("SELECT count(*) n, sum(CASE WHEN geteld IS NULL THEN 0 ELSE 1 END) g FROM telregels WHERE telronde_id = ?").get(r.id);
+    const x = rijNaarTelronde(r, null);
+    x.aantalRegels = Number(t.n) || 0; x.aantalGeteld = Number(t.g) || 0;
+    return x;
+  });
+}
+async function telronde(id, { metVerwacht = false } = {}){
+  const r = db.prepare("SELECT * FROM telrondes WHERE id = ?").get(tekst(id));
+  if(!r) throw new Fout("Deze telronde bestaat niet (meer).", 404);
+  const regels = db.prepare(
+    `SELECT t.artikel_id, t.verwacht, t.geteld, t.door tdoor, t.tijd ttijd,
+            a.sku, a.naam, a.magazijn, a.stelling, a.vak, a.eenheid
+     FROM telregels t LEFT JOIN artikelen a ON a.id = t.artikel_id
+     WHERE t.telronde_id = ?`).all(r.id)
+    .sort((x, y) => [x.magazijn, x.stelling, x.vak, x.naam].join("\u0001")
+                      .localeCompare([y.magazijn, y.stelling, y.vak, y.naam].join("\u0001"), "nl", { numeric: true }));
+  return rijNaarTelronde(r, regels, metVerwacht);
+}
+async function nieuweTelronde({ naam, magazijn, stelling } = {}, door){
+  const mag = tekstStrikt(magazijn, "magazijn", "het magazijn", 24, false);
+  const stel = tekstStrikt(stelling, "stelling", "de stelling", 24, false);
+  const nm = tekstStrikt(naam, "naam", "de naam", 80, false);
+  return transactie(async () => {
+    const open = db.prepare("SELECT nr FROM telrondes WHERE status = 'open' AND magazijn = ? AND stelling = ?").get(mag, stel);
+    if(open) throw new Fout(`Voor deze plek loopt al telronde #${open.nr}. Rond die eerst af.`, 409);
+    const waar = ["gearchiveerd = 0", "geen_voorraad = 0"], w = [];
+    if(mag){ waar.push("magazijn = ?"); w.push(mag); }
+    if(stel){ waar.push("stelling = ?"); w.push(stel); }
+    const arts = db.prepare(`SELECT id, aantal FROM artikelen WHERE ${waar.join(" AND ")}`).all(...w);
+    if(!arts.length) throw new Fout("Op deze plek liggen geen artikelen om te tellen.", 400, "magazijn");
+    const id = uid();
+    const nr = (Number(meta("telnr")) || 0) + 1;
+    zetMeta("telnr", nr);
+    const plek = [mag, stel].filter(Boolean).join("-");
+    db.prepare("INSERT INTO telrondes(id,nr,naam,magazijn,stelling,status,aangemaakt,door) VALUES(?,?,?,?,?,'open',?,?)")
+      .run(id, nr, nm || (plek ? `Telling ${plek}` : "Hele magazijn"), mag, stel, nu(), tekst(door) || "—");
+    const inR = db.prepare("INSERT INTO telregels(id,telronde_id,artikel_id,verwacht) VALUES(?,?,?,?)");
+    for(const a of arts) inR.run(uid(), id, a.id, a.aantal);
+    bumpVersie();
+    return await telronde(id, { metVerwacht: true });
+  });
+}
+async function zetTelling(rondeId, artikelId, geteld, door){
+  return transactie(async () => {
+    const r = db.prepare("SELECT id, status FROM telrondes WHERE id = ?").get(tekst(rondeId));
+    if(!r) throw new Fout("Deze telronde bestaat niet (meer).", 404);
+    if(r.status !== "open") throw new Fout("Deze telronde is al afgerond.", 409);
+    const leeg = geteld === null || geteld === "" || geteld === undefined;
+    const n = leeg ? null : geheelStrikt(geteld, "geteld", "Het getelde aantal");
+    const c = db.prepare("UPDATE telregels SET geteld = ?, door = ?, tijd = ? WHERE telronde_id = ? AND artikel_id = ?")
+      .run(n, leeg ? "" : (tekst(door) || "—"), leeg ? null : nu(), r.id, tekst(artikelId)).changes;
+    if(!c) throw new Fout("Dit artikel hoort niet bij deze telronde.", 404);
+    bumpVersie();
+    return true;
+  });
+}
+/* Afronden: elk geteld verschil wordt een correctie. Is er tijdens het tellen
+   geboekt, dan telt dat gewoon mee: nieuw = huidig + (geteld − verwacht). */
+async function rondTelrondeAf(rondeId, door){
+  return transactie(async () => {
+    const r = db.prepare("SELECT * FROM telrondes WHERE id = ?").get(tekst(rondeId));
+    if(!r) throw new Fout("Deze telronde bestaat niet (meer).", 404);
+    if(r.status !== "open") throw new Fout("Deze telronde is al afgerond.", 409);
+    const regels = db.prepare("SELECT artikel_id, verwacht, geteld FROM telregels WHERE telronde_id = ? AND geteld IS NOT NULL").all(r.id);
+    const mutaties = [];
+    for(const x of regels){
+      const verschil = Number(x.geteld) - Number(x.verwacht);
+      if(!verschil) continue;
+      const a = db.prepare("SELECT aantal, gearchiveerd FROM artikelen WHERE id = ?").get(x.artikel_id);
+      if(!a || a.gearchiveerd) continue;
+      const naar = Math.max(0, a.aantal + verschil);
+      if(naar === a.aantal) continue;
+      const uit = await boek({ artikelId: x.artikel_id, type: "correctie", aantal: naar, door,
+        notitie: `Telronde #${r.nr}: geteld ${x.geteld}, verwacht ${x.verwacht}` });
+      mutaties.push(uit.mutatie);
+    }
+    db.prepare("UPDATE telrondes SET status = 'afgerond', afgerond_tijd = ?, afgerond_door = ? WHERE id = ?")
+      .run(nu(), tekst(door) || "—", r.id);
+    bumpVersie();
+    return { telronde: await telronde(r.id, { metVerwacht: true }), mutaties };
+  });
+}
+async function annuleerTelronde(rondeId, door){
+  return transactie(async () => {
+    const r = db.prepare("SELECT * FROM telrondes WHERE id = ?").get(tekst(rondeId));
+    if(!r) throw new Fout("Deze telronde bestaat niet (meer).", 404);
+    if(r.status !== "open") throw new Fout("Deze telronde is al afgerond.", 409);
+    db.prepare("UPDATE telrondes SET status = 'geannuleerd', afgerond_tijd = ?, afgerond_door = ? WHERE id = ?")
+      .run(nu(), tekst(door) || "—", r.id);
+    bumpVersie();
+    return await telronde(r.id, { metVerwacht: true });
+  });
+}
+
+/* ---------------- Inkooporders ---------------- */
+const INKOOP_STATUS = ["concept", "besteld", "deels", "ontvangen", "geannuleerd"];
+function rijNaarInkooporder(r, regels){
+  const lijst = (regels || []).map(x => ({
+    id: x.id, artikelId: x.artikel_id || null, sku: x.sku, naam: x.naam, eenheid: x.eenheid || "",
+    aantal: Number(x.aantal), ontvangen: Number(x.ontvangen), open: Math.max(0, Number(x.aantal) - Number(x.ontvangen)),
+    prijs: x.prijs === null || x.prijs === undefined ? null : Number(x.prijs)
+  }));
+  return {
+    id: r.id, nr: r.nr, status: r.status, leverancierId: r.leverancier_id || null,
+    leverancierNaam: r.leverancier_naam, leverancierEmail: r.leverancier_email || "",
+    datum: r.datum, verwacht: r.verwacht || "", notitie: r.notitie || "",
+    aangemaakt: r.aangemaakt, door: r.door, bestelTijd: r.besteld_tijd || null, ontvangenTijd: r.ontvangen_tijd || null,
+    teLaat: ["besteld", "deels"].includes(r.status) && !!r.verwacht && r.verwacht < vandaag(),
+    regels: lijst,
+    totaal: cent(lijst.reduce((t, x) => t + (x.prijs || 0) * x.aantal, 0))
+  };
+}
+async function inkooporders({ status } = {}){
+  const rijen = status
+    ? db.prepare("SELECT * FROM inkooporders WHERE status = ? ORDER BY aangemaakt DESC").all(tekst(status))
+    : db.prepare("SELECT * FROM inkooporders ORDER BY aangemaakt DESC LIMIT 500").all();
+  const kaart = new Map();
+  if(rijen.length){
+    const ids = rijen.map(r => r.id);
+    for(let i = 0; i < ids.length; i += 500){
+      const deel = ids.slice(i, i + 500);
+      db.prepare(`SELECT * FROM inkoopregels WHERE order_id IN (${deel.map(() => "?").join(",")}) ORDER BY positie`)
+        .all(...deel).forEach(x => { if(!kaart.has(x.order_id)) kaart.set(x.order_id, []); kaart.get(x.order_id).push(x); });
+    }
+  }
+  return rijen.map(r => rijNaarInkooporder(r, kaart.get(r.id)));
+}
+async function inkooporder(id){
+  const r = db.prepare("SELECT * FROM inkooporders WHERE id = ?").get(tekst(id));
+  if(!r) throw new Fout("Deze inkooporder bestaat niet (meer).", 404);
+  return rijNaarInkooporder(r, db.prepare("SELECT * FROM inkoopregels WHERE order_id = ? ORDER BY positie").all(r.id));
+}
+function inkoopRegels(lijst){
+  const regels = Array.isArray(lijst) ? lijst : [];
+  if(!regels.length) throw new Fout("Zet minstens één artikel op de inkooporder.", 400, "regels");
+  if(regels.length > 300) throw new Fout("Een inkooporder kan hoogstens 300 regels hebben.", 400, "regels");
+  return regels.map((r, i) => {
+    const a = db.prepare("SELECT id, sku, naam, eenheid, inkoop FROM artikelen WHERE id = ?").get(tekst(r && r.artikelId));
+    if(!a) throw new Fout(`Het artikel op regel ${i + 1} bestaat niet meer.`, 400, "regels");
+    const aantal = geheelStrikt(r.aantal, "regels", `Het aantal op regel ${i + 1}`);
+    if(aantal <= 0) throw new Fout(`Het aantal op regel ${i + 1} moet groter dan 0 zijn.`, 400, "regels");
+    const prijs = r.prijs === undefined || r.prijs === null || r.prijs === "" ? a.inkoop
+      : getalStrikt(r.prijs, "regels", `De prijs op regel ${i + 1}`, { min: 0, max: 10000000 });
+    return { artikelId: a.id, sku: a.sku, naam: a.naam, eenheid: a.eenheid || "", aantal,
+             prijs: prijs === null || prijs === undefined ? null : Number(prijs) };
+  });
+}
+function schrijfInkoopRegels(orderId, regels){
+  db.prepare("DELETE FROM inkoopregels WHERE order_id = ?").run(orderId);
+  const inR = db.prepare("INSERT INTO inkoopregels(id,order_id,positie,artikel_id,sku,naam,eenheid,aantal,ontvangen,prijs) VALUES(?,?,?,?,?,?,?,?,0,?)");
+  regels.forEach((r, i) => inR.run(uid(), orderId, i + 1, r.artikelId, r.sku, r.naam, r.eenheid, r.aantal, r.prijs));
+}
+function volgendInkoopNr(dag){
+  const jaar = String(dag || vandaag()).slice(0, 4);
+  const sleutel = `inkoopnr.${jaar}`;
+  let n = (Number(meta(sleutel)) || 0) + 1;
+  const bezet = db.prepare("SELECT 1 FROM inkooporders WHERE nr = ?");
+  while(bezet.get(`I${jaar}-${String(n).padStart(4, "0")}`)) n++;
+  zetMeta(sleutel, n);
+  return `I${jaar}-${String(n).padStart(4, "0")}`;
+}
+async function nieuweInkooporder(v, door){
+  const l = await leverancier(v && v.leverancierId);
+  if(!l) throw new Fout("Kies een leverancier.", 400, "leverancier");
+  const regels = inkoopRegels(v.regels);
+  const verwacht = datumStrikt(v.verwacht, "verwacht", "De verwachte leverdatum") ||
+                   (l.levertijd ? plusDagen(vandaag(), l.levertijd) : "");
+  return transactie(async () => {
+    const id = uid(), dag = vandaag();
+    db.prepare(`INSERT INTO inkooporders(id,nr,leverancier_id,leverancier_naam,leverancier_email,status,datum,verwacht,notitie,aangemaakt,door)
+                VALUES(?,?,?,?,?,'concept',?,?,?,?,?)`)
+      .run(id, volgendInkoopNr(dag), l.id, l.naam, l.email || "", dag, verwacht,
+           tekstStrikt(v.notitie, "notitie", "de notitie", 1000, false), nu(), tekst(door) || "—");
+    schrijfInkoopRegels(id, regels);
+    bumpVersie();
+    return await inkooporder(id);
+  });
+}
+async function wijzigInkooporder(id, v){
+  const huidig = await inkooporder(id);
+  if(huidig.status !== "concept") throw new Fout("Een verstuurde inkooporder kan niet meer bewerkt worden.", 409);
+  const regels = inkoopRegels(v.regels);
+  const verwacht = datumStrikt(v.verwacht, "verwacht", "De verwachte leverdatum");
+  return transactie(async () => {
+    db.prepare("UPDATE inkooporders SET verwacht = ?, notitie = ? WHERE id = ?")
+      .run(verwacht || "", tekstStrikt(v.notitie, "notitie", "de notitie", 1000, false), huidig.id);
+    schrijfInkoopRegels(huidig.id, regels);
+    bumpVersie();
+    return await inkooporder(huidig.id);
+  });
+}
+async function verwijderInkooporder(id){
+  const o = await inkooporder(id);
+  if(o.status !== "concept") throw new Fout("Alleen een concept kan weg. Annuleer een verstuurde inkooporder.", 409);
+  return transactie(async () => {
+    db.prepare("DELETE FROM inkoopregels WHERE order_id = ?").run(o.id);
+    db.prepare("DELETE FROM inkooporders WHERE id = ?").run(o.id);
+    bumpVersie();
+    return true;
+  });
+}
+/* Versturen: de order gaat op "besteld" en elk artikel krijgt de
+   Besteld-tag met het bestelde aantal erbij (zo werkt Ontvangen op de
+   bestellijst ook voor deze order). */
+async function bestelInkooporder(id, door){
+  return transactie(async () => {
+    const o = await inkooporder(id);
+    if(o.status !== "concept") throw new Fout("Deze inkooporder is al verstuurd.", 409);
+    for(const r of o.regels){
+      if(!r.artikelId) continue;
+      const a = db.prepare("SELECT besteld_tijd, besteld_aantal FROM artikelen WHERE id = ?").get(r.artikelId);
+      if(!a) continue;
+      const totaal = (a.besteld_tijd ? Number(a.besteld_aantal) || 0 : 0) + r.aantal;
+      db.prepare("UPDATE artikelen SET besteld_tijd = ?, besteld_door = ?, besteld_notitie = ?, besteld_aantal = ? WHERE id = ?")
+        .run(nu(), tekst(door) || "—", `Inkooporder ${o.nr}` + (o.verwacht ? `, verwacht ${o.verwacht}` : ""), totaal, r.artikelId);
+    }
+    db.prepare("UPDATE inkooporders SET status = 'besteld', besteld_tijd = ? WHERE id = ?").run(nu(), o.id);
+    bumpVersie();
+    return await inkooporder(o.id);
+  });
+}
+/* Ontvangen: per regel wat er binnen is. Dat wordt meteen ingeboekt (en
+   haalt zo de Besteld-tag weg of verlaagt hem). */
+async function ontvangInkooporder(id, { regels, notitie } = {}, door){
+  return transactie(async () => {
+    const o = await inkooporder(id);
+    if(!["besteld", "deels"].includes(o.status)) throw new Fout("Deze inkooporder staat niet open voor ontvangst.", 409);
+    const lijst = Array.isArray(regels) ? regels : [];
+    const mutaties = [];
+    for(const x of lijst){
+      const r = o.regels.find(y => y.id === tekst(x.regelId));
+      if(!r) throw new Fout("Een regel hoort niet bij deze inkooporder.", 400, "regels");
+      const n = geheelStrikt(x.aantal, "regels", `Het ontvangen aantal bij "${r.naam}"`);
+      if(!n) continue;
+      if(n < 0) throw new Fout(`Het ontvangen aantal bij "${r.naam}" kan niet negatief zijn.`, 400, "regels");
+      if(r.artikelId){
+        const uit = await boek({ artikelId: r.artikelId, type: "in", aantal: n, door,
+          notitie: `Inkooporder ${o.nr}` + (tekst(notitie).trim() ? ` — ${tekst(notitie).trim()}` : "") });
+        mutaties.push(uit.mutatie);
+      }
+      db.prepare("UPDATE inkoopregels SET ontvangen = ontvangen + ? WHERE id = ?").run(n, r.id);
+    }
+    if(!mutaties.length && !lijst.some(x => geheel(x.aantal) > 0))
+      throw new Fout("Vul in hoeveel er binnen is.", 400, "regels");
+    const nog = db.prepare("SELECT count(*) n FROM inkoopregels WHERE order_id = ? AND ontvangen < aantal").get(o.id).n;
+    db.prepare("UPDATE inkooporders SET status = ?, ontvangen_tijd = CASE WHEN ? = 0 THEN ? ELSE ontvangen_tijd END WHERE id = ?")
+      .run(Number(nog) ? "deels" : "ontvangen", Number(nog), nu(), o.id);
+    bumpVersie();
+    return { inkooporder: await inkooporder(o.id), mutaties };
+  });
+}
+async function annuleerInkooporder(id, door){
+  return transactie(async () => {
+    const o = await inkooporder(id);
+    if(!["besteld", "deels"].includes(o.status)) throw new Fout("Alleen een verstuurde, nog open inkooporder kan geannuleerd worden.", 409);
+    /* Wat er nog openstond gaat van de Besteld-tag af. */
+    for(const r of o.regels){
+      if(!r.artikelId || !r.open) continue;
+      const a = db.prepare("SELECT besteld_tijd, besteld_aantal FROM artikelen WHERE id = ?").get(r.artikelId);
+      if(!a || !a.besteld_tijd) continue;
+      const rest = (Number(a.besteld_aantal) || 0) - r.open;
+      if(rest > 0) db.prepare("UPDATE artikelen SET besteld_aantal = ? WHERE id = ?").run(rest, r.artikelId);
+      else db.prepare("UPDATE artikelen SET besteld_tijd=NULL, besteld_door=NULL, besteld_notitie=NULL, besteld_aantal=0 WHERE id=?").run(r.artikelId);
+    }
+    db.prepare("UPDATE inkooporders SET status = 'geannuleerd', notitie = trim(notitie || ?) WHERE id = ?")
+      .run(` (geannuleerd door ${tekst(door) || "—"})`, o.id);
+    bumpVersie();
+    return await inkooporder(o.id);
+  });
+}
+
+/* ---------------- Meerdere foto's per artikel ---------------- */
+const MAX_EXTRA_FOTOS = 8;
+function extraFotoKaart(artikelId){
+  const kaart = new Map();
+  const rijen = artikelId
+    ? db.prepare("SELECT id, artikel_id, positie FROM extrafotos WHERE artikel_id = ? ORDER BY positie, id").all(artikelId)
+    : db.prepare("SELECT id, artikel_id, positie FROM extrafotos ORDER BY artikel_id, positie, id").all();
+  for(const r of rijen){
+    if(!kaart.has(r.artikel_id)) kaart.set(r.artikel_id, []);
+    kaart.get(r.artikel_id).push({ id: r.id, url: `api/extrafoto/${r.id}` });
+  }
+  return kaart;
+}
+async function voegExtraFotoToe(artikelId, dataUri){
+  return transactie(async () => {
+    const a = db.prepare("SELECT id FROM artikelen WHERE id = ?").get(tekst(artikelId));
+    if(!a) throw new Fout("Dit artikel bestaat niet meer.", 404);
+    const n = db.prepare("SELECT count(*) n FROM extrafotos WHERE artikel_id = ?").get(a.id).n;
+    if(Number(n) >= MAX_EXTRA_FOTOS) throw new Fout(`Hoogstens ${MAX_EXTRA_FOTOS} extra foto's per artikel.`, 400, "foto");
+    const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(tekst(dataUri));
+    if(!m) throw new Fout("De foto kon niet worden gelezen.", 400, "foto");
+    const data = Buffer.from(m[2], "base64");
+    if(data.length > 5 * 1024 * 1024) throw new Fout("Die foto is te groot (max 5 MB).", 400, "foto");
+    const pos = (db.prepare("SELECT max(positie) p FROM extrafotos WHERE artikel_id = ?").get(a.id).p || 0) + 1;
+    db.prepare("INSERT INTO extrafotos(id,artikel_id,positie,mime,data,tijd) VALUES(?,?,?,?,?,?)")
+      .run(uid(), a.id, pos, m[1], new Uint8Array(data), nu());
+    bumpVersie();
+    return await artikel(a.id);
+  });
+}
+async function verwijderExtraFoto(artikelId, fotoId){
+  return transactie(async () => {
+    const c = db.prepare("DELETE FROM extrafotos WHERE id = ? AND artikel_id = ?").run(tekst(fotoId), tekst(artikelId)).changes;
+    if(!c) throw new Fout("Deze foto bestaat niet (meer).", 404);
+    bumpVersie();
+    return await artikel(tekst(artikelId));
+  });
+}
+async function extraFoto(id){
+  const r = db.prepare("SELECT mime, data FROM extrafotos WHERE id = ?").get(tekst(id));
+  return r ? { mime: r.mime, data: Buffer.from(r.data) } : null;
+}
+
+/* ---------------- Betaalherinneringen ---------------- */
+async function markeerHerinnering(id){
+  return transactie(async () => {
+    const d = db.prepare("SELECT * FROM documenten WHERE id = ?").get(tekst(id));
+    if(!d) throw new Fout("Dit document bestaat niet (meer).", 404);
+    if(d.soort !== "factuur" || d.status !== "open") throw new Fout("Alleen een openstaande factuur krijgt een herinnering.", 409);
+    db.prepare("UPDATE documenten SET herinneringen = herinneringen + 1, herinnering_tijd = ?, gewijzigd = ? WHERE id = ?")
+      .run(nu(), nu(), d.id);
+    bumpVersie();
+    return await document_(d.id);
+  });
+}
+
+/* ---------------- Rapporten ----------------
+   Marge per artikel en per klant, bestverkopers en dode voorraad. Omzet is
+   exclusief btw: kassabonnen (retouren tellen negatief mee) plus definitieve
+   facturen en creditnota's. De kostprijs is de inkoopprijs van dat moment
+   (prijshistorie), anders de huidige. */
+async function rapport({ van, tot, dagen } = {}){
+  const vanDag = datumStrikt(van, "van", "De begindatum") || plusDagen(vandaag(), -30);
+  const totDag = datumStrikt(tot, "tot", "De einddatum") || vandaag();
+  if(totDag < vanDag) throw new Fout("De einddatum ligt vóór de begindatum.", 400, "tot");
+  const vanIso = new Date(vanDag + "T00:00:00").toISOString();
+  const totIso = new Date(plusDagen(totDag, 1) + "T00:00:00").toISOString();
+  const prijzen = prijsKaart();
+  const huidig = new Map(db.prepare("SELECT id, sku, naam, inkoop, eenheid FROM artikelen").all().map(a => [a.id, a]));
+
+  const regels = [];
+  for(const r of db.prepare(
+    `SELECT g.artikel_id, g.sku, g.naam, g.aantal, g.regel, v.tijd, v.bedrijf_naam, v.klant
+     FROM verkoopregels g JOIN verkopen v ON v.id = g.verkoop_id
+     WHERE v.tijd >= ? AND v.tijd < ?`).all(vanIso, totIso)){
+    regels.push({ artikelId: r.artikel_id, sku: r.sku, naam: r.naam, aantal: Number(r.aantal),
+                  omzet: Number(r.regel), tijd: r.tijd, klant: r.bedrijf_naam || r.klant || "" });
+  }
+  for(const r of db.prepare(
+    `SELECT r.artikel_id, r.sku, r.omschrijving, r.aantal, r.regel, d.datum, d.bedrijf_naam, d.soort
+     FROM documentregels r JOIN documenten d ON d.id = r.document_id
+     WHERE d.soort IN ('factuur','creditnota') AND d.nr <> '' AND d.datum >= ? AND d.datum <= ?`).all(vanDag, totDag)){
+    const teken = r.soort === "creditnota" ? -1 : 1;
+    regels.push({ artikelId: r.artikel_id, sku: r.sku, naam: r.omschrijving, aantal: teken * Number(r.aantal),
+                  omzet: Number(r.regel), tijd: r.datum + "T12:00:00.000Z", klant: r.bedrijf_naam || "" });
+  }
+  const perArtikel = new Map(), perKlant = new Map();
+  let omzet = 0, kosten = 0;
+  for(const r of regels){
+    const a = r.artikelId ? huidig.get(r.artikelId) : null;
+    const kost = a ? inkoopOp(prijzen, r.artikelId, r.tijd, a.inkoop) * r.aantal : 0;
+    omzet += r.omzet; kosten += kost;
+    const sleutel = r.artikelId || ("los:" + r.naam);
+    const x = perArtikel.get(sleutel) || { artikelId: r.artikelId || null, sku: a ? a.sku : (r.sku || ""),
+      naam: a ? a.naam : r.naam, eenheid: a ? (a.eenheid || "") : "", aantal: 0, omzet: 0, kosten: 0, zonderInkoop: !a || a.inkoop === null };
+    x.aantal += r.aantal; x.omzet += r.omzet; x.kosten += kost;
+    perArtikel.set(sleutel, x);
+    const k = r.klant || "";
+    const y = perKlant.get(k) || { klant: k, omzet: 0, kosten: 0, regels: 0 };
+    y.omzet += r.omzet; y.kosten += kost; y.regels++;
+    perKlant.set(k, y);
+  }
+  const af = x => Object.assign(x, { omzet: cent(x.omzet), kosten: cent(x.kosten), marge: cent(x.omzet - x.kosten),
+    margePct: x.omzet ? Math.round((x.omzet - x.kosten) / x.omzet * 1000) / 10 : null });
+  const artikelenLijst = [...perArtikel.values()].map(af).sort((x, y) => y.marge - x.marge);
+  const klantenLijst = [...perKlant.values()].map(af).sort((x, y) => y.omzet - x.omzet);
+
+  /* Dode voorraad: ligt er, maar is al lang niet meer bewogen. */
+  const d = Math.min(Math.max(geheel(dagen) || 90, 7), 3650);
+  const grens = new Date(Date.now() - d * 86400000).toISOString();
+  const dood = db.prepare(
+    `SELECT a.id, a.sku, a.naam, a.aantal, a.inkoop, a.eenheid, a.aangemaakt,
+            (SELECT max(m.tijd) FROM mutaties m WHERE m.artikel_id = a.id AND m.type <> 'verplaatsing') laatst
+     FROM artikelen a WHERE a.gearchiveerd = 0 AND a.geen_voorraad = 0 AND a.aantal > 0`).all()
+    .filter(r => (r.laatst || r.aangemaakt || "") < grens)
+    .map(r => ({ id: r.id, sku: r.sku, naam: r.naam, aantal: r.aantal, eenheid: r.eenheid || "",
+                 laatst: r.laatst || r.aangemaakt || null,
+                 waarde: r.inkoop === null ? null : cent(Number(r.inkoop) * r.aantal) }))
+    .sort((x, y) => (y.waarde || 0) - (x.waarde || 0));
+
+  return {
+    van: vanDag, tot: totDag, dagen: d,
+    totaal: { omzet: cent(omzet), kosten: cent(kosten), marge: cent(omzet - kosten),
+              margePct: omzet ? Math.round((omzet - kosten) / omzet * 1000) / 10 : null },
+    perArtikel: artikelenLijst,
+    bestverkopers: [...artikelenLijst].filter(x => x.aantal > 0).sort((x, y) => y.aantal - x.aantal).slice(0, 25),
+    perKlant: klantenLijst,
+    dodeVoorraad: dood,
+    dodeWaarde: cent(dood.reduce((t, x) => t + (x.waarde || 0), 0))
+  };
+}
+
 /* Volgnummer per soort en per jaar: F2026-0001, O2026-0001. Een creditnota
    loopt mee in de factuurreeks — zo hoort het in de administratie. */
 function volgendDocNr(soort, dag){
@@ -1947,7 +2679,8 @@ function documentRegels(lijst){
       omschrijving, aantal,
       eenheid: tekstStrikt(r.eenheid !== undefined ? r.eenheid : (a ? a.eenheid : ""), "regels",
                            `de eenheid op regel ${nr}`, 20, false),
-      prijs, korting, btw, regel: regelBedrag(aantal, prijs, korting)
+      prijs, korting, btw, regel: regelBedrag(aantal, prijs, korting),
+      serienummers: serieLijst(r.serienummers)
     };
   });
 }
@@ -1955,10 +2688,11 @@ function documentRegels(lijst){
 function schrijfRegels(docId, regels){
   db.prepare("DELETE FROM documentregels WHERE document_id = ?").run(docId);
   const inR = db.prepare(`INSERT INTO documentregels
-    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
+    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel,serienummers)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   regels.forEach((r, i) => inR.run(uid(), docId, i + 1, r.artikelId, r.sku, r.omschrijving,
-                                   r.aantal, r.eenheid, r.prijs, r.korting, r.btw, r.regel));
+                                   r.aantal, r.eenheid, r.prijs, r.korting, r.btw, r.regel,
+                                   serieLijst(r.serienummers).join("\n")));
   const t = rekenDocument(regels);
   db.prepare("UPDATE documenten SET subtotaal=?, btw=?, totaal=? WHERE id=?")
     .run(t.subtotaal, t.btw, t.totaal, docId);
@@ -2096,6 +2830,13 @@ async function maakDefinitief(id, door){
       throw new Fout("Kies eerst voor wie de factuur is.", 400, "bedrijf");
     const regels = db.prepare("SELECT * FROM documentregels WHERE document_id = ? ORDER BY positie").all(d.id);
     if(!regels.length) throw new Fout("Er staat nog niets op de factuur.", 400, "regels");
+    for(const r of regels){
+      if(!r.artikel_id) continue;
+      const a = db.prepare("SELECT naam, serienummer_verplicht FROM artikelen WHERE id = ?").get(r.artikel_id);
+      if(a && a.serienummer_verplicht && serieLijst(r.serienummers).length !== Number(r.aantal))
+        throw new Fout(`Vul bij "${r.omschrijving}" ${Number(r.aantal) === 1 ? "het serienummer" : r.aantal + " serienummers"} ` +
+                       `in (één per stuk) voordat de factuur definitief wordt.`, 400, "regels");
+    }
 
     /* Het bedrijf opnieuw ophalen: het concept kan dagen hebben gelegen. */
     if(d.bedrijf_id){
@@ -2214,7 +2955,8 @@ async function offerteNaarFactuur(id, { voorraadAfboeken, door } = {}){
     schrijfRegels(nieuw, zonderBtwBijKor(regels.map(r => ({
       artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
       sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
-      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel)
+      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel),
+      serienummers: r.serienummers || ""
     })), kor));
     db.prepare("UPDATE documenten SET status='geaccepteerd', factuur_id=?, gewijzigd=? WHERE id=?")
       .run(nieuw, tijd, o.id);
@@ -2254,7 +2996,8 @@ async function offerteOpnieuw(id, door){
     schrijfRegels(nieuw, zonderBtwBijKor(regels.map(r => ({
       artikelId: r.artikel_id && bestaat.get(r.artikel_id) ? r.artikel_id : null,
       sku: r.sku, omschrijving: r.omschrijving, aantal: Number(r.aantal), eenheid: r.eenheid,
-      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel)
+      prijs: Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw, regel: Number(r.regel),
+      serienummers: r.serienummers || ""
     })), kor).map(r => Object.assign(r, { regel: regelBedrag(r.aantal, r.prijs, r.korting) })));
     bumpVersie();
     return await document_(nieuw);
@@ -2319,7 +3062,7 @@ async function crediteer(id, { door, opmerking } = {}){
       artikelId: r.artikel_id, sku: r.sku, omschrijving: r.omschrijving,
       aantal: Number(r.aantal), eenheid: r.eenheid,
       prijs: -Number(r.prijs), korting: Number(r.korting) || 0, btw: r.btw,
-      regel: cent(-Number(r.regel))
+      regel: cent(-Number(r.regel)), serienummers: r.serienummers || ""
     })));
     db.prepare("UPDATE documenten SET kor=?, werksoort=? WHERE id=?").run(f.kor ? 1 : 0, f.werksoort || "", id2);
     db.prepare("UPDATE documenten SET status='gecrediteerd', gewijzigd=? WHERE id=?").run(tijd, f.id);
@@ -2341,8 +3084,8 @@ function zetDocumentenTerug(lijst, idKaart){
      betaald_tijd,betaald_door,bedrijf_soort,bedrijf_telefoon)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const inR = db.prepare(`INSERT INTO documentregels
-    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
+    (id,document_id,positie,artikel_id,sku,omschrijving,aantal,eenheid,prijs,korting,btw,regel,serienummers)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const nrs = new Set();
   const hoogste = new Map();
   for(const d of (Array.isArray(lijst) ? lijst : [])){
@@ -2371,11 +3114,82 @@ function zetDocumentenTerug(lijst, idKaart){
       const artId = r.artikelId ? (idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId)) : null;
       inR.run(tekst(r.id) || uid(), id, i + 1, artId, tekst(r.sku), tekst(r.omschrijving),
               Number(r.aantal) || 0, tekst(r.eenheid), Number(r.prijs) || 0, Number(r.korting) || 0,
-              btwVan(r.btw), cent(r.regel));
+              btwVan(r.btw), cent(r.regel), serieLos(r.serienummers));
     });
+    db.prepare("UPDATE documenten SET herinneringen=?, herinnering_tijd=? WHERE id=?")
+      .run(geheel(d.herinneringen), tekst(d.herinneringTijd) || null, id);
   }
   for(const [k, n] of hoogste) if((Number(meta(k)) || 0) < n) zetMeta(k, n);
   return nrs.size;
+}
+
+/* Back-up terugzetten, wat er in 1.2.0 bij kwam. Een oudere back-up kent
+   het niet; dan blijft prijshistorie leeg (die begint bij de huidige
+   prijzen) en blijven inkooporders en telrondes staan zoals ze zijn. */
+function serieLos(v){ try{ return serieLijst(v).join("\n"); }catch(e){ return ""; } }
+function zetExtraTerug(p, idKaart){
+  const art = id => idKaart.get(tekst(id)) || null;
+  const inP = db.prepare("INSERT INTO prijshistorie(id,artikel_id,tijd,inkoop,verkoop,door) VALUES(?,?,?,?,?,?)");
+  if(Array.isArray(p.prijshistorie)){
+    for(const r of p.prijshistorie){
+      const a = art(r.artikel_id); if(!a) continue;
+      inP.run(tekst(r.id) || uid(), a, tekst(r.tijd) || nu(), bedrag(r.inkoop), bedrag(r.verkoop), tekst(r.door) || "—");
+    }
+  }else{
+    for(const r of db.prepare("SELECT id, inkoop, verkoop, aangemaakt FROM artikelen").all())
+      inP.run(uid(), r.id, r.aangemaakt || nu(), r.inkoop, r.verkoop, "—");
+  }
+  for(const f of (Array.isArray(p.extrafotos) ? p.extrafotos : [])){
+    const a = art(f.artikelId);
+    const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(tekst(f.data));
+    if(!a || !m) continue;
+    db.prepare("INSERT INTO extrafotos(id,artikel_id,positie,mime,data,tijd) VALUES(?,?,?,?,?,?)")
+      .run(tekst(f.id) || uid(), a, geheel(f.positie), m[1], new Uint8Array(Buffer.from(m[2], "base64")), tekst(f.tijd) || nu());
+  }
+  if(Array.isArray(p.inkooporders)){
+    db.exec("DELETE FROM inkoopregels; DELETE FROM inkooporders;");
+    for(const o of p.inkooporders){
+      if(!o || !o.id) continue;
+      db.prepare(`INSERT INTO inkooporders(id,nr,leverancier_id,leverancier_naam,leverancier_email,status,datum,verwacht,notitie,
+                  aangemaakt,door,besteld_tijd,ontvangen_tijd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(tekst(o.id), tekst(o.nr), tekst(o.leverancierId) || null, tekst(o.leverancierNaam), tekst(o.leverancierEmail),
+             INKOOP_STATUS.includes(o.status) ? o.status : "concept", tekst(o.datum), tekst(o.verwacht), tekst(o.notitie),
+             tekst(o.aangemaakt) || nu(), tekst(o.door) || "—", tekst(o.bestelTijd) || null, tekst(o.ontvangenTijd) || null);
+      (Array.isArray(o.regels) ? o.regels : []).forEach((r, i) =>
+        db.prepare("INSERT INTO inkoopregels(id,order_id,positie,artikel_id,sku,naam,eenheid,aantal,ontvangen,prijs) VALUES(?,?,?,?,?,?,?,?,?,?)")
+          .run(tekst(r.id) || uid(), tekst(o.id), i + 1, art(r.artikelId), tekst(r.sku), tekst(r.naam), tekst(r.eenheid),
+               nietNeg(r.aantal), nietNeg(r.ontvangen), bedrag(r.prijs)));
+      const m = /^I(\d{4})-(\d+)$/.exec(tekst(o.nr));
+      if(m && (Number(meta(`inkoopnr.${m[1]}`)) || 0) < Number(m[2])) zetMeta(`inkoopnr.${m[1]}`, Number(m[2]));
+    }
+  }
+  if(Array.isArray(p.telrondes)){
+    db.exec("DELETE FROM telregels; DELETE FROM telrondes;");
+    let hoogste = 0;
+    for(const r of p.telrondes){
+      if(!r || !r.id) continue;
+      hoogste = Math.max(hoogste, geheel(r.nr));
+      db.prepare(`INSERT INTO telrondes(id,nr,naam,magazijn,stelling,status,aangemaakt,door,afgerond_tijd,afgerond_door)
+                  VALUES(?,?,?,?,?,?,?,?,?,?)`)
+        .run(tekst(r.id), geheel(r.nr), tekst(r.naam), tekst(r.magazijn), tekst(r.stelling),
+             ["open","afgerond","geannuleerd"].includes(r.status) ? r.status : "afgerond",
+             tekst(r.aangemaakt) || nu(), tekst(r.door), tekst(r.afgerond_tijd) || null, tekst(r.afgerond_door) || null);
+    }
+    for(const t of (Array.isArray(p.telregels) ? p.telregels : [])){
+      const a = art(t.artikel_id); if(!a) continue;
+      db.prepare("INSERT INTO telregels(id,telronde_id,artikel_id,verwacht,geteld,door,tijd) VALUES(?,?,?,?,?,?,?)")
+        .run(tekst(t.id) || uid(), tekst(t.telronde_id), a, geheel(t.verwacht),
+             t.geteld === null || t.geteld === undefined ? null : geheel(t.geteld), tekst(t.door), tekst(t.tijd) || null);
+    }
+    if((Number(meta("telnr")) || 0) < hoogste) zetMeta("telnr", hoogste);
+  }
+  if(Array.isArray(p.beheerlog)){
+    for(const r of p.beheerlog){
+      if(!r || !r.id || db.prepare("SELECT 1 FROM beheerlog WHERE id = ?").get(tekst(r.id))) continue;
+      db.prepare("INSERT INTO beheerlog(id,tijd,door,actie,onderwerp,details) VALUES(?,?,?,?,?,?)")
+        .run(tekst(r.id), tekst(r.tijd), tekst(r.door), tekst(r.actie), tekst(r.onderwerp), tekst(r.details));
+    }
+  }
 }
 
 /* ---------------- Gebruikers, pincodes en sessies ----------------
@@ -3038,6 +3852,9 @@ async function zetInst(v){
     lbStelling: tekst(v.lbStelling).trim() || STD_INST.lbStelling,
     lbVak:      tekst(v.lbVak).trim()      || STD_INST.lbVak,
     sessieUren: Number(v.sessieUren) > 0 ? Math.min(Math.floor(Number(v.sessieUren)), 720) : huidig.sessieUren,
+    schermslotMinuten: v.schermslotMinuten === undefined || v.schermslotMinuten === ""
+      ? huidig.schermslotMinuten
+      : Math.min(Math.max(Math.floor(Number(v.schermslotMinuten)) || 0, 0), 240),
     bestelExport: v.bestelExport === undefined ? huidig.bestelExport : !!v.bestelExport,
     bestelExportTijd: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(tekst(v.bestelExportTijd))
       ? tekst(v.bestelExportTijd) : huidig.bestelExportTijd,
@@ -3152,7 +3969,18 @@ async function backupJson({ metFotos = true } = {}){
     documenten: await alleDocumenten(),
     volgnr: Number(meta("volgnr")) || 1,
     verkoopnr: Number(meta("verkoopnr")) || 0,
-    inst: await inst()
+    inst: await inst(),
+    /* Sinds 1.2.0 */
+    prijshistorie: db.prepare("SELECT * FROM prijshistorie").all(),
+    inkooporders: await inkooporders(),
+    telrondes: db.prepare("SELECT * FROM telrondes").all(),
+    telregels: db.prepare("SELECT * FROM telregels").all(),
+    beheerlog: db.prepare("SELECT * FROM beheerlog ORDER BY tijd DESC LIMIT 20000").all(),
+    extrafotos: metFotos
+      ? db.prepare("SELECT id, artikel_id, positie, mime, data, tijd FROM extrafotos").all()
+          .map(r => ({ id: r.id, artikelId: r.artikel_id, positie: r.positie, tijd: r.tijd,
+                       data: `data:${r.mime};base64,${Buffer.from(r.data).toString("base64")}` }))
+      : []
   };
 }
 
@@ -3181,6 +4009,7 @@ async function importeerBackup(p){
        De gebruikerslijst blijft staan: pincodes en rollen zijn geen
        magazijngegevens, en wie ze weggooit sluit iedereen buiten. Namen uit
        de back-up die hier nog niet bestaan komen er hieronder bij. */
+    db.exec("DELETE FROM extrafotos; DELETE FROM prijshistorie;");
     db.exec("DELETE FROM verkopen; DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
     /* Leveranciers blijven staan; artikelen uit de back-up koppelen zichzelf
        er weer aan op naam. */
@@ -3188,8 +4017,8 @@ async function importeerBackup(p){
     const inA = db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
        bestelaantal,verpakking,notitie,inkoop,verkoop,btw,aangemaakt,besteld_tijd,besteld_door,
-       besteld_notitie,gearchiveerd,gearchiveerd_tijd,geen_voorraad,link)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+       besteld_notitie,gearchiveerd,gearchiveerd_tijd,geen_voorraad,link,besteld_aantal)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const gezien = new Set();
     const idKaart = new Map();
@@ -3218,7 +4047,9 @@ async function importeerBackup(p){
               a.gearchiveerd ? 1 : 0,
               a.gearchiveerd ? (tekst(a.gearchiveerdTijd) || nu()) : null,
               a.geenVoorraad ? 1 : 0,
-              w.link);
+              w.link,
+              b ? nietNeg(b.aantal) : 0);
+      if(a.serienummerVerplicht) db.prepare("UPDATE artikelen SET serienummer_verplicht = 1 WHERE id = ?").run(id);
       if(a.foto && /^data:image\//.test(String(a.foto))) zetFoto(id, a.foto);
       n++;
     }
@@ -3305,7 +4136,7 @@ async function importeerBackup(p){
        bedrijf_id,bedrijf_naam,bedrijf_adres,bedrijf_kvk,bedrijf_btw,betaald,betaald_tijd,betaald_door)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const inVR = db.prepare(`INSERT INTO verkoopregels
-      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+      (id,verkoop_id,artikel_id,sku,naam,aantal,eenheid,prijs,btw,regel,serienummers) VALUES(?,?,?,?,?,?,?,?,?,?,?)`);
     const bonLijst = Array.isArray(p.verkopen) ? p.verkopen : [];
     let hoogsteBon = 0;
     for(const v of bonLijst){
@@ -3330,7 +4161,7 @@ async function importeerBackup(p){
         inVR.run(tekst(r.id) || uid(), bonId,
                  idKaart.get(tekst(r.artikelId)) || tekst(r.artikelId) || null,
                  tekst(r.sku), tekst(r.naam), geheel(r.aantal), tekst(r.eenheid),
-                 cent(r.prijs), btwVan(r.btw), cent(r.regel));
+                 cent(r.prijs), btwVan(r.btw), cent(r.regel), serieLos(r.serienummers));
       }
     }
     zetMeta("verkoopnr", Number(p.verkoopnr) > 0 ? Math.floor(Number(p.verkoopnr)) : hoogsteBon);
@@ -3355,6 +4186,7 @@ async function importeerBackup(p){
        staan wat er is, in plaats van de administratie stilletjes leeg te
        maken met een back-up die er nooit van wist. */
     if(Array.isArray(p.documenten)) zetDocumentenTerug(p.documenten, idKaart);
+    zetExtraTerug(p, idKaart);
 
     zetMeta("volgnr", Number(p.volgnr) > 0 ? Math.floor(Number(p.volgnr)) : n + 1);
     if(p.inst && typeof p.inst === "object")
@@ -3385,6 +4217,7 @@ async function importeerRijen(rijen){
         /* Alleen als het bestand een linkkolom heeft; anders blijft de link staan. */
         if(r && r.link !== undefined)
           db.prepare("UPDATE artikelen SET link = ? WHERE id = ?").run(w.link, best.id);
+        logPrijs(best.id, w.inkoop, w.verkoop, "CSV-import");
         bij++;
       }else{
         const id = uid();
@@ -3396,6 +4229,7 @@ async function importeerRijen(rijen){
           .run(id, w.sku, w.naam || w.sku, w.barcode, w.magazijn, w.stelling, w.vak,
                nietNeg(r.aantal), w.min, w.eenheid, lev.naam, lev.id, w.bestelaantal, w.verpakking,
                w.notitie, w.inkoop, w.verkoop, w.btw, nu(), w.link);
+        logPrijs(id, w.inkoop, w.verkoop, "CSV-import");
         zetMeta("volgnr", (Number(meta("volgnr")) || 1) + 1);
         nieuw++;
       }
@@ -3432,6 +4266,8 @@ async function wis(wat){
     }else if(wat === "alles"){
       db.exec("DELETE FROM documentregels; DELETE FROM documenten;");
       db.exec("DELETE FROM meta WHERE sleutel LIKE 'docnr.%'");
+      db.exec("DELETE FROM extrafotos; DELETE FROM prijshistorie; DELETE FROM telregels; DELETE FROM telrondes; " +
+              "DELETE FROM inkoopregels; DELETE FROM inkooporders;");
       db.exec("DELETE FROM verkopen; DELETE FROM fotos; DELETE FROM mutaties; DELETE FROM artikelen;");
       zetMeta("volgnr", 1);
       zetMeta("mutnr", 0);
@@ -3446,6 +4282,12 @@ async function wis(wat){
 }
 
 module.exports = {
+  zoekOveral, boekMeerdere, dashboardGeld,
+  serieLijst, reserveringen, prijsHistorie, logBeheer, logboek, instVerschil,
+  telrondes, telronde, nieuweTelronde, zetTelling, rondTelrondeAf, annuleerTelronde,
+  INKOOP_STATUS, inkooporders, inkooporder, nieuweInkooporder, wijzigInkooporder, verwijderInkooporder,
+  bestelInkooporder, ontvangInkooporder, annuleerInkooporder,
+  voegExtraFotoToe, verwijderExtraFoto, extraFoto, markeerHerinnering, rapport,
   open, sluit, handle, actieveDriver, STD_INST, MUT_VENSTER, BOEK_TYPES, Fout,
   SCHEMA_VERSIE, schemaVersie, migreer, kolommen, kolomErbij, tabelBestaat,
   versie, transactie, uid,

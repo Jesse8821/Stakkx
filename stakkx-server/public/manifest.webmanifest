@@ -1,0 +1,17 @@
+{
+  "name": "Stakkx",
+  "short_name": "Stakkx",
+  "description": "Magazijnbeheer met kassa",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "icons": [
+    { "src": "icoon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icoon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icoon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

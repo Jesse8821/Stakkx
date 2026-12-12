@@ -24,6 +24,7 @@ const bestellijst = require("./bestellijst.js");
 const webhook = require("./webhook.js");
 const chat = require("./chat.js");
 const updater = require("./updater.js");
+const certificaat = require("./certificaat.js");
 
 const MAP      = __dirname;
 const DATA     = process.env.STAKKX_DATA || path.join(MAP, "data");
@@ -137,6 +138,10 @@ function alleenBeheerder(p, m){
   if(p.startsWith("/api/leveranciers") && m === "DELETE") return true;
   /* zelfde voor bedrijven */
   if(p.startsWith("/api/bedrijven") && m === "DELETE") return true;
+  /* Het logboek van beheeracties, en een telronde afronden of annuleren
+     (dat boekt correcties). */
+  if(p === "/api/logboek") return true;
+  if(/^\/api\/telrondes\/[^/]+\/(afronden|annuleren)$/.test(p)) return true;
   return false;
 }
 
@@ -152,7 +157,10 @@ function alleenBeheerder(p, m){
 
 /* Ook wie alleen mag boeken kiest zijn eigen taal: dat verandert niets aan
    de gegevens, alleen aan zijn eigen scherm. */
-const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/pincode", "/api/uitloggen", "/api/taal", "/api/voorkeuren",
+/* Een boeker mag ook tellen bij een telronde en een inkooporder ontvangen:
+   allebei gewoon magazijnwerk. Zie nietVoorBoeker. */
+const BOEKER_MAG_SCHRIJVEN_PATROON = [/^\/api\/telrondes\/[^/]+\/telling$/, /^\/api\/inkooporders\/[^/]+\/ontvangen$/];
+const BOEKER_MAG_SCHRIJVEN = new Set(["/api/boekingen", "/api/boekingen/meerdere", "/api/pincode", "/api/uitloggen", "/api/taal", "/api/voorkeuren",
   "/api/mijn-ai", "/api/mijn-ai/test", "/api/chat", "/api/chat/boeken"]);
 const BOEKER_MAG_NIET_LEZEN = new Set(["/api/waardeverloop", "/api/gebruikers/tellingen"]);
 
@@ -163,8 +171,13 @@ function nietVoorBoeker(p, m){
   if(p.startsWith("/api/verkopen")) return true;
   /* Offertes en facturen idem: daar staan prijzen en klanten in. */
   if(p.startsWith("/api/documenten")) return true;
+  if(p.startsWith("/api/dashboard/geld")) return true;
   if(p.startsWith("/api/backup")) return true;
+  /* Rapporten (marge!) en prijshistorie gaan over geld. */
+  if(p.startsWith("/api/rapporten")) return true;
+  if(/^\/api\/artikelen\/[^/]+\/prijshistorie$/.test(p)) return true;
   if(m === "GET" || m === "HEAD") return false;
+  if(BOEKER_MAG_SCHRIJVEN_PATROON.some(r => r.test(p))) return false;
   return !BOEKER_MAG_SCHRIJVEN.has(p);
 }
 
@@ -393,6 +406,20 @@ async function route(req, res, url){
   const m = req.method;
   const deel = n => decodeURIComponent(p.split("/")[n] || "");
 
+  /* Het CA-certificaat van deze installatie, om op een tablet of telefoon te
+     installeren. Zonder inloggen: op een nieuw apparaat kun je nog niet
+     inloggen zonder eerst een waarschuwing weg te klikken, en dit bestand
+     is openbaar van aard (er zit geen geheime sleutel in). */
+  if(p === "/stakkx-ca.crt" && m === "GET"){
+    let ca = null;
+    try{ ca = fs.readFileSync(path.join(DATA, "https", "ca.crt")); }catch(e){}
+    if(!ca) return stuur(res, 404, { fout: "Er is (nog) geen certificaat: https staat uit." });
+    res.writeHead(200, { "Content-Type": "application/x-x509-ca-cert",
+      "Content-Disposition": 'attachment; filename="stakkx-ca.crt"', "Content-Length": ca.length,
+      "Cache-Control": "no-cache" });
+    return res.end(ca);
+  }
+
   /* --- app zelf: het scherm mag geladen worden, daarin staat het inlogscherm --- */
   if(p === "/" || p === "/index.html") return bestand(res, "Stakkx.html");
   /* De aparte v2 bestaat niet meer: oude snelkoppelingen naar Stakkx-v2.html
@@ -459,7 +486,15 @@ async function route(req, res, url){
   if(alleenBeheerder(p, m) && wie.rol !== "beheerder")
     return stuur(res, 403, { fout: "Hier mag alleen een beheerder bij." });
 
-  if(wie.rol === "boeker" && nietVoorBoeker(p, m))
+  /* Ongedaan maken vanuit de melding na een boeking: dat mag een boeker ook,
+     maar alleen voor zijn eigen boeking van de afgelopen twee minuten. */
+  let eigenVerseBoeking = false;
+  if(wie.rol === "boeker" && m === "POST" && /^\/api\/mutaties\/[^/]+\/terugdraaien$/.test(p)){
+    const mu = await db.mutatie(deel(3));
+    eigenVerseBoeking = !!mu && mu.door === wie.naam && !mu.terugdraaiingVan &&
+      Date.now() - Date.parse(mu.tijd) < 2 * 60 * 1000;
+  }
+  if(wie.rol === "boeker" && !eigenVerseBoeking && nietVoorBoeker(p, m))
     return stuur(res, 403, { fout:
       "Met de rol \"alleen boeken\" kun je hier niet bij. Vraag een beheerder als je meer nodig hebt." });
 
@@ -569,9 +604,25 @@ async function route(req, res, url){
     const artikel = await v1VindArtikel(body.skuOfId);
     if(!artikel) throw new db.Fout("Dit artikel bestaat niet (meer).", 404);
     const wijziging = body.wijziging && typeof body.wijziging === "object" ? body.wijziging : {};
-    const a = await db.wijzigArtikel(artikel.id, Object.assign({}, artikel, wijziging));
+    const a = await db.wijzigArtikel(artikel.id, Object.assign({}, artikel, wijziging), wie.naam + " (AI)");
     await meld();
     return stuur(res, 200, { artikel: a, versie: await db.versie() });
+  }
+
+  /* AI-voorstellen voor offertes en facturen, na bevestiging in het scherm.
+     Niet voor een boeker (deze paden staan niet in BOEKER_MAG_SCHRIJVEN). */
+  if(p === "/api/chat/offerte" && m === "POST"){
+    const b = await lees(req);
+    const d = await db.nieuwDocument({ soort: "offerte", bedrijfId: b.bedrijfId, referentie: b.referentie,
+      opmerking: b.opmerking, regels: Array.isArray(b.regels) ? b.regels : [] }, wie.naam + " (AI)");
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+  if(p === "/api/chat/betaald" && m === "POST"){
+    const b = await lees(req);
+    const d = await db.zetDocumentBetaald(b.documentId, true, wie.naam + " (AI)");
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
   }
 
   /* --- lezen --- */
@@ -584,6 +635,15 @@ async function route(req, res, url){
     }
     return stuur(res, 200, st);
   }
+  /* Beveiligde verbinding: draait https, op welke poort, voor welke namen? */
+  if(p === "/api/https" && m === "GET"){
+    return stuur(res, 200, Object.assign({ aan: httpsStatus.aan, poort: httpsStatus.poort,
+      beveiligd: !!req.socket.encrypted, adres: lanAdres() }, certificaat.info(DATA) || {}));
+  }
+
+  /* Zoekbalk in de zijbalk: klanten, leveranciers, documenten en bonnen. */
+  if(p === "/api/zoek" && m === "GET")
+    return stuur(res, 200, await db.zoekOveral(url.searchParams.get("q"), { alles: db.magPrijzen(wie.rol) }));
   if(p === "/api/versie" && m === "GET")  return stuur(res, 200, { versie: await db.versie(), app: VERSIE });
   if(p === "/api/events" && m === "GET")  return stream(req, res);
 
@@ -665,7 +725,7 @@ async function route(req, res, url){
   }
 
   if(/^\/api\/artikelen\/[^/]+$/.test(p) && m === "PUT"){
-    const a = await db.wijzigArtikel(deel(3), await lees(req));
+    const a = await db.wijzigArtikel(deel(3), await lees(req), wie.naam);
     await meld();
     return stuur(res, 200, { artikel: a, versie: await db.versie() });
   }
@@ -742,6 +802,14 @@ async function route(req, res, url){
     return stuur(res, 200, { artikel: a, versie: await db.versie() });
   }
 
+  /* Meerdere regels tegelijk (een hele pakbon): één transactie. */
+  if(p === "/api/boekingen/meerdere" && m === "POST"){
+    const uit = await db.boekMeerdere(Object.assign(await lees(req), { door: wie.naam }));
+    await meld();
+    for(const b of uit.boekingen) webhook.bijBoeking(b.artikel, b.mutatie).catch(() => {});
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
+  }
+
   if(p === "/api/boekingen" && m === "POST"){
     const uit = await db.boek(Object.assign(await lees(req), { door: wie.naam }));
     await meld();
@@ -767,7 +835,12 @@ async function route(req, res, url){
   }
 
   if(p === "/api/verkopen" && m === "POST"){
-    const uit = await db.nieuweVerkoop(Object.assign(await lees(req), { door: wie.naam }));
+    const v = await lees(req);
+    /* Gereserveerde voorraad toch verkopen mag alleen een beheerder. */
+    const negeren = !!v.reserveringNegeren && wie.rol === "beheerder";
+    const uit = await db.nieuweVerkoop(Object.assign(v, { door: wie.naam, reserveringNegeren: negeren }));
+    if(negeren) db.logBeheer(wie.naam, "reservering", `Bon ${uit.verkoop ? uit.verkoop.nr : ""}`,
+      "Gereserveerde voorraad toch verkocht via de kassa");
     await meld();
     /* Een verkoop kan het laatste stuk van de plank halen; dan hoort de
        melding net zo goed te vertrekken als bij een gewone uitboeking. */
@@ -795,6 +868,13 @@ async function route(req, res, url){
   /* --- offertes en facturen ---
      Beheerder en medewerker; een boeker komt hier niet (zie nietVoorBoeker).
      Wat wel en niet mag met een definitieve factuur bewaakt db.js zelf. */
+  /* Dashboard: omzet, openstaande en te late facturen, bijna verlopen
+     offertes. Een boeker komt hier niet (zie nietVoorBoeker). */
+  if(p === "/api/dashboard/geld" && m === "GET"){
+    const v = url.searchParams;
+    return stuur(res, 200, await db.dashboardGeld({ van: v.get("van"), tot: v.get("tot"), dag: v.get("dag") }));
+  }
+
   if(p === "/api/documenten" && m === "GET"){
     const v = url.searchParams;
     return stuur(res, 200, {
@@ -882,6 +962,122 @@ async function route(req, res, url){
 
   /* Het webhook-adres uitproberen vanuit de instellingen. Het adres uit het
      verzoek wordt gebruikt, zodat je kunt testen voordat je opslaat. */
+  /* ======================= Nieuw in 1.2.0 ======================= */
+
+  /* --- prijshistorie en reserveringen van één artikel --- */
+  if(/^\/api\/artikelen\/[^/]+\/prijshistorie$/.test(p) && m === "GET")
+    return stuur(res, 200, { historie: await db.prijsHistorie(deel(3)) });
+  if(/^\/api\/artikelen\/[^/]+\/reserveringen$/.test(p) && m === "GET")
+    return stuur(res, 200, { reserveringen: await db.reserveringen(deel(3)) });
+
+  /* --- extra foto's --- */
+  if(/^\/api\/artikelen\/[^/]+\/fotos$/.test(p) && m === "POST"){
+    const { foto } = await lees(req);
+    const a = await db.voegExtraFotoToe(deel(3), foto);
+    await meld();
+    return stuur(res, 200, { artikel: a, versie: await db.versie() });
+  }
+  if(/^\/api\/artikelen\/[^/]+\/fotos\/[^/]+$/.test(p) && m === "DELETE"){
+    const a = await db.verwijderExtraFoto(deel(3), deel(5));
+    await meld();
+    return stuur(res, 200, { artikel: a, versie: await db.versie() });
+  }
+  if(p.startsWith("/api/extrafoto/") && m === "GET"){
+    const f = await db.extraFoto(deel(3));
+    if(!f) return stuur(res, 404, { fout: "Geen foto." });
+    res.writeHead(200, { "Content-Type": f.mime, "Content-Length": f.data.length,
+                         "Cache-Control": "private, max-age=31536000, immutable" });
+    return res.end(f.data);
+  }
+
+  /* --- logboek van beheeracties (alleen beheerder) --- */
+  if(p === "/api/logboek" && m === "GET"){
+    const v = url.searchParams;
+    return stuur(res, 200, await db.logboek({ limiet: v.get("limiet"), offset: v.get("offset"), actie: v.get("actie") }));
+  }
+
+  /* --- telrondes --- */
+  if(p === "/api/telrondes" && m === "GET")
+    return stuur(res, 200, { telrondes: await db.telrondes() });
+  if(p === "/api/telrondes" && m === "POST"){
+    const t = await db.nieuweTelronde(await lees(req), wie.naam);
+    await meld();
+    return stuur(res, 200, { telronde: wie.rol === "beheerder" ? t : await db.telronde(t.id), versie: await db.versie() });
+  }
+  if(/^\/api\/telrondes\/[^/]+$/.test(p) && m === "GET")
+    /* Blind tellen: wat er volgens Stakkx zou moeten liggen ziet alleen de beheerder. */
+    return stuur(res, 200, { telronde: await db.telronde(deel(3), { metVerwacht: wie.rol === "beheerder" }) });
+  if(/^\/api\/telrondes\/[^/]+\/telling$/.test(p) && m === "PUT"){
+    const { artikelId, geteld } = await lees(req);
+    await db.zetTelling(deel(3), artikelId, geteld, wie.naam);
+    await meld();
+    return stuur(res, 200, { ok: true, versie: await db.versie() });
+  }
+  if(/^\/api\/telrondes\/[^/]+\/afronden$/.test(p) && m === "POST"){
+    const uit = await db.rondTelrondeAf(deel(3), wie.naam);
+    db.logBeheer(wie.naam, "telronde", `#${uit.telronde.nr} ${uit.telronde.naam}`,
+      `afgerond, ${uit.mutaties.length} correctie${uit.mutaties.length === 1 ? "" : "s"} geboekt`);
+    await meld();
+    return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
+  }
+  if(/^\/api\/telrondes\/[^/]+\/annuleren$/.test(p) && m === "POST"){
+    const t = await db.annuleerTelronde(deel(3), wie.naam);
+    db.logBeheer(wie.naam, "telronde", `#${t.nr} ${t.naam}`, "geannuleerd");
+    await meld();
+    return stuur(res, 200, { telronde: t, versie: await db.versie() });
+  }
+
+  /* --- inkooporders --- */
+  const inkoopVoor = o => db.magPrijzen(wie.rol) ? o
+    : Object.assign({}, o, { totaal: null, regels: o.regels.map(r => Object.assign({}, r, { prijs: null })) });
+  if(p === "/api/inkooporders" && m === "GET")
+    return stuur(res, 200, { inkooporders: (await db.inkooporders({ status: url.searchParams.get("status") })).map(inkoopVoor) });
+  if(p === "/api/inkooporders" && m === "POST"){
+    const o = await db.nieuweInkooporder(await lees(req), wie.naam);
+    await meld();
+    return stuur(res, 200, { inkooporder: o, versie: await db.versie() });
+  }
+  if(/^\/api\/inkooporders\/[^/]+$/.test(p) && m === "GET")
+    return stuur(res, 200, { inkooporder: inkoopVoor(await db.inkooporder(deel(3))) });
+  if(/^\/api\/inkooporders\/[^/]+$/.test(p) && m === "PUT"){
+    const o = await db.wijzigInkooporder(deel(3), await lees(req));
+    await meld();
+    return stuur(res, 200, { inkooporder: o, versie: await db.versie() });
+  }
+  if(/^\/api\/inkooporders\/[^/]+$/.test(p) && m === "DELETE"){
+    await db.verwijderInkooporder(deel(3));
+    await meld();
+    return stuur(res, 200, { ok: true, versie: await db.versie() });
+  }
+  if(/^\/api\/inkooporders\/[^/]+\/bestellen$/.test(p) && m === "POST"){
+    const o = await db.bestelInkooporder(deel(3), wie.naam);
+    await meld();
+    return stuur(res, 200, { inkooporder: o, versie: await db.versie() });
+  }
+  if(/^\/api\/inkooporders\/[^/]+\/ontvangen$/.test(p) && m === "POST"){
+    const uit = await db.ontvangInkooporder(deel(3), await lees(req), wie.naam);
+    await meld();
+    return stuur(res, 200, { inkooporder: inkoopVoor(uit.inkooporder), mutaties: uit.mutaties, versie: await db.versie() });
+  }
+  if(/^\/api\/inkooporders\/[^/]+\/annuleren$/.test(p) && m === "POST"){
+    const o = await db.annuleerInkooporder(deel(3), wie.naam);
+    await meld();
+    return stuur(res, 200, { inkooporder: o, versie: await db.versie() });
+  }
+
+  /* --- betaalherinnering voor een te late factuur --- */
+  if(/^\/api\/documenten\/[^/]+\/herinnering$/.test(p) && m === "POST"){
+    const d = await db.markeerHerinnering(deel(3));
+    await meld();
+    return stuur(res, 200, { document: d, versie: await db.versie() });
+  }
+
+  /* --- rapporten --- */
+  if(p === "/api/rapporten" && m === "GET"){
+    const v = url.searchParams;
+    return stuur(res, 200, await db.rapport({ van: v.get("van"), tot: v.get("tot"), dagen: v.get("dagen") }));
+  }
+
   if(p === "/api/webhook/test" && m === "POST"){
     const { webhook: url } = await lees(req);
     const uit = await webhook.proef(url);
@@ -901,6 +1097,7 @@ async function route(req, res, url){
   if(p === "/api/gebruikers" && m === "POST"){
     const { naam, pincode, rol, zonderPincode } = await lees(req);
     const lijst = await db.voegGebruikerToe(naam, pincode, rol, zonderPincode);
+    db.logBeheer(wie.naam, "gebruiker", naam, `toegevoegd als ${rol || "medewerker"}${zonderPincode ? ", zonder pincode" : ""}`);
     await meld();
     return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
@@ -908,13 +1105,16 @@ async function route(req, res, url){
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "PUT"){
     const { naam } = await lees(req);
     const uit = await db.hernoemGebruiker(deel(3), naam);
+    db.logBeheer(wie.naam, "gebruiker", deel(3), `hernoemd naar ${naam}`);
     await meld();
     return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(/^\/api\/gebruikers\/[^/]+\/rol$/.test(p) && m === "PUT"){
     const { rol } = await lees(req);
+    const voor = (await db.gebruikers()).find(g => g.naam === deel(3));
     const lijst = await db.zetRol(deel(3), rol);
+    db.logBeheer(wie.naam, "rol", deel(3), `${voor ? voor.rol : "?"} → ${rol}`);
     await meld();
     return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
@@ -928,6 +1128,7 @@ async function route(req, res, url){
     let code = null;
     if(pincode){ await db.zetPincode(naam, pincode, { tijdelijk: true }); code = String(pincode); }
     else code = await db.resetPincode(naam);
+    db.logBeheer(wie.naam, "pincode", naam, pincode ? "tijdelijke pincode gezet" : "pincode gereset");
     await meld();
     return stuur(res, 200, { gebruikers: await db.gebruikers(), pincode: code, versie: await db.versie() });
   }
@@ -937,12 +1138,14 @@ async function route(req, res, url){
   if(/^\/api\/gebruikers\/[^/]+\/zonder-pincode$/.test(p) && m === "PUT"){
     const { zonderPincode } = await lees(req);
     const uit = await db.zetZonderPincode(deel(3), zonderPincode);
+    db.logBeheer(wie.naam, "pincode", deel(3), zonderPincode ? "inloggen zonder pincode aangezet" : "inloggen zonder pincode uitgezet");
     await meld();
     return stuur(res, 200, { gebruikers: uit.gebruikers, pincode: uit.pincode, versie: await db.versie() });
   }
 
   if(/^\/api\/gebruikers\/[^/]+$/.test(p) && m === "DELETE"){
     const lijst = await db.verwijderGebruiker(deel(3));
+    db.logBeheer(wie.naam, "gebruiker", deel(3), "verwijderd");
     await meld();
     return stuur(res, 200, { gebruikers: lijst, versie: await db.versie() });
   }
@@ -954,23 +1157,32 @@ async function route(req, res, url){
   if(p === "/api/api-sleutels" && m === "POST"){
     const { naam, schrijven } = await lees(req);
     const uit = await db.nieuweApiSleutel(naam, schrijven, wie.naam);
+    db.logBeheer(wie.naam, "api-sleutel", naam, schrijven ? "aangemaakt (lezen en schrijven)" : "aangemaakt (alleen lezen)");
     /* De ruwe sleutel komt hier één keer mee terug — de app moet hem nu tonen,
        want opnieuw opvragen kan niet meer. */
     return stuur(res, 200, { sleutel: uit.sleutel, record: uit.record, sleutels: await db.apiSleutels() });
   }
 
-  if(/^\/api\/api-sleutels\/[^/]+$/.test(p) && m === "DELETE")
-    return stuur(res, 200, { sleutels: await db.verwijderApiSleutel(deel(3)) });
+  if(/^\/api\/api-sleutels\/[^/]+$/.test(p) && m === "DELETE"){
+    const weg = (await db.apiSleutels()).find(k => k.id === deel(3));
+    const sleutels = await db.verwijderApiSleutel(deel(3));
+    db.logBeheer(wie.naam, "api-sleutel", weg ? weg.naam : deel(3), "ingetrokken");
+    return stuur(res, 200, { sleutels });
+  }
 
   if(p === "/api/volgnr" && m === "POST"){
     const { volgend } = await lees(req);
     const uit = await db.zetVolgendNummer(volgend);
+    db.logBeheer(wie.naam, "instellingen", "artikelnummer", `volgende nummer op ${volgend} gezet`);
     await meld();
     return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
 
   if(p === "/api/inst" && m === "PUT"){
+    const oud = await db.inst();
     const i = await db.zetInst(await lees(req));
+    const verschil = db.instVerschil(oud, i);
+    if(verschil) db.logBeheer(wie.naam, "instellingen", "bedrijfsinstellingen", verschil);
     await meld();
     return stuur(res, 200, { inst: i, versie: await db.versie() });
   }
@@ -979,6 +1191,8 @@ async function route(req, res, url){
     const body = await lees(req);
     backup.maak(DBFILE, DATA, "voor-import");   // eerst de huidige stand veiligstellen
     const uit = await db.importeerBackup(body);
+    db.logBeheer(wie.naam, "database", "back-up teruggezet",
+      `${uit.artikelen} artikelen, ${uit.mutaties} mutaties, ${uit.verkopen} bonnen, ${uit.documenten} documenten`);
     await meld();
     return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
@@ -986,6 +1200,7 @@ async function route(req, res, url){
   if(p === "/api/import/rijen" && m === "POST"){
     const { rijen } = await lees(req);
     const uit = await db.importeerRijen(rijen);
+    db.logBeheer(wie.naam, "database", "CSV geïmporteerd", `${uit.nieuw} nieuw, ${uit.bij} bijgewerkt`);
     await meld();
     return stuur(res, 200, Object.assign(uit, { versie: await db.versie() }));
   }
@@ -994,6 +1209,7 @@ async function route(req, res, url){
     const { wat } = await lees(req);
     backup.maak(DBFILE, DATA, "voor-wissen");
     await db.wis(wat);
+    db.logBeheer(wie.naam, "database", "gewist", String(wat));
     await meld();
     return stuur(res, 200, { ok: true, versie: await db.versie() });
   }
@@ -1025,6 +1241,7 @@ async function route(req, res, url){
     if(!s.magHerstarten)
       throw new db.Fout("Bijwerken kan alleen als Stakkx via start.bat is gestart — die start de server daarna vanzelf opnieuw.", 409);
     if(!s.beschikbaar) throw new db.Fout("Er is geen nieuwere versie beschikbaar. Controleer eerst op updates.", 409);
+    db.logBeheer(wie.naam, "update", `Stakkx ${VERSIE} → ${s.beschikbaar.versie}`, "bijwerken gestart");
     console.log(`\n  ${wie.naam} werkt Stakkx bij van ${VERSIE} naar ${s.beschikbaar.versie}.`);
     upd.installeer().catch(e => console.error("  Bijwerken mislukt: " + e.message));
     return stuur(res, 202, upd.status());
@@ -1034,6 +1251,9 @@ async function route(req, res, url){
 }
 
 /* ---------------- Starten ---------------- */
+
+/* Draait https, en op welke poort? Het instellingenscherm laat het zien. */
+const httpsStatus = { aan: false, poort: 0 };
 
 function lanAdres(){
   const netten = os.networkInterfaces();
@@ -1070,12 +1290,48 @@ async function start(poort, opties){
     log: m => console.log(m)
   });
 
-  const server = http.createServer((req, res) => {
+  const verwerk = (req, res) => {
     const url = new URL(req.url, "http://" + (req.headers.host || "localhost"));
     Promise.resolve()
       .then(() => route(req, res, url))
       .catch(e => { if(!res.headersSent) fout(res, e); else try{ res.end(); }catch(_){} });
-  });
+  };
+  const server = http.createServer(verwerk);
+
+  /* https naast http: de camera-scanner, de installeerbare app en gebruik
+     buiten het eigen netwerk willen een beveiligde verbinding. Het
+     certificaat maakt Stakkx zelf (zie certificaat.js). Bij het starten
+     vanuit start.bat staat het aan; de tests starten zonder. */
+  const httpsAan = o.https !== undefined ? !!o.https
+    : (require.main === module && process.env.STAKKX_HTTPS !== "uit");
+  let beveiligd = null;
+  if(httpsAan){
+    try{
+      const bedrijf = (await db.inst()).bedrijf;
+      const c = certificaat.zorgVoorCertificaat(DATA, { bedrijf });
+      beveiligd = require("node:https").createServer({ key: c.key, cert: c.cert }, verwerk);
+      const httpsPoort = o.httpsPoort !== undefined ? o.httpsPoort
+        : (Number(process.env.HTTPS_PORT) || (poort ? poort + 443 : 0));
+      beveiligd.on("error", e => {
+        console.error(`  https kon niet starten (${e.code || e.message}); Stakkx werkt gewoon verder via http.`);
+        httpsStatus.aan = false;
+      });
+      beveiligd.listen(httpsPoort, "0.0.0.0", () => {
+        httpsStatus.aan = true;
+        httpsStatus.poort = beveiligd.address().port;
+      });
+      /* Elke dag even kijken: nieuw netwerkadres of bijna verlopen? Dan
+         een nieuw servercertificaat, zonder herstart. */
+      setInterval(() => {
+        try{
+          const n = certificaat.zorgVoorCertificaat(DATA, { bedrijf });
+          if(n.vernieuwd) beveiligd.setSecureContext({ key: n.key, cert: n.cert });
+        }catch(e){}
+      }, 86400000).unref();
+    }catch(e){
+      console.error("  https kon niet starten: " + e.message + " — Stakkx werkt gewoon verder via http.");
+    }
+  }
 
   server.on("error", e => {
     if(e.code === "EADDRINUSE"){
@@ -1095,6 +1351,10 @@ async function start(poort, opties){
     console.log("");
     console.log("  Op deze computer :  http://localhost:" + poort);
     console.log("  Voor collega's   :  http://" + ip + ":" + poort);
+    if(beveiligd){
+      const hp = (o.httpsPoort !== undefined ? o.httpsPoort : (Number(process.env.HTTPS_PORT) || poort + 443));
+      console.log("  Beveiligd (https):  https://" + ip + ":" + hp + "   (camera en app)");
+    }
     console.log("");
     console.log("  Gegevens  : " + DBFILE);
     console.log("  Back-ups  : " + path.join(DATA, "backups"));
@@ -1132,6 +1392,7 @@ async function start(poort, opties){
       if(c === updater.HERSTART_CODE) upd.zetDbKopie(kopie);
     }catch(e){}
     for(const res of luisteraars){ try{ res.end(); }catch(e){} }
+    if(beveiligd) try{ beveiligd.close(); }catch(e){}
     server.close(async () => { await db.sluit(); process.exit(c); });
     setTimeout(() => process.exit(c), 1500).unref();
   };

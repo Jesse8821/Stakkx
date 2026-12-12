@@ -24,6 +24,7 @@ Er verschijnt een zwart venster met daarin twee adressen:
 
      Op deze computer :  http://localhost:3000
      Voor collega's   :  http://192.168.1.25:3000        (voorbeeld)
+     Beveiligd (https):  https://192.168.1.25:3443       (camera en app)
 
 Laat dat venster open staan zolang er gewerkt wordt. Sluit je het, dan stopt
 de server en kan niemand meer boeken.
@@ -87,6 +88,16 @@ Scannen met de camera werkt alleen als de browser toegang tot de camera mag
 geven. Browsers doen dat op de computer zelf (localhost) altijd, en op andere
 apparaten alleen via https. Lukt het niet, dan zegt de app dat en kun je de
 code intypen of je USB-scanner gebruiken — die werkt altijd.
+
+Beveiligde verbinding (https, sinds 1.2.0)
+  start.bat zet naast het gewone adres ook een beveiligd adres aan, op poort
+  3443 (andere poort: set HTTPS_PORT=8443). Stakkx maakt daarvoor bij de
+  eerste start zelf een certificaat in data\https. Installeer dat één keer op
+  elk apparaat: Instellingen › "App en verbinding" › "Certificaat downloaden",
+  met de stappen voor Windows, Android, iPad/iPhone en Mac eronder. Daarna
+  werken de camera-scanner en "Stakkx als app" op dat apparaat.
+  Gooi data\https niet weg: een nieuw certificaat moet weer op elk apparaat.
+  Geen https willen: set STAKKX_HTTPS=uit
 
 
 -------------------------------------------------------------------------------
@@ -499,9 +510,10 @@ Poort 3000 is al bezet.
   (of pas start.bat aan)
 
 Kan dit ook over internet, van huis uit?
-  Er zit nu wel een inlog op, maar het verkeer gaat nog onversleuteld over het
-  netwerk (http). Voor gebruik buiten het eigen netwerk hoort daar eerst https
-  bij. Op het eigen bedrijfsnetwerk is het zoals het nu is prima.
+  Via het beveiligde adres (https, poort 3443) gaat het verkeer versleuteld.
+  Zet je Stakkx open naar internet, gebruik dan alleen dat adres, zet poort
+  3000 in de router dicht en stel het schermslot in. Op het eigen
+  bedrijfsnetwerk werkt ook het gewone adres prima.
 
 Hoeveel kan het aan?
   Getest met 2.000 artikelen en 20.000 mutaties: de app opent in ongeveer een

@@ -49,6 +49,7 @@ function systeemPrompt({ bedrijf, rol, taal }){
       "Use the available tools to look up real warehouse data before answering — never guess stock levels, locations or article numbers.",
       "To book stock in or out, correct a count, or move an article, call the boek_voorraad tool as soon as the user asks for it. It never runs automatically: the app always shows the user an explicit confirm/cancel step afterwards, so you don't need to ask for confirmation yourself first.",
       "To change an article's fixed data (SKU, name, barcode, purchase or sale price, VAT rate, minimum stock, reorder quantity, units per package, unit, supplier or note), call the wijzig_artikel tool as soon as the user asks for it — same as booking, this never runs automatically and only fills in the fields that actually need to change. For location or stock quantity, use boek_voorraad instead, since that keeps a proper history.",
+      rol !== "boeker" ? "You can also look up customers, quotes and invoices (zoek_klanten, klant_details, zoek_documenten, document_details). To create a draft quote call maak_offerte, to mark an invoice as paid call zet_factuur_betaald — like booking, these never run automatically; the user confirms them in the app." : "",
       "Answer briefly and concretely, in English."
     ].filter(Boolean).join("\n");
   }
@@ -62,6 +63,7 @@ function systeemPrompt({ bedrijf, rol, taal }){
     "Gebruik de beschikbare tools om echte magazijngegevens op te zoeken voordat je antwoordt — verzin nooit voorraadaantallen, locaties of artikelnummers.",
     "Om voorraad in of uit te boeken, te corrigeren naar een vast aantal, of te verplaatsen, roep je de tool boek_voorraad aan zodra de gebruiker daarom vraagt. Die wordt nooit automatisch uitgevoerd: de app laat de gebruiker dit daarna altijd zelf bevestigen of annuleren, dus hoef jij daar zelf niet nog eens om te vragen.",
     "Om vaste artikelgegevens te wijzigen (SKU, naam, barcode, inkoop- of verkoopprijs, btw-tarief, minimumvoorraad, besteladvies-aantal, aantal per verpakking, eenheid, leverancier of notitie), roep je de tool wijzig_artikel aan zodra de gebruiker daarom vraagt — net als bij boeken wordt dit nooit automatisch uitgevoerd, en vul je alleen de velden in die echt moeten veranderen. Voor de locatie of de voorraadhoeveelheid gebruik je juist boek_voorraad, want dat houdt een nette geschiedenis bij.",
+    rol !== "boeker" ? "Je kunt ook klanten, offertes en facturen opzoeken (zoek_klanten, klant_details, zoek_documenten, document_details). Voor een nieuwe conceptofferte roep je maak_offerte aan, om een factuur op betaald te zetten zet_factuur_betaald — net als bij boeken wordt dat nooit automatisch uitgevoerd; de gebruiker bevestigt het in de app." : "",
     "Antwoord kort en concreet, in het Nederlands."
   ].filter(Boolean).join("\n");
 }
@@ -164,15 +166,84 @@ const TOOLS = [
   }
 ];
 
+/* Sinds 1.2.0: klanten, offertes en facturen. Alleen voor wie prijzen mag
+   zien (de boeker komt sowieso niet in de chat, maar dubbel is veilig). */
+const DOC_TOOLS = [
+  { type: "function", function: {
+    name: "zoek_klanten",
+    description: "Zoek klanten (bedrijven en particulieren) op (een deel van) naam, contactpersoon, e-mail of telefoon. Hoogstens 15 resultaten.",
+    parameters: { type: "object", properties: { zoek: { type: "string", description: "Zoekterm; leeg = de eerste 15." } } } } },
+  { type: "function", function: {
+    name: "klant_details",
+    description: "Gegevens van één klant met zijn recente offertes, facturen en openstaand bedrag.",
+    parameters: { type: "object", properties: { naam_of_id: { type: "string", description: "Klant-id of (een deel van) de naam." } },
+                  required: ["naam_of_id"] } } },
+  { type: "function", function: {
+    name: "zoek_documenten",
+    description: "Zoek offertes, facturen en creditnota's op nummer, klantnaam of referentie, eventueel gefilterd op soort en status. Hoogstens 20 resultaten, nieuwste eerst.",
+    parameters: { type: "object", properties: {
+      zoek: { type: "string", description: "Nummer, klantnaam of referentie (mag leeg)." },
+      soort: { type: "string", enum: ["offerte", "factuur", "creditnota"] },
+      status: { type: "string", description: "bv. concept, verzonden, geaccepteerd, afgewezen, open, betaald, gecrediteerd; 'te_laat' voor facturen over de vervaldatum." } } } } },
+  { type: "function", function: {
+    name: "document_details",
+    description: "Alle gegevens van één offerte of factuur, met de regels.",
+    parameters: { type: "object", properties: { nummer_of_id: { type: "string", description: "Documentnummer (bv. F2026-0012) of id." } },
+                  required: ["nummer_of_id"] } } },
+  { type: "function", function: {
+    name: "maak_offerte",
+    description: "Stelt een nieuwe conceptofferte voor een klant voor. Regels met een SKU of artikel-id gebruiken het artikel uit het magazijn (prijs van het artikel, tenzij je een prijs meegeeft); andere regels zijn losse omschrijvingen met een prijs. Voert nooit meteen iets uit — de gebruiker bevestigt dit in de app.",
+    parameters: { type: "object", properties: {
+      klant: { type: "string", description: "Klant-id of naam (moet bestaan; zoek eerst met zoek_klanten)." },
+      regels: { type: "array", items: { type: "object", properties: {
+        sku_of_id: { type: "string", description: "SKU of artikel-id (leeg voor een losse regel)." },
+        omschrijving: { type: "string", description: "Omschrijving voor een losse regel (of om de artikelnaam te vervangen)." },
+        aantal: { type: "number" },
+        prijs: { type: "number", description: "Prijs per stuk exclusief btw (optioneel bij een artikel)." } },
+        required: ["aantal"] } },
+      referentie: { type: "string" }, opmerking: { type: "string" } },
+      required: ["klant", "regels"] } } },
+  { type: "function", function: {
+    name: "zet_factuur_betaald",
+    description: "Stelt voor een openstaande factuur als betaald te markeren. Voert nooit meteen iets uit — de gebruiker bevestigt dit in de app.",
+    parameters: { type: "object", properties: { nummer: { type: "string", description: "Factuurnummer, bv. F2026-0012." } },
+                  required: ["nummer"] } } }
+];
+
 /* De tool om artikelgegevens (dus ook prijzen) te wijzigen bieden we alleen
    aan wie dat ook via het gewone scherm mag — een boeker kan een artikel
    niet bewerken (server.js blokkeert /api/artikelen/:id daar sowieso al
    voor), dus krijgt zijn AI die tool niet eens aangeboden. */
 function toolsVoor(rol){
-  return db.magPrijzen(rol) ? TOOLS : TOOLS.filter(t => t.function.name !== "wijzig_artikel");
+  return db.magPrijzen(rol) ? TOOLS.concat(DOC_TOOLS) : TOOLS.filter(t => t.function.name !== "wijzig_artikel");
 }
 
-const MUTERENDE_TOOLS = new Set(["boek_voorraad", "wijzig_artikel"]);
+const MUTERENDE_TOOLS = new Set(["boek_voorraad", "wijzig_artikel", "maak_offerte", "zet_factuur_betaald"]);
+
+/* Kort en leesbaar voor de AI. */
+function vertaalDoc(d, metRegels){
+  const uit = { id: d.id, soort: d.soort, nummer: d.nr || "(concept, nog geen nummer)", status: d.status,
+    datum: d.datum, vervaldatum: d.vervaldatum, klant: d.bedrijfNaam, totaalInclBtw: d.totaal,
+    teLaat: !!d.teLaat, referentie: d.referentie || "" };
+  if(d.herinneringen) uit.herinneringenGestuurd = d.herinneringen;
+  if(metRegels) uit.regels = (d.regels || []).map(r => ({ omschrijving: r.omschrijving, sku: r.sku || "",
+    aantal: r.aantal, prijsExclBtw: r.prijs, korting: r.korting || 0, btw: r.btw, bedrag: r.regel,
+    serienummers: r.serienummers && r.serienummers.length ? r.serienummers : undefined }));
+  return uit;
+}
+async function vindKlant(zoek){
+  const z = tekst(zoek).trim().toLowerCase();
+  if(!z) return null;
+  const lijst = await db.bedrijven();
+  return lijst.find(b => b.id === zoek) || lijst.find(b => b.naam.toLowerCase() === z) ||
+         lijst.filter(b => b.naam.toLowerCase().includes(z)).sort((a, b) => a.naam.length - b.naam.length)[0] || null;
+}
+async function vindDocument(zoek){
+  const z = tekst(zoek).trim().toLowerCase();
+  if(!z) return null;
+  const lijst = await db.documenten({ limiet: 5000 });
+  return lijst.find(d => d.id === zoek || (d.nr && d.nr.toLowerCase() === z)) || null;
+}
 
 /* ---------------- Leesbare, beknopte artikelweergave ----------------
    Dezelfde prijs-verberging als zonderPrijzen() in server.js, maar dan voor
@@ -230,6 +301,44 @@ async function voerToolUit(naam, argumenten, wie){
     const zoek = tekst(argumenten && argumenten.zoek).trim();
     const r = await db.zoekMutaties({ zoek, limiet, aflopend: true });
     return { mutaties: r.mutaties, totaalGevonden: r.totaal };
+  }
+
+  /* ---- klanten, offertes en facturen ---- */
+  if(!db.magPrijzen(wie.rol) && ["zoek_klanten","klant_details","zoek_documenten","document_details"].includes(naam))
+    return { fout: "Deze rol mag geen klanten, offertes of facturen inzien." };
+
+  if(naam === "zoek_klanten"){
+    const z = tekst(argumenten && argumenten.zoek).trim().toLowerCase();
+    const lijst = (await db.bedrijven()).filter(b => !z ||
+      [b.naam, b.contactpersoon, b.email, b.telefoon].some(v => tekst(v).toLowerCase().includes(z)));
+    return { klanten: lijst.slice(0, MAX_ZOEKRESULTATEN).map(b => ({ id: b.id, naam: b.naam, soort: b.soort,
+      contactpersoon: b.contactpersoon || "", email: b.email || "", telefoon: b.telefoon || "" })),
+      aantalGevonden: lijst.length };
+  }
+  if(naam === "klant_details"){
+    const b = await vindKlant(argumenten && argumenten.naam_of_id);
+    if(!b) return { fout: "Geen klant gevonden met die naam of dat id." };
+    const docs = await db.documenten({ bedrijfId: b.id, limiet: 30 });
+    const open = docs.filter(d => d.soort === "factuur" && d.status === "open");
+    return { klant: { id: b.id, naam: b.naam, soort: b.soort, contactpersoon: b.contactpersoon || "", email: b.email || "",
+                      telefoon: b.telefoon || "", adres: b.adres || "", kvk: b.kvkNummer || "", btwNummer: b.btwNummer || "" },
+             openstaand: Math.round(open.reduce((t, d) => t + d.totaal, 0) * 100) / 100,
+             documenten: docs.slice(0, 15).map(d => vertaalDoc(d)) };
+  }
+  if(naam === "zoek_documenten"){
+    const z = tekst(argumenten && argumenten.zoek).trim().toLowerCase();
+    const soort = ["offerte", "factuur", "creditnota"].includes(argumenten && argumenten.soort) ? argumenten.soort : "";
+    const status = tekst(argumenten && argumenten.status).trim();
+    const lijst = (await db.documenten({ limiet: 5000 })).filter(d =>
+      (!soort || d.soort === soort) &&
+      (!status || (status === "te_laat" ? d.teLaat : d.status === status)) &&
+      (!z || [d.nr, d.bedrijfNaam, d.referentie].some(v => tekst(v).toLowerCase().includes(z))));
+    return { documenten: lijst.slice(0, 20).map(d => vertaalDoc(d)), aantalGevonden: lijst.length };
+  }
+  if(naam === "document_details"){
+    const d = await vindDocument(argumenten && argumenten.nummer_of_id);
+    if(!d) return { fout: "Geen offerte of factuur gevonden met dat nummer." };
+    return vertaalDoc(d, true);
   }
 
   return { fout: `Onbekende tool "${naam}".` };
@@ -330,6 +439,51 @@ async function chat({ wie, ai, berichten, bedrijf }){
       let a = {};
       try{ a = JSON.parse(voorstelCall.function.arguments || "{}"); }catch(e){}
 
+      /* Offerte voorstellen: we zoeken klant en artikelen nu al op, zodat de
+         gebruiker in de bevestigkaart precies ziet wat er gemaakt wordt. Kan
+         dat niet, dan krijgt de AI de fout terug en mag hij het opnieuw doen. */
+      if(voorstelCall.function.name === "maak_offerte" || voorstelCall.function.name === "zet_factuur_betaald"){
+        let actie = null, fout = null;
+        if(!db.magPrijzen(wie.rol)) fout = "Deze rol mag geen offertes of facturen bewerken.";
+        else if(voorstelCall.function.name === "maak_offerte"){
+          const klant = await vindKlant(a.klant);
+          if(!klant) fout = `Geen klant gevonden voor "${tekst(a.klant)}". Zoek eerst met zoek_klanten of vraag de gebruiker de klant eerst aan te maken.`;
+          else{
+            const regels = [];
+            const arts = await db.artikelen();
+            for(const r of (Array.isArray(a.regels) ? a.regels : [])){
+              const z = tekst(r && r.sku_of_id).trim().toLowerCase();
+              const art = z ? arts.find(x => x.id === r.sku_of_id || x.sku.toLowerCase() === z || (x.barcode && x.barcode.toLowerCase() === z)) : null;
+              if(z && !art){ fout = `Geen artikel met SKU of id "${tekst(r.sku_of_id)}".`; break; }
+              const prijs = r.prijs !== undefined && r.prijs !== null && r.prijs !== "" ? Number(r.prijs)
+                          : art && art.verkoop !== "" && art.verkoop !== null ? Number(art.verkoop) : null;
+              if(prijs === null || !Number.isFinite(prijs)){ fout = `Geef een prijs voor "${tekst(r.omschrijving || (art && art.naam) || "regel")}".`; break; }
+              const aantal = Number(r.aantal);
+              if(!(aantal > 0)){ fout = "Elk aantal moet groter dan 0 zijn."; break; }
+              regels.push({ artikelId: art ? art.id : null, sku: art ? art.sku : "",
+                omschrijving: tekst(r.omschrijving).trim() || (art ? art.naam : ""), aantal, prijs,
+                eenheid: art ? (art.eenheid || "") : "", btw: art ? art.btw : 21 });
+            }
+            if(!fout && !regels.length) fout = "Een offerte heeft minstens één regel nodig.";
+            if(!fout) actie = { soort: "offerte", tool_call_id: voorstelCall.id, skuOfId: klant.naam,
+              bedrijfId: klant.id, klant: klant.naam, regels, referentie: tekst(a.referentie), opmerking: tekst(a.opmerking) };
+          }
+        }else{
+          const d = await vindDocument(a.nummer);
+          if(!d || d.soort !== "factuur") fout = `Geen factuur met nummer "${tekst(a.nummer)}".`;
+          else if(d.status !== "open") fout = `Factuur ${d.nr} staat niet open (status: ${d.status}).`;
+          else actie = { soort: "betaald", tool_call_id: voorstelCall.id, skuOfId: d.nr, documentId: d.id,
+                         klant: d.bedrijfNaam, totaal: d.totaal };
+        }
+        if(fout){
+          lopend = lopend.concat([{ role: "tool", tool_call_id: voorstelCall.id, content: JSON.stringify({ fout }) }]);
+          for(const tc of toolCalls) if(tc.id !== voorstelCall.id)
+            lopend = lopend.concat([{ role: "tool", tool_call_id: tc.id, content: JSON.stringify({ fout: "Niet uitgevoerd." }) }]);
+          continue;
+        }
+        return { type: "actie_voorstel", tekst: antwoord.content || "", actie, berichten: lopend.slice(1) };
+      }
+
       if(voorstelCall.function.name === "wijzig_artikel"){
         const wijziging = {};
         if(a.nieuwe_sku !== undefined)   wijziging.sku = tekst(a.nieuwe_sku);
@@ -387,4 +541,4 @@ async function chat({ wie, ai, berichten, bedrijf }){
   };
 }
 
-module.exports = { chat, testSleutel, vertaalArtikel };
+module.exports = { chat, testSleutel, vertaalArtikel, _intern: { voerToolUit, toolsVoor } };

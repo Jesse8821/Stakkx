@@ -43,6 +43,25 @@ await new Promise(r => s.once("listening", r));
 const URL = "http://127.0.0.1:" + s.address().port + "/";
 
 const browser = await chromium.launch();
+
+/* Automatische artikelnummering is een keuze per browser en staat standaard
+   uit. Deze tests rekenen erop dat hij aan staat, behalve waar een test hem
+   zelf uitzet. Het schermslot staat in de tests uit. */
+{
+  const nieuwContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nieuwContext(...a);
+    await c.addInitScript(() => {
+      try{ if(localStorage.getItem("autoNummeringAan") === null)
+             localStorage.setItem("autoNummeringAan", "true");
+           /* Het schermslot (standaard na 10 minuten) hoort niet midden in
+              een lange testreeks toe te slaan; de schermslottest zet hem zelf aan. */
+           if(localStorage.getItem("stakkxSchermslotUit") === null)
+             localStorage.setItem("stakkxSchermslotUit", "1"); }catch(e){}
+    });
+    return c;
+  };
+}
 const ctx = await browser.newContext();
 const pagina = await ctx.newPage();
 pagina.setDefaultTimeout(8000);
@@ -163,6 +182,9 @@ await test("CSV importeren voegt toe en werkt bij", async () => {
   await pagina.click("#btnProfiel");
   await pagina.click('.inst-btn[data-inst="database"]');
   await pagina.setInputFiles("#fileCsv", bestand);
+  /* eerst kies je welke kolom waarheen gaat; de kolommen zijn al herkend */
+  await pagina.waitForSelector("#ovImportMap.open");
+  await pagina.click("#importMapOk");
   await pagina.waitForFunction(() => db.artikelen.length === 3, null, { timeout: 10000 });
   const doos = await pagina.evaluate(() => db.artikelen.find(a => a.sku === "SF-1001"));
   eis(doos.aantal === 300, "bestaand artikel bijgewerkt naar 300, kreeg " + doos.aantal);

@@ -9,6 +9,11 @@
 <!-- De kleur van de browserbalk op een telefoon/tablet; wordt in
      pasInstellingenToe() bijgewerkt als je van thema of accent wisselt. -->
 <meta name="theme-color" id="metaThema" content="#0f1419">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stakkx">
 <!-- Pictogram voor het tabblad. Als tekening in het bestand zelf, zodat er
      geen los bestand bij hoeft en de app in één map blijft passen. -->
 <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1419'/%3E%3Cpath d='M6 11 16 6l10 5v10l-10 5-10-5Zm0 0 10 5 10-5M16 16v10' fill='none' stroke='%233b9eff' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -178,6 +183,7 @@
   .zk .dot2{width:6px;height:6px;border-radius:50%;flex-shrink:0}
   .zk .dot2.ok{background:var(--ok)} .zk .dot2.low{background:var(--warn)} .zk .dot2.out{background:var(--danger)}
   .zk-leeg{padding:14px 10px;color:var(--text-dim);font-size:13px;text-align:center}
+  .zk-kop{padding:8px 9px 3px;color:var(--text-dim);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
   .zk-hint{padding:7px 9px 4px;color:var(--text-dim);font-size:11px;border-top:1px solid var(--border);margin-top:4px}
   nav{padding:6px 8px 10px;flex:1;overflow-y:auto}
   /* kopje en terugknop in het instellingenmenu */
@@ -304,6 +310,14 @@
     background:linear-gradient(90deg, color-mix(in srgb, var(--stat-kleur) 7%, transparent), transparent);
   }
   .stat.w{--stat-kleur:var(--warn)} .stat.d{--stat-kleur:var(--danger)} .stat.g{--stat-kleur:var(--ok)}
+  button.stat{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+  button.stat:hover{border-color:var(--text-dim)}
+  .dash-lijst{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .dash-lijst h4{font-size:13px;font-weight:600;margin:0 0 6px;color:var(--text-dim)}
+  .dash-rij{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--rij-lijn);font-size:13.5px}
+  .dash-rij:last-child{border-bottom:0}
+  .dash-rij .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dash-rij .bd{font-variant-numeric:tabular-nums;white-space:nowrap}
   .stat .lbl{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;font-weight:650}
   .stat .val{font-size:28px;font-weight:680;margin-top:6px;letter-spacing:-.7px;
     font-variant-numeric:tabular-nums;line-height:1.1}
@@ -428,6 +442,37 @@
     padding:11px 16px;border-radius:var(--radius-s);font-size:13.5px;box-shadow:var(--sch-2);
     animation:slide .2s ease;max-width:340px;
   }
+  .verb-status{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--border);border-radius:10px;font-size:13.5px}
+  .verb-status .lamp{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+  .verb-status.goed .lamp{background:var(--ok)}
+  .verb-stappen details{border:1px solid var(--border);border-radius:9px;padding:9px 12px;margin-bottom:6px;font-size:13.5px}
+  .verb-stappen summary{cursor:pointer;font-weight:560}
+  .verb-stappen ol{margin:8px 0 2px 18px;padding:0;color:var(--text-dim);line-height:1.6}
+  .tel-balk{height:6px;border-radius:4px;background:var(--surface-2);margin-top:8px;overflow:hidden;max-width:420px}
+  .tel-balk span{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .2s}
+  .tel-tabel .tel-verwacht{display:none}
+  .tel-tabel.met-verschil .tel-verwacht{display:table-cell}
+  .tel-tabel input{width:90px;text-align:right}
+  .tel-tabel tr.geteld td{background:color-mix(in srgb, var(--ok) 6%, transparent)}
+  .tel-tabel .verschil-min{color:var(--danger);font-weight:600}
+  .tel-tabel .verschil-plus{color:var(--ok);font-weight:600}
+  .ink-tabel .ink-ontv,.ink-tabel .ink-nu{display:none}
+  .ink-tabel.met-ontvangst .ink-ontv{display:table-cell}
+  .ink-tabel.bij-ontvangen .ink-nu{display:table-cell}
+  .ink-tabel input{width:80px;text-align:right}
+  .rap-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+  .rap-raster .tbl-wrap{max-height:420px;overflow:auto}
+  .min{color:var(--danger)}
+  .st-rij{display:flex;align-items:center;gap:14px;padding:7px 0;border-bottom:1px solid var(--rij-lijn);font-size:13.5px}
+  .st-rij:last-child{border-bottom:0}
+  .st-toets{min-width:150px;color:var(--text-dim);font-size:12px}
+  kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 7px;border:1px solid var(--border);
+    border-bottom-width:2px;border-radius:6px;background:var(--surface-2);font:600 12px/1.4 ui-monospace,monospace;color:var(--text)}
+  .toast.met-actie{display:flex;align-items:center;gap:14px}
+  .toast-actie{margin-left:auto;background:none;border:0;color:var(--accent-tekst, var(--accent));font:inherit;
+    font-weight:600;cursor:pointer;padding:4px 2px;white-space:nowrap}
+  .toast-actie:hover{text-decoration:underline}
+  .toast-actie:disabled{opacity:.5;cursor:default}
   .toast.ok{border-left-color:var(--ok)} .toast.err{border-left-color:var(--danger)} .toast.warn{border-left-color:var(--warn)}
   @keyframes slide{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 
@@ -520,6 +565,18 @@
 
   .modal.detail{max-width:820px}
   .dt-top{display:flex;gap:18px;margin-bottom:18px;flex-wrap:wrap}
+  .dt-fotokolom{flex-shrink:0;width:210px}
+  .dt-fotos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .dt-mini{position:relative;width:46px;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--border);
+    background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-dim)}
+  .dt-mini img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+  .dt-mini button{position:absolute;top:1px;right:1px;width:18px;height:18px;border-radius:50%;border:0;padding:0;
+    background:rgba(0,0,0,.6);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer}
+  .dt-mini:hover button,.dt-mini button:focus-visible{display:flex}
+  .dt-mini.plus{cursor:pointer;border-style:dashed}
+  .dt-mini.plus:hover{color:var(--text)}
+  .dt-prijshist{margin-top:12px;font-size:13px}
+  .dt-prijshist summary{cursor:pointer;color:var(--text-dim)}
   .dt-foto{
     width:210px;height:210px;flex-shrink:0;border-radius:11px;overflow:hidden;
     background:var(--surface-2);border:1px solid var(--border);
@@ -732,7 +789,25 @@ html[data-rol="boeker"] .beheer-alleen{display:none !important}
    in de zijbalk: een kaart met treffers die verschijnt zodra je typt,
    in plaats van een altijd-zichtbare dropdown. ---------- */
 .boek-zoekwrap{position:relative}
-#boekZoekLijst{display:none}
+#boekZoekLijst,.boek-zoeklijst{display:none}
+/* Eén artikel of een hele pakbon: in pakbonmodus is alleen het pakbonvak te zien. */
+#boekKaart #pakbonVak{display:none}
+#boekKaart.pakbon-modus > :not(.boek-modus):not(#pakbonVak){display:none!important}
+#boekKaart.pakbon-modus #pakbonVak{display:block}
+#page-boeken .boek-modus{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin-bottom:16px}
+#page-boeken #pbType{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.pb-tabel{width:100%;border-collapse:collapse;margin:4px 0 14px;font-size:13.5px}
+.pb-tabel td{padding:7px 4px;border-bottom:1px solid var(--rij-lijn);vertical-align:middle}
+.pb-tabel .nm{font-weight:560;overflow-wrap:anywhere}
+.pb-tabel .mt{color:var(--text-dim);font-size:12px}
+.pb-tabel input{width:76px;text-align:right}
+.pb-tabel .weg{background:none;border:0;color:var(--text-dim);cursor:pointer;padding:4px;border-radius:6px}
+.pb-tabel .weg:hover{color:var(--danger)}
+.doc-serie{margin-top:5px;font-size:12px!important;padding:5px 8px!important}
+.doc-serie{margin-top:5px;font-size:12px!important;padding:5px 8px!important}
+.pb-tabel tr.fout td{background:color-mix(in srgb, var(--danger) 10%, transparent)}
+.pb-leeg{color:var(--text-dim);font-size:13px;padding:14px 0;text-align:center;border:1px dashed var(--border);border-radius:9px;margin:4px 0 14px}
+.boek-zoeklijst.open,
 #boekZoekLijst.open{
   display:block;position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:60;
   background:var(--surface-2);border:1px solid var(--border);border-radius:9px;
@@ -1356,6 +1431,9 @@ html[data-menu-inklappen="aan"] .nav-groepkop .nav-pijl{display:block}
 .docblad .d-sommen .tot{border-top:1.5px solid #222;margin-top:3px;padding-top:5px;font-weight:750;font-size:12pt}
 .docblad .d-tekst{margin-top:7mm;white-space:pre-wrap}
 .docblad .d-betaal{margin-top:7mm;padding:3.5mm 4mm;background:#f4f6f8;border-radius:2mm;font-size:9.5pt}
+.docblad .d-betaal.met-qr{display:flex;gap:6mm;align-items:center;justify-content:space-between}
+.docblad .d-qr{flex:none;text-align:center;font-size:7pt;color:#666}
+.docblad .d-qr svg{width:26mm;height:26mm;display:block;background:#fff;padding:1.5mm;border-radius:1mm}
 .docblad .d-voet{margin-top:10mm;padding-top:3mm;border-top:1px solid #ddd;color:#666;font-size:8pt;text-align:center}
 .docblad .d-stempel{position:absolute;top:30mm;left:50%;transform:translateX(-50%) rotate(-10deg);border:2.5px solid currentColor;
   border-radius:2mm;padding:1mm 4mm;font-weight:800;font-size:15pt;letter-spacing:1.5px;opacity:.75;
@@ -1477,6 +1555,7 @@ html[data-menu-inklappen="aan"] .nav-groepkop .nav-pijl{display:block}
     /* Een leeg fotovak van 210 bij 210 duwde alle gegevens van het scherm af.
        Op een telefoon is een lage strook genoeg. */
     .dt-foto{width:100%;height:150px}
+    .dt-fotokolom{width:100%}
     /* twee gegevens naast elkaar in plaats van één; scheelt de helft aan
        scrollen in het artikelscherm */
     .dt-grid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
@@ -1686,7 +1765,7 @@ tbody td{padding:13px 12px}
 .balk{background:var(--surface);border-color:var(--accent)}
 
 /* ---------- Boeken: één duidelijke flow ---------- */
-#boekGrid{grid-template-columns:minmax(0,420px) 1fr!important;gap:20px!important}
+#boekGrid{grid-template-columns:minmax(0,420px) minmax(0,1fr)!important;gap:20px!important}
 /* soort boeking als één schakelaar met vier standen */
 #page-boeken .mut:not(#boekEenheidKeuze){grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
   background:var(--surface-2);padding:3px;border-radius:10px;margin-bottom:18px}
@@ -1822,6 +1901,8 @@ tbody td{padding:13px 12px}
 <symbol id="i-overzicht" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="7" height="7" rx="1.6"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.6"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.6"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.6"/></symbol>
 <symbol id="i-factuur" viewBox="0 0 24 24"><path d="M6.2 3.4h8.2l3.4 3.4v13.8H6.2Z"/><path d="M14.2 3.6v3.4h3.4"/><path d="M14.2 11.4a2.9 2.9 0 1 0 0 5.2M8.8 13.2h4.2M8.8 14.9h3.8"/></symbol>
 <symbol id="i-verzend" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-4-6-6-2Z"/></symbol>
+<symbol id="i-slot" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-telling" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 13l2.5 2.5 4.5-5"/></symbol>
 </defs></svg>
 <div class="app">
   <aside class="sidebar">
@@ -1873,6 +1954,8 @@ tbody td{padding:13px 12px}
           <button class="nav-btn" data-page="boeken"><svg class="ic" aria-hidden="true"><use href="#i-boeken"/></svg><span data-i18n="nav.boeken">Boeken</span></button>
           <button class="nav-btn" data-page="bestellijst"><svg class="ic" aria-hidden="true"><use href="#i-bestellijst"/></svg><span data-i18n="nav.bestellijst">Bestellijst</span><span class="badge" id="navBadge" data-i18n-label="nav.nogTeBestellen" aria-label="artikelen die nog besteld moeten worden"></span></button>
           <button class="nav-btn" data-page="historie"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg><span data-i18n="nav.historie">Historie</span></button>
+          <button class="nav-btn" data-page="inkoop"><svg class="ic" aria-hidden="true"><use href="#i-leveranciers"/></svg><span data-i18n="nav.inkoop">Inkooporders</span><span class="badge" id="navInkoopBadge"></span></button>
+          <button class="nav-btn" data-page="telrondes"><svg class="ic" aria-hidden="true"><use href="#i-telling"/></svg><span data-i18n="nav.telrondes">Telrondes</span></button>
         </div>
       </div>
       <div class="nav-groep-blok prijs-alleen" data-groep="verkoop">
@@ -1887,6 +1970,7 @@ tbody td{padding:13px 12px}
         <div class="nav-groep-inhoud">
           <button class="nav-btn" data-page="offertes"><svg class="ic" aria-hidden="true"><use href="#i-document"/></svg><span data-i18n="nav.offertes">Offertes</span></button>
           <button class="nav-btn" data-page="facturen"><svg class="ic" aria-hidden="true"><use href="#i-factuur"/></svg><span data-i18n="nav.facturen">Facturen</span></button>
+          <button class="nav-btn" data-page="rapporten"><svg class="ic" aria-hidden="true"><use href="#i-overzicht"/></svg><span data-i18n="nav.rapporten">Rapporten</span></button>
         </div>
       </div>
       <div class="nav-groep-blok" data-groep="relaties">
@@ -1907,6 +1991,7 @@ tbody td{padding:13px 12px}
       <button class="nav-btn inst-btn" data-inst="overzicht"><svg class="ic" aria-hidden="true"><use href="#i-overzicht"/></svg><span data-i18n="instellingen.overzicht">Overzicht</span></button>
       <div class="nav-kop" data-kop="jij" data-i18n="instellingen.kopJij">Jij</div>
       <button class="nav-btn inst-btn active" data-inst="account" data-kop="jij"><svg class="ic" aria-hidden="true"><use href="#i-account"/></svg><span data-i18n="instellingen.account">Mijn account</span></button>
+      <button class="nav-btn inst-btn" data-inst="verbinding" data-kop="jij"><svg class="ic" aria-hidden="true"><use href="#i-slot"/></svg><span data-i18n="instellingen.verbinding">App en verbinding</span></button>
       <button class="nav-btn inst-btn" data-inst="weergave" data-kop="jij"><svg class="ic" aria-hidden="true"><use href="#i-personalisatie"/></svg><span data-i18n="instellingen.weergavePagina">Weergave</span></button>
       <div class="nav-kop" data-kop="bedrijf" data-i18n="instellingen.kopBedrijf">Bedrijf</div>
       <button class="nav-btn inst-btn" data-inst="bedrijf" data-kop="bedrijf"><svg class="ic" aria-hidden="true"><use href="#i-doos"/></svg><span data-i18n="instellingen.bedrijfsgegevens">Bedrijfsgegevens</span></button>
@@ -1918,6 +2003,7 @@ tbody td{padding:13px 12px}
       <button class="nav-btn inst-btn" data-inst="meldingen" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-meldingen"/></svg><span data-i18n="instellingen.meldingen">Meldingen</span></button>
       <button class="nav-btn inst-btn" data-inst="api" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-verzend"/></svg><span data-i18n="instellingen.api">API-toegang</span></button>
       <button class="nav-btn inst-btn" data-inst="database" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-backup"/></svg><span data-i18n="instellingen.database">Database</span></button>
+      <button class="nav-btn inst-btn" data-inst="logboek" data-kop="systeem"><svg class="ic" aria-hidden="true"><use href="#i-historie"/></svg><span data-i18n="instellingen.logboek">Logboek</span></button>
     </nav>
     <!-- Onderin: je eigen account (profielknop) en los daarvan het tandwiel
          voor álle instellingen, dat op het overzicht opent. -->
@@ -1952,6 +2038,9 @@ tbody td{padding:13px 12px}
         </div>
       </div>
       <div class="stats" id="dashStats"></div>
+      <!-- Geldkant: alleen voor wie offertes en facturen mag zien. -->
+      <div class="stats dash-geld" id="dashGeld" hidden></div>
+      <div class="card" id="dashGeldLijst" hidden style="margin-bottom:16px"></div>
       <div class="card aandacht" id="cardAandacht" style="margin-bottom:16px">
         <div class="toolbar" style="margin-bottom:12px">
           <strong>
@@ -2064,8 +2153,42 @@ tbody td{padding:13px 12px}
       <div class="page-head">
         <div><h2 data-i18n="boeken.titel">In- en uitboeken</h2><div class="sub" data-i18n="boeken.ondertitel">Registreer ontvangst, uitgifte of een telcorrectie</div></div>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,400px) 1fr;gap:16px" id="boekGrid">
-        <div class="card">
+      <div style="display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:16px" id="boekGrid">
+        <div class="card" id="boekKaart">
+          <div class="mut boek-modus" id="boekModus" role="radiogroup" aria-label="Wat boek je?" data-i18n-label="boeken.modusLabel">
+            <label><input type="radio" name="boekmodus" value="een" checked><span data-i18n="boeken.modusEen">Eén artikel</span></label>
+            <label><input type="radio" name="boekmodus" value="pakbon"><span data-i18n="boeken.modusPakbon">Meerdere tegelijk</span></label>
+          </div>
+          <div id="pakbonVak">
+            <div class="mut" id="pbType">
+              <label><input type="radio" name="pbtype" value="in" checked><span><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> <span data-i18n="boeken.inboeken">Inboeken</span></span></label>
+              <label><input type="radio" name="pbtype" value="uit"><span><svg class="ic-s" aria-hidden="true"><use href="#i-omhoog"/></svg> <span data-i18n="boeken.uitboeken">Uitboeken</span></span></label>
+            </div>
+            <div class="inp">
+              <label for="pbZoek" data-i18n="boeken.pakbonToevoegen">Artikel toevoegen</label>
+              <div class="boek-zoekwrap">
+                <div style="display:flex;gap:8px">
+                  <input class="field" id="pbZoek" type="search" name="stakkx-pakbon-zoeken"
+                         placeholder="Scan of typ naam, SKU of barcode…" data-i18n-plh="boeken.pakbonZoekPlaceholder"
+                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                         data-form-type="other" data-lpignore="true" data-1p-ignore style="flex:1;min-width:0">
+                  <button class="btn" type="button" id="btnScanPakbon" title="Scan een barcode met de camera" data-i18n-titel="boeken.scanTitel"><svg class="ic-s" aria-hidden="true"><use href="#i-scannen"/></svg></button>
+                </div>
+                <div id="pbZoekLijst" class="boek-zoeklijst"></div>
+              </div>
+              <div class="hint" data-i18n="boeken.pakbonHint">Scan alles van de pakbon na elkaar. Twee keer hetzelfde artikel telt op. Pas daarna de aantallen aan en boek alles in één keer.</div>
+            </div>
+            <div id="pbRegels"></div>
+            <div class="inp">
+              <label for="pbNotitie"><span data-i18n="tabel.notitie">Notitie</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+              <input class="field" id="pbNotitie" placeholder="bv. pakbonnummer of leverancier" data-i18n-plh="boeken.pakbonNotitiePlaceholder">
+            </div>
+            <div class="err" id="pbErr"></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" type="button" id="btnPbLeeg" data-i18n="boeken.pakbonLeeg">Lijst leegmaken</button>
+              <button class="btn primary" type="button" id="btnPbBoek" style="flex:1;justify-content:center;padding:11px" disabled>Alles boeken</button>
+            </div>
+          </div>
           <div class="inp" id="boekSnelVak" style="display:none">
             <label data-i18n="boeken.recentGeboekt">Recent geboekt</label>
             <div class="snelrij" id="boekSnel"></div>
@@ -2186,6 +2309,107 @@ tbody td{padding:13px 12px}
     </section>
 
     <!-- ============ HISTORIE ============ -->
+    <!-- ============ TELRONDES ============ -->
+    <section class="page" id="page-telrondes">
+      <div class="page-head">
+        <div><h2 data-i18n="telronde.titel">Telrondes</h2><div class="sub" id="telSub" data-i18n="telronde.ondertitel">Per plek tellen wat er echt ligt; verschillen worden in één keer gecorrigeerd</div></div>
+        <div class="head-actions"><button class="btn primary schrijf-alleen" id="btnNieuweTelronde" data-i18n="telronde.nieuw">+ Nieuwe telronde</button></div>
+      </div>
+      <div id="telOverzicht">
+        <div class="card"><div class="tbl-wrap"><table>
+          <thead><tr><th scope="col">#</th><th scope="col" data-i18n="telronde.naam">Naam</th><th scope="col" data-i18n="telronde.voortgang">Voortgang</th><th scope="col" data-i18n="tabel.status">Status</th><th scope="col" data-i18n="telronde.gestart">Gestart</th></tr></thead>
+          <tbody id="tbodyTel"></tbody></table></div></div>
+      </div>
+      <div id="telDetail" hidden>
+        <div class="toolbar">
+          <button class="btn" id="btnTelTerug"><svg class="ic-s" aria-hidden="true"><use href="#i-terug"/></svg> <span data-i18n="telronde.terug">Alle telrondes</span></button>
+          <input class="field search" id="telZoek" type="search" placeholder="Zoek in deze telronde…" data-i18n-plh="telronde.zoek" autocomplete="off" data-lpignore="true" data-1p-ignore>
+          <label class="vinkje" id="telVerschilVak" hidden><input type="checkbox" id="telToonVerschil"> <span data-i18n="telronde.toonVerschillen">Verschillen tonen</span></label>
+          <label class="vinkje"><input type="checkbox" id="telAlleenOpen"> <span data-i18n="telronde.alleenOpen">Alleen nog niet geteld</span></label>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <div style="flex:1;min-width:220px"><strong id="telNaam"></strong><div class="hint" id="telInfo"></div>
+              <div class="tel-balk"><span id="telBalk"></span></div></div>
+            <div style="display:flex;gap:8px" id="telBeheer">
+              <button class="btn" id="btnTelAnnuleer" data-i18n="telronde.annuleren">Telronde annuleren</button>
+              <button class="btn primary" id="btnTelAfronden" data-i18n="telronde.afronden">Afronden en verschillen boeken</button>
+            </div>
+          </div>
+          <div class="hint" id="telBlindUitleg" style="margin-top:8px" data-i18n="telronde.blindUitleg">Tel wat er echt ligt en vul het aantal in. Wat er volgens Stakkx zou moeten liggen zie je bewust niet: zo wordt er echt geteld.</div>
+        </div>
+        <div class="card"><div class="tbl-wrap"><table class="tel-tabel">
+          <thead><tr><th scope="col" data-i18n="tabel.locatie">Locatie</th><th scope="col">SKU</th><th scope="col" data-i18n="tabel.artikel">Artikel</th>
+            <th scope="col" class="num tel-verwacht" data-i18n="telronde.verwacht">Verwacht</th><th scope="col" class="num" data-i18n="telronde.geteld">Geteld</th>
+            <th scope="col" class="num tel-verwacht" data-i18n="telronde.verschil">Verschil</th></tr></thead>
+          <tbody id="tbodyTelRegels"></tbody></table></div></div>
+      </div>
+    </section>
+
+    <!-- ============ INKOOPORDERS ============ -->
+    <section class="page" id="page-inkoop">
+      <div class="page-head">
+        <div><h2 data-i18n="inkoop.titel">Inkooporders</h2><div class="sub" id="inkSub"></div></div>
+        <div class="head-actions"><button class="btn primary schrijf-alleen" id="btnNieuweInkoop" data-i18n="inkoop.nieuw">+ Nieuwe inkooporder</button></div>
+      </div>
+      <div class="toolbar">
+        <select class="field" id="inkFilter" aria-label="Filter" data-i18n-label="inkoop.filter">
+          <option value="open" data-i18n="inkoop.filterOpen">Open (concept, besteld, deels binnen)</option>
+          <option value="" data-i18n="inkoop.filterAlles">Alle inkooporders</option>
+        </select>
+      </div>
+      <div class="card"><div class="tbl-wrap"><table>
+        <thead><tr><th scope="col" data-i18n="inkoop.nr">Nummer</th><th scope="col" data-i18n="inkoop.leverancier">Leverancier</th><th scope="col" data-i18n="inkoop.datum">Datum</th>
+          <th scope="col" data-i18n="inkoop.verwacht">Verwacht</th><th scope="col" data-i18n="inkoop.regels">Regels</th><th scope="col" data-i18n="tabel.status">Status</th>
+          <th scope="col" class="num prijs-alleen" data-i18n="inkoop.totaal">Totaal</th></tr></thead>
+        <tbody id="tbodyInkoop"></tbody></table></div></div>
+    </section>
+
+    <!-- ============ RAPPORTEN ============ -->
+    <section class="page" id="page-rapporten">
+      <div class="page-head">
+        <div><h2 data-i18n="rapport.titel">Rapporten</h2><div class="sub" id="rapSub" data-i18n="rapport.ondertitel">Marge, bestverkopers en voorraad die stil ligt</div></div>
+      </div>
+      <div class="toolbar">
+        <select class="field" id="rapPeriode" aria-label="Periode" data-i18n-label="rapport.periode">
+          <option value="30" data-i18n="rapport.p30">Laatste 30 dagen</option>
+          <option value="maand" data-i18n="rapport.pMaand">Deze maand</option>
+          <option value="vorigeMaand" data-i18n="rapport.pVorigeMaand">Vorige maand</option>
+          <option value="kwartaal" data-i18n="rapport.pKwartaal">Dit kwartaal</option>
+          <option value="jaar" data-i18n="rapport.pJaar">Dit jaar</option>
+          <option value="eigen" data-i18n="rapport.pEigen">Eigen periode…</option>
+        </select>
+        <input class="field" type="date" id="rapVan" hidden aria-label="Van">
+        <input class="field" type="date" id="rapTot" hidden aria-label="Tot en met">
+        <label class="hint" for="rapDagen" style="margin-left:auto" data-i18n="rapport.dodeNa">Dode voorraad na</label>
+        <select class="field" id="rapDagen" style="width:auto">
+          <option value="30">30</option><option value="60">60</option><option value="90" selected>90</option>
+          <option value="180">180</option><option value="365">365</option>
+        </select><span class="hint" data-i18n="rapport.dagen">dagen</span>
+      </div>
+      <div class="stats" id="rapTotalen"></div>
+      <div class="rap-raster">
+        <div class="card"><div class="toolbar" style="margin-bottom:8px"><strong data-i18n="rapport.margeArtikel">Marge per artikel</strong>
+          <button class="btn sm" data-csv="perArtikel" style="margin-left:auto">CSV</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th scope="col" data-i18n="tabel.artikel">Artikel</th><th scope="col" class="num" data-i18n="tabel.aantal">Aantal</th>
+            <th scope="col" class="num" data-i18n="rapport.omzet">Omzet</th><th scope="col" class="num" data-i18n="rapport.kosten">Inkoop</th><th scope="col" class="num" data-i18n="rapport.marge">Marge</th></tr></thead>
+            <tbody id="rapArtikel"></tbody></table></div></div>
+        <div class="card"><div class="toolbar" style="margin-bottom:8px"><strong data-i18n="rapport.bestverkopers">Bestverkopers</strong>
+          <button class="btn sm" data-csv="bestverkopers" style="margin-left:auto">CSV</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th scope="col">#</th><th scope="col" data-i18n="tabel.artikel">Artikel</th><th scope="col" class="num" data-i18n="rapport.verkocht">Verkocht</th>
+            <th scope="col" class="num" data-i18n="rapport.omzet">Omzet</th></tr></thead><tbody id="rapBest"></tbody></table></div></div>
+        <div class="card"><div class="toolbar" style="margin-bottom:8px"><strong data-i18n="rapport.margeKlant">Marge per klant</strong>
+          <button class="btn sm" data-csv="perKlant" style="margin-left:auto">CSV</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th scope="col" data-i18n="rapport.klant">Klant</th><th scope="col" class="num" data-i18n="rapport.omzet">Omzet</th>
+            <th scope="col" class="num" data-i18n="rapport.marge">Marge</th><th scope="col" class="num">%</th></tr></thead><tbody id="rapKlant"></tbody></table></div></div>
+        <div class="card"><div class="toolbar" style="margin-bottom:8px"><strong data-i18n="rapport.dodeVoorraad">Dode voorraad</strong>
+          <span class="hint" id="rapDoodInfo"></span>
+          <button class="btn sm" data-csv="dodeVoorraad" style="margin-left:auto">CSV</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th scope="col" data-i18n="tabel.artikel">Artikel</th><th scope="col" class="num" data-i18n="tabel.aantal">Aantal</th>
+            <th scope="col" data-i18n="rapport.laatstBewogen">Laatst bewogen</th><th scope="col" class="num" data-i18n="rapport.waarde">Waarde</th></tr></thead><tbody id="rapDood"></tbody></table></div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-historie">
       <div class="page-head">
         <div><h2 data-i18n="historie.titel">Historie</h2><div class="sub" id="histSub"></div></div>
@@ -2480,6 +2704,43 @@ tbody td{padding:13px 12px}
           <button class="btn danger" id="btnAiWissen" data-i18n="chat.wissen">Sleutel verwijderen</button>
         </div>
         <div class="err" id="aiErr" style="margin:-6px 0 4px"></div>
+      </div>
+      <div class="card inst-sectie" data-inst="verbinding" style="margin-bottom:16px">
+        <div class="scheiding" style="max-width:680px"><span data-i18n="verbinding.httpsKop">Beveiligde verbinding (https)</span></div>
+        <div id="verbStatus" class="verb-status" style="max-width:680px"></div>
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:680px;margin:10px 0" data-i18n="verbinding.uitleg">
+          De camera-scanner en de app op een tablet werken alleen via een beveiligde verbinding. Stakkx maakt daarvoor
+          zelf een certificaat. Installeer dat één keer op elk apparaat; daarna kent het apparaat Stakkx en verdwijnt
+          de waarschuwing van de browser.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+          <a class="btn primary" id="verbCaKnop" href="stakkx-ca.crt" download="stakkx-ca.crt"><svg class="ic-s" aria-hidden="true"><use href="#i-omlaag"/></svg> <span data-i18n="verbinding.caDownload">Certificaat downloaden</span></a>
+          <a class="btn" id="verbHttpsKnop" href="#" target="_blank" rel="noopener" hidden><span data-i18n="verbinding.openHttps">Open via https</span></a>
+        </div>
+        <div class="verb-stappen" style="max-width:680px">
+          <details><summary data-i18n="verbinding.stapWindowsKop">Windows-pc</summary>
+            <ol><li data-i18n="verbinding.stapWindows1">Open het gedownloade bestand stakkx-ca.crt en kies Certificaat installeren.</li>
+              <li data-i18n="verbinding.stapWindows2">Kies Lokale computer, dan Alle certificaten in het onderstaande archief opslaan, en kies Vertrouwde basiscertificeringsinstanties.</li>
+              <li data-i18n="verbinding.stapWindows3">Rond af en start de browser opnieuw.</li></ol></details>
+          <details><summary data-i18n="verbinding.stapAndroidKop">Android-tablet of -telefoon</summary>
+            <ol><li data-i18n="verbinding.stapAndroid1">Download het certificaat op het apparaat zelf.</li>
+              <li data-i18n="verbinding.stapAndroid2">Ga naar Instellingen › Beveiliging › Meer › Versleuteling en inloggegevens › Certificaat installeren › CA-certificaat.</li>
+              <li data-i18n="verbinding.stapAndroid3">Kies stakkx-ca.crt. Open Stakkx daarna via het https-adres hierboven.</li></ol></details>
+          <details><summary data-i18n="verbinding.stapIosKop">iPad of iPhone</summary>
+            <ol><li data-i18n="verbinding.stapIos1">Open deze pagina in Safari en download het certificaat. Kies Sta toe.</li>
+              <li data-i18n="verbinding.stapIos2">Ga naar Instellingen › Profiel gedownload en installeer het.</li>
+              <li data-i18n="verbinding.stapIos3">Zet het aan bij Instellingen › Algemeen › Info › Certificaatvertrouwen.</li></ol></details>
+          <details><summary data-i18n="verbinding.stapMacKop">Mac</summary>
+            <ol><li data-i18n="verbinding.stapMac1">Open stakkx-ca.crt; het komt in Sleutelhangertoegang.</li>
+              <li data-i18n="verbinding.stapMac2">Dubbelklik erop, open Vertrouw en kies Altijd vertrouwen.</li></ol></details>
+        </div>
+        <div class="hint" id="verbVingerafdruk" style="max-width:680px;margin-top:10px;overflow-wrap:anywhere"></div>
+
+        <div class="scheiding" style="max-width:680px;margin-top:20px"><span data-i18n="verbinding.appKop">Stakkx als app</span></div>
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:680px;margin:0 0 10px" data-i18n="verbinding.appUitleg">
+          Zet Stakkx als app op het beginscherm van een tablet of op het bureaublad: een eigen pictogram en een volledig scherm, zonder adresbalk.
+        </p>
+        <div id="verbApp" style="max-width:680px"></div>
       </div>
       <div class="card inst-sectie" data-inst="weergave" style="margin-bottom:16px">
         <div class="inp" style="max-width:640px;margin-bottom:6px">
@@ -2908,7 +3169,22 @@ tbody td{padding:13px 12px}
             </select>
             <div class="hint" data-i18n="instellingen.autoUitloggenHint">Zonder handelingen. Daarna moet de pincode opnieuw ingetoetst worden.</div>
           </div>
+          <div class="inp">
+            <label for="setSchermslot" data-i18n="instellingen.schermslot">Scherm vergrendelen na</label>
+            <select class="field" id="setSchermslot">
+              <option value="0" data-i18n="instellingen.schermslotUit">Nooit</option>
+              <option value="2">2 min</option>
+              <option value="5">5 min</option>
+              <option value="10">10 min</option>
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="60">60 min</option>
+            </select>
+            <div class="hint" data-i18n="instellingen.schermslotHint">Niemand raakt het scherm aan? Dan gaat het terug naar het pincodescherm, met een minuut waarschuwing vooraf. Handig op een gedeeld magazijnscherm.</div>
+          </div>
         </div>
+        <label class="vinkje" style="max-width:640px;margin-top:4px"><input type="checkbox" id="setSchermslotApparaat">
+          <span data-i18n="instellingen.schermslotApparaat">Op dit apparaat nooit vergrendelen (bijvoorbeeld de pc op kantoor)</span></label>
 
       </div>
       <div class="card inst-sectie" data-inst="meldingen" style="margin-bottom:16px">
@@ -3014,6 +3290,31 @@ tbody td{padding:13px 12px}
         <div class="err" id="apiErr" style="margin:-6px 0 12px"></div>
         <div id="apiLijst"></div>
       </div>
+      <div class="card inst-sectie" data-inst="logboek" style="margin-bottom:16px">
+        <p style="color:var(--text-dim);font-size:13.5px;max-width:680px;margin:0 0 12px" data-i18n="logboek.uitleg">
+          Wie heeft wat veranderd aan gebruikers, rollen, pincodes, prijzen, instellingen en de database? Dit logboek is alleen te lezen; niemand kan er iets uit weghalen.
+        </p>
+        <div class="toolbar">
+          <select class="field" id="logFilter" aria-label="Soort" style="width:auto">
+            <option value="" data-i18n="logboek.alles">Alles</option>
+            <option value="gebruiker" data-i18n="logboek.a_gebruiker">Gebruikers</option>
+            <option value="rol" data-i18n="logboek.a_rol">Rollen</option>
+            <option value="pincode" data-i18n="logboek.a_pincode">Pincodes</option>
+            <option value="prijs" data-i18n="logboek.a_prijs">Prijzen</option>
+            <option value="instellingen" data-i18n="logboek.a_instellingen">Instellingen</option>
+            <option value="database" data-i18n="logboek.a_database">Database</option>
+            <option value="api-sleutel" data-i18n="logboek.a_api-sleutel">API-sleutels</option>
+            <option value="telronde" data-i18n="logboek.a_telronde">Telrondes</option>
+            <option value="reservering" data-i18n="logboek.a_reservering">Reserveringen</option>
+            <option value="update" data-i18n="logboek.a_update">Updates</option>
+          </select>
+          <span class="hint" id="logInfo"></span>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th scope="col" data-i18n="tabel.wanneer">Wanneer</th><th scope="col" data-i18n="tabel.door">Door</th>
+          <th scope="col" data-i18n="logboek.actie">Actie</th><th scope="col" data-i18n="logboek.onderwerp">Waarover</th><th scope="col" data-i18n="logboek.details">Wat</th></tr></thead>
+          <tbody id="tbodyLog"></tbody></table></div>
+        <button class="btn" id="btnLogMeer" hidden style="margin-top:10px" data-i18n="logboek.meer">Meer laden</button>
+      </div>
       <div class="card inst-sectie" data-inst="database">
         <div class="scheiding"><span data-i18n="instSecties.database.backupKop">Back-up en herstel</span></div>
         <p style="color:var(--text-dim);font-size:13.5px;margin-bottom:12px" data-i18n-html="instellingen.backupUitleg">
@@ -3105,6 +3406,10 @@ tbody td{padding:13px 12px}
       <div class="hint" id="artGeenVoorraadHint" style="margin:0 0 10px;display:none" data-i18n="artikel.geenVoorraadHint">
         Dit artikel is altijd te verkopen, wordt nooit afgeboekt en komt niet op de bestellijst.
       </div>
+      <label class="vinkje prijs-alleen" style="margin:0 0 10px">
+        <input type="checkbox" id="artSerie">
+        <span data-i18n="artikel.serienummerVerplicht">Serienummer per stuk vastleggen bij verkoop (garantie)</span>
+      </label>
       <div class="grid3">
         <div class="inp">
           <label data-i18n="tabel.aantal">Aantal</label>
@@ -3287,6 +3592,11 @@ tbody td{padding:13px 12px}
       <input type="hidden" id="btId">
       <div id="btPreview"></div>
       <div class="inp">
+        <label for="btAantal" data-i18n="bestellijst.aantalBesteld">Aantal besteld</label>
+        <input class="field" id="btAantal" type="number" min="0" step="1" inputmode="numeric">
+        <div class="hint" data-i18n="bestellijst.aantalBesteldHint">Bij inboeken gaat dit eraf. Is alles binnen, dan verdwijnt de tag vanzelf.</div>
+      </div>
+      <div class="inp">
         <label><span data-i18n="tabel.notitie">Notitie</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
         <input class="field" id="btNotitie" placeholder="bv. ordernummer of verwachte leverdatum" data-i18n-plh="bestellijst.notitiePlaceholder">
         <div class="hint" data-i18n="bestellijst.notitieHint">Zichtbaar voor iedereen die de bestellijst bekijkt.</div>
@@ -3295,6 +3605,98 @@ tbody td{padding:13px 12px}
     <div class="modal-foot">
       <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
       <button class="btn primary" id="btOk" data-i18n="bestellijst.markeerAlsBesteld">Markeer als besteld</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ NIEUWE TELRONDE ============ -->
+<div class="overlay" id="ovTelNieuw">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head"><h3 data-i18n="telronde.nieuwTitel">Nieuwe telronde</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body">
+      <div class="grid2">
+        <div class="inp"><label for="tnMag" id="tnMagLbl">Magazijn</label><select class="field" id="tnMag"></select></div>
+        <div class="inp"><label for="tnStel" id="tnStelLbl">Stelling</label><select class="field" id="tnStel"></select></div>
+      </div>
+      <div class="inp"><label for="tnNaam"><span data-i18n="telronde.naam">Naam</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+        <input class="field" id="tnNaam" maxlength="80" placeholder="bv. Kwartaaltelling" data-i18n-plh="telronde.naamPlaceholder"></div>
+      <div class="hint" id="tnInfo"></div>
+      <div class="err" id="tnErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="tnOk" data-i18n="telronde.starten">Telronde starten</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INKOOPORDER ============ -->
+<div class="overlay" id="ovInkoop">
+  <div class="modal" style="max-width:820px">
+    <div class="modal-head"><h3 id="inkTitel">Inkooporder</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="inkId">
+      <div class="grid2">
+        <div class="inp"><label for="inkLev" data-i18n="inkoop.leverancier">Leverancier</label><select class="field" id="inkLev"></select></div>
+        <div class="inp"><label for="inkVerwacht" data-i18n="inkoop.verwachteLevering">Verwachte levering</label><input class="field" type="date" id="inkVerwacht"></div>
+      </div>
+      <div id="inkStatusRegel" class="hint" style="margin:-4px 0 10px"></div>
+      <div class="inp" id="inkZoekVak">
+        <label for="inkZoek" data-i18n="inkoop.artikelToevoegen">Artikel toevoegen</label>
+        <div class="boek-zoekwrap">
+          <input class="field" id="inkZoek" type="search" placeholder="Naam, SKU of barcode…" data-i18n-plh="boeken.zoekPlaceholder" autocomplete="off" data-lpignore="true" data-1p-ignore>
+          <div id="inkZoekLijst" class="boek-zoeklijst"></div>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table class="pb-tabel ink-tabel"><thead><tr><th scope="col" data-i18n="tabel.artikel">Artikel</th>
+        <th scope="col" class="num" data-i18n="inkoop.besteld">Besteld</th><th scope="col" class="num ink-ontv" data-i18n="inkoop.ontvangen">Binnen</th>
+        <th scope="col" class="num ink-nu" data-i18n="inkoop.nuBinnen">Nu binnen</th><th scope="col" class="num prijs-alleen" data-i18n="inkoop.prijs">Prijs</th><th scope="col"></th></tr></thead>
+        <tbody id="inkRegels"></tbody></table></div>
+      <div class="inp" style="margin-top:10px"><label for="inkNotitie"><span data-i18n="tabel.notitie">Notitie</span> <span style="font-weight:400" data-i18n="algemeen.optioneel">(optioneel)</span></label>
+        <input class="field" id="inkNotitie" maxlength="1000"></div>
+      <div class="err" id="inkErr"></div>
+    </div>
+    <div class="modal-foot" id="inkKnoppen"></div>
+  </div>
+</div>
+
+<!-- ============ SERIENUMMERS BIJ AFREKENEN ============ -->
+<div class="overlay" id="ovSerie">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3 data-i18n="serie.titel">Serienummers</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-top:0" data-i18n="serie.uitleg">Deze artikelen hebben een serienummer per stuk nodig (voor de garantie). Scan of typ ze, één per regel.</p>
+      <div id="serieVakken"></div>
+      <div class="err" id="serieErr"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close data-i18n="algemeen.annuleren">Annuleren</button>
+      <button class="btn primary" id="serieOk" data-i18n="serie.verder">Verder met afrekenen</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SCHERMSLOT: WAARSCHUWING ============ -->
+<div class="overlay" id="ovSchermslot">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-head"><h3 data-i18n="schermslot.titel">Ben je er nog?</h3></div>
+    <div class="modal-body">
+      <p id="slotTekst" style="font-size:14px;margin:0"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="slotNu" data-i18n="schermslot.nuVergrendelen">Nu vergrendelen</button>
+      <button class="btn primary" id="slotBlijf" data-i18n="schermslot.blijf">Ik ben er nog</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SNELTOETSEN ============ -->
+<div class="overlay" id="ovSneltoetsen">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head"><h3 data-i18n="sneltoetsen.titel">Sneltoetsen</h3><button class="x" data-close aria-label="Venster sluiten" data-i18n-label="algemeen.vensterSluiten"><svg class="ic" aria-hidden="true"><use href="#i-kruis"/></svg></button></div>
+    <div class="modal-body">
+      <div id="sneltoetsLijst"></div>
+      <div class="hint" style="margin-top:12px" data-i18n="sneltoetsen.uitleg">Letters werken alleen als je niet in een invulveld staat.</div>
     </div>
   </div>
 </div>
@@ -3874,7 +4276,7 @@ tbody td{padding:13px 12px}
    ===================================================================== */
 
 /* Versie van het programma; staat bij Instellingen > Mijn account. */
-const STAKKX_VERSIE = "1.1.0";
+const STAKKX_VERSIE = "1.2.0";
 
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -3924,6 +4326,7 @@ const STD_INST = {
   lbStelling: "Stelling",
   lbVak: "Vak",
   sessieUren: 8,
+  schermslotMinuten: 10,
   bestelExport: false,
   bestelExportTijd: "07:30",
   webhook: "",
@@ -4632,15 +5035,38 @@ function marge(a){
   return { bedrag: v - i, procent: ((v - i) / i) * 100 };
 }
 
-function toast(tekst, soort, ms){
+/* actie = { tekst, doe }: een knop in de melding, bijvoorbeeld
+   "Ongedaan maken". Zolang de muis erop staat, blijft de melding staan. */
+function toast(tekst, soort, ms, actie){
   const el = document.createElement("div");
   el.className = "toast " + (soort||"");
-  el.textContent = tekst;
-  $("#toasts").appendChild(el);
-  setTimeout(() => {
+  const t = document.createElement("span");
+  t.textContent = tekst;
+  el.appendChild(t);
+  let weg = null;
+  const verdwijn = () => {
     el.style.transition = "opacity .25s"; el.style.opacity = "0";
     setTimeout(() => el.remove(), 250);
-  }, ms || 3000);
+  };
+  const plan = () => { clearTimeout(weg); weg = setTimeout(verdwijn, ms || 3000); };
+  if(actie){
+    el.classList.add("met-actie");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-actie";
+    b.textContent = actie.tekst;
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      clearTimeout(weg);
+      try{ await actie.doe(); }finally{ verdwijn(); }
+    });
+    el.appendChild(b);
+    el.addEventListener("mouseenter", () => clearTimeout(weg));
+    el.addEventListener("mouseleave", plan);
+  }
+  $("#toasts").appendChild(el);
+  plan();
+  return el;
 }
 function download(naam, inhoud, mime){
   const blob = new Blob([inhoud], {type: mime || "text/plain;charset=utf-8"});
@@ -4688,6 +5114,7 @@ const INST_SECTIES = {
   overzicht:   "overzicht",
   account:     "account",
   weergave:    "weergave",
+  verbinding:  "verbinding",
   bedrijf:     "bedrijf",
   gebruikers:  "gebruikers",
   kassabon:    "kassabon",
@@ -4695,7 +5122,8 @@ const INST_SECTIES = {
   artikelen:   "artikelen",
   meldingen:   "meldingen",
   api:         "api",
-  database:    "database"
+  database:    "database",
+  logboek:     "logboek"
 };
 /* Oude namen die nog ergens onthouden of gelinkt kunnen zijn. Klanten en
    leveranciers zijn geen instellingen meer maar een eigen pagina. */
@@ -4703,16 +5131,16 @@ const INST_OUDE_NAMEN = { personalisatie: "weergave" };
 const INST_NAAR_PAGINA = { leveranciers: "leveranciers", bedrijven: "klanten" };
 /* De drie kopjes in het instellingenmenu en op het overzicht, in volgorde. */
 const INST_KOPPEN = [
-  ["jij",     ["account", "weergave"]],
+  ["jij",     ["account", "weergave", "verbinding"]],
   ["bedrijf", ["bedrijf", "gebruikers", "kassabon", "documenten", "artikelen"]],
-  ["systeem", ["meldingen", "api", "database"]]
+  ["systeem", ["meldingen", "api", "database", "logboek"]]
 ];
 let instSectie = "account";
 let vorigePagina = "dashboard";   // waar kwam je vandaan voordat je Instellingen opende
 
 /* Pagina's die over geld gaan: wie alleen mag boeken, komt er niet. De
    server weigert die adressen sowieso. */
-const KASSA_PAGINAS = ["kassa", "verkopen", "offertes", "facturen", "klanten"];
+const KASSA_PAGINAS = ["kassa", "verkopen", "offertes", "facturen", "klanten", "rapporten"];
 /* Offertes en facturen zijn twee menu-items, maar één pagina in de HTML
    die per soort een andere lijst laat zien. Klanten en leveranciers net zo:
    één pagina Relaties met twee tabbladen. */
@@ -4773,6 +5201,9 @@ function ga(pagina, zeker){
               $("#docZoek").value = ""; tekenDocumenten(); haalDocumenten(); }
   if(RELATIE_PAGINAS[pagina])  toonRelatieTab(RELATIE_PAGINAS[pagina]);
   if(pagina === "chat")        chatOpen();
+  if(pagina === "telrondes"){ telInBeeld = null; $("#telDetail").hidden = true; $("#telOverzicht").hidden = false; haalTelrondes(); }
+  if(pagina === "inkoop")      haalInkoop();
+  if(pagina === "rapporten")   haalRapport();
   document.body.classList.toggle("page-instellingen-open", bijInst);
   if(!bijInst){ $("#btnProfiel").classList.remove("actief"); $("#btnInstellingen").classList.remove("actief"); }
   if(bijInst){ if(!alleenBoeken()) haalTellingen(); tekenGebruikers(); tekenWisSub();
@@ -4800,6 +5231,8 @@ function toonInstSectie(naam){
   $("#btnProfiel").classList.toggle("actief", naam === "account");
   $("#btnInstellingen").classList.toggle("actief", naam !== "account");
   if(naam === "overzicht") tekenInstOverzicht();
+  if(naam === "verbinding") tekenVerbinding();
+  if(naam === "logboek") haalLogboek(false);
   window.scrollTo(0,0);
 }
 
@@ -4884,9 +5317,9 @@ $$("[data-goto]").forEach(b => b.addEventListener("click", () => {
    staat en — als er iets aandacht vraagt — een oranje regel. Alleen de
    pagina's die jij met je rol mag zien. */
 const INST_ICOON = {
-  account: "account", weergave: "personalisatie", bedrijf: "doos", gebruikers: "gebruikers",
+  account: "account", weergave: "personalisatie", verbinding: "slot", bedrijf: "doos", gebruikers: "gebruikers",
   kassabon: "bon", documenten: "document", artikelen: "etiket",
-  meldingen: "meldingen", api: "verzend", database: "backup"
+  meldingen: "meldingen", api: "verzend", database: "backup", logboek: "historie"
 };
 let laatsteBackup = null, backupOpgehaald = 0;
 function haalLaatsteBackup(){
@@ -4912,6 +5345,9 @@ function instStatus(naam){
     status = [vertaal(taalNu === "en" ? "instOverzicht.taalEn" : "instOverzicht.taalNl"),
               vertaal(themaNu() === "licht" ? "instellingen.licht" : "instellingen.donker"),
               vertaal(v.menuInklappen ? "instOverzicht.menuInklapbaar" : "instOverzicht.menuVast")].join(" · ");
+  }else if(naam === "verbinding"){
+    status = vertaal(location.protocol === "https:" ? "verbinding.statusBeveiligd" : "verbinding.statusOnbeveiligd") +
+      (appModus() ? " · " + vertaal("verbinding.statusApp") : "");
   }else if(naam === "bedrijf"){
     status = i.bedrijf || STD_INST.bedrijf;
     const mist = [];
@@ -4942,6 +5378,8 @@ function instStatus(naam){
       vertaal(String(i.webhook || "").trim() ? "instOverzicht.webhookAan" : "instOverzicht.webhookUit");
   }else if(naam === "api"){
     status = vertaalAantal("instOverzicht.nSleutels", apiSleutels.length);
+  }else if(naam === "logboek"){
+    status = vertaal("logboek.status");
   }else if(naam === "database"){
     status = vertaal("instOverzicht.dbStatus", {
       artikelen: vertaalAantal("bulk.artikelen", db.artikelen.length), versie: db.schemaversie || "—" });
@@ -5027,19 +5465,60 @@ function zkZoek(q){
     .map(r => r.a);
 }
 
-function tekenZk(){
+/* De treffers zijn een lijst van { soort, ... }: eerst de artikelen (die
+   kent het scherm al), daaronder wat de server vindt in klanten,
+   leveranciers, offertes/facturen en bonnen. */
+let zkServer = { q: "", r: null }, zkServerTimer = null, zkServerNr = 0;
+
+function zkVraagServer(q){
+  clearTimeout(zkServerTimer);
+  if(q.length < 2){ zkServer = { q, r: null }; return; }
+  if(zkServer.q === q && zkServer.r) return;
+  const nr = ++zkServerNr;
+  zkServerTimer = setTimeout(async () => {
+    try{
+      const r = await api("api/zoek?q=" + encodeURIComponent(q));
+      if(nr !== zkServerNr) return;              // er is intussen verder getypt
+      zkServer = { q, r };
+      if($("#navZoek").value.trim() === q) tekenZk(true);
+    }catch(e){}
+  }, 180);
+}
+
+function zkKopRegel(sleutel){ return `<div class="zk-kop">${esc(vertaal(sleutel))}</div>`; }
+
+function tekenZk(vanServer){
   const box = $("#navZoekLijst");
   const q = $("#navZoek").value.trim();
   if(!q){ box.classList.remove("open"); box.innerHTML = ""; zkTreffers = []; zkSel = -1; return; }
-  zkTreffers = zkZoek(q);
+  if(!vanServer) zkVraagServer(q);
+  const r = zkServer.q === q ? zkServer.r : null;
+
+  const lijst = zkZoek(q).map(a => ({ soort: "artikel", a }));
+  const extra = r ? [
+    ...r.klanten.map(k => ({ soort: "klant", k })),
+    ...r.leveranciers.map(l => ({ soort: "leverancier", l })),
+    ...r.documenten.map(d => ({ soort: "document", d })),
+    ...r.bonnen.map(v => ({ soort: "bon", v }))
+  ] : [];
+  zkTreffers = lijst.concat(extra);
+
   if(!zkTreffers.length){
-    box.innerHTML = `<div class="zk-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: q }))}</div>`;
+    box.innerHTML = `<div class="zk-leeg">${esc(vertaal(q.length >= 2 && !r ? "zoeken.bezig" : "zoeken.nietsGevondenVoor", { term: q }))}</div>`;
     box.classList.add("open");
     zkSel = -1;
     return;
   }
-  box.innerHTML = zkTreffers.map((a,i) => `
-    <button class="zk${i===zkSel?" sel":""}" data-i="${i}">
+  if(zkSel >= zkTreffers.length) zkSel = -1;
+
+  let vorige = "";
+  box.innerHTML = zkTreffers.map((t, i) => {
+    const kop = t.soort !== vorige && (lijst.length && extra.length || t.soort !== "artikel")
+      ? zkKopRegel("zoeken.groep_" + t.soort) : "";
+    vorige = t.soort;
+    const cls = `zk${i===zkSel?" sel":""}`;
+    if(t.soort === "artikel"){ const a = t.a; return kop + `
+    <button class="${cls}" data-i="${i}">
       <div class="nm">${esc(a.naam)}</div>
       <div class="mt">
         <span class="dot2 ${status(a)}"></span>
@@ -5048,7 +5527,26 @@ function tekenZk(){
         <span>·</span><span>${a.aantal} ${esc(a.eenheid||"")}</span>
         ${a.gearchiveerd ? `<span class="pill archief">${esc(vertaal("voorraad.gearchiveerd"))}</span>` : ""}
       </div>
-    </button>`).join("");
+    </button>`; }
+    if(t.soort === "klant" || t.soort === "leverancier"){
+      const x = t.k || t.l;
+      const meta = [x.contact, x.email, x.telefoon].filter(Boolean).join(" · ");
+      return kop + `<button class="${cls}" data-i="${i}"><div class="nm">${esc(x.naam)}</div>
+        <div class="mt"><span>${esc(meta || vertaal("zoeken.groep_" + t.soort))}</span></div></button>`;
+    }
+    if(t.soort === "document"){ const d = t.d; return kop + `
+    <button class="${cls}" data-i="${i}">
+      <div class="nm">${esc(vertaal("documenten.soort_" + d.soort))} <span class="mono">${esc(d.nr || vertaal("documenten.status_concept"))}</span></div>
+      <div class="mt"><span>${esc(d.klant || "—")}</span><span>·</span><span>${euro(d.totaal)}</span>
+        <span>·</span><span>${esc(vertaal("documenten.status_" + d.status, null, d.status))}</span></div>
+    </button>`; }
+    const v = t.v; return kop + `
+    <button class="${cls}" data-i="${i}">
+      <div class="nm">${esc(vertaal("kassa.bonNr", { nr: v.nr }))}</div>
+      <div class="mt"><span>${datum(v.tijd)}</span><span>·</span><span>${euro(v.totaal)}</span>${
+        v.klant || v.bedrijfNaam ? `<span>·</span><span>${esc(v.bedrijfNaam || v.klant)}</span>` : ""}</div>
+    </button>`;
+  }).join("");
   box.insertAdjacentHTML("beforeend",
     `<div class="zk-hint">${esc(vertaal("zoeken.hint"))}</div>`);
   box.classList.add("open");
@@ -5056,11 +5554,18 @@ function tekenZk(){
     b.addEventListener("click", () => zkKies(Number(b.dataset.i))));
 }
 
-function zkKies(i){
-  const a = zkTreffers[i];
-  if(!a) return;
+async function zkKies(i){
+  const t = zkTreffers[i];
+  if(!t) return;
   zkSluit();
-  openDetail(a.id);
+  if(t.soort === "artikel") return openDetail(t.a.id);
+  if(t.soort === "klant") return openBedrijf(t.k.id);
+  if(t.soort === "leverancier") return openLeverancier(t.l.id);
+  if(t.soort === "bon") return toonBon(t.v);
+  if(t.soort === "document"){
+    if(!docLijst.some(x => x.id === t.d.id)) await haalDocumenten();
+    openDocMetId(t.d.id);
+  }
 }
 function zkSluit(){
   $("#navZoek").value = "";
@@ -5203,8 +5708,748 @@ document.addEventListener("keydown", e => {
   }else if(e.key === "/" && !inVeld && !document.querySelector(".overlay.open")){
     e.preventDefault();
     $("#navZoek").focus();
+  }else if(!inVeld && !el.isContentEditable && !e.ctrlKey && !e.metaKey && !e.altKey){
+    /* Losse letters als sneltoets, alleen als je niet aan het typen bent. */
+    const open = document.querySelector(".overlay.open");
+    if(e.key === "?"){
+      e.preventDefault();
+      if(open && open.id === "ovSneltoetsen") sluit("#ovSneltoetsen"); else if(!open) openSneltoetsen();
+      return;
+    }
+    if(open) return;
+    /* Een handscanner "typt" een hele code in een paar milliseconden. Dat
+       mag geen sneltoets worden: pas als er even niets meer komt, voeren we
+       de letter uit. Komt er snel nog een toets achteraan, dan vervalt hij. */
+    const nu = Date.now();
+    const snel = nu - laatsteToets < 60;
+    laatsteToets = nu;
+    clearTimeout(sneltoetsWacht);
+    if(snel) return;
+    const k = e.key.toLowerCase();
+    const acties = {
+      n: alleenBoeken() ? null : () => { ga("voorraad"); openArtikel(null); },
+      b: () => { ga("boeken"); zetBoekModus("een"); focusStraks("#boekZoek"); },
+      m: () => { ga("boeken"); zetBoekModus("pakbon"); },
+      d: () => ga("dashboard"),
+      v: () => ga("voorraad"),
+      h: () => ga("historie")
+    };
+    if(acties[k]){
+      e.preventDefault();
+      sneltoetsWacht = setTimeout(() => {
+        if(!document.querySelector(".overlay.open")) acties[k]();
+      }, 80);
+    }
+  }else{
+    laatsteToets = Date.now();
   }
 });
+let laatsteToets = 0, sneltoetsWacht = null;
+
+/* ---------------- Schermslot ----------------
+   Een gedeeld scherm in het magazijn: raakt niemand het een tijd aan, dan
+   gaat het terug naar het pincodescherm. Een minuut vooraf verschijnt een
+   waarschuwing. De beheerder kiest hoe lang (Instellingen › Gebruikers) en
+   kan het per apparaat uitzetten, bijvoorbeeld voor de pc op kantoor. */
+let slotLaatst = Date.now(), slotGewaarschuwd = false;
+function schermslotUitHier(){ try{ return localStorage.getItem("stakkxSchermslotUit") === "1"; }catch(e){ return false; } }
+function schermslotMs(){
+  if(!ikBenHet || schermslotUitHier()) return 0;
+  const m = Number(db.inst && db.inst.schermslotMinuten);
+  return (Number.isFinite(m) ? m : STD_INST.schermslotMinuten) * 60000;
+}
+function slotActiviteit(){
+  slotLaatst = Date.now();
+  if(slotGewaarschuwd){ slotGewaarschuwd = false; sluit("#ovSchermslot"); }
+}
+["pointerdown","keydown","wheel","touchstart"].forEach(t =>
+  document.addEventListener(t, e => {
+    /* De knoppen in de waarschuwing zelf regelen het al. */
+    if(e.target && e.target.closest && e.target.closest("#ovSchermslot")) return;
+    slotActiviteit();
+  }, { capture: true, passive: true }));
+let slotBeweeg = 0;
+document.addEventListener("pointermove", () => {
+  const nu = Date.now();
+  if(nu - slotBeweeg > 5000){ slotBeweeg = nu; if(!slotGewaarschuwd) slotLaatst = nu; }
+}, { passive: true });
+
+async function vergrendel(){
+  slotGewaarschuwd = false;
+  sluit("#ovSchermslot");
+  $$(".overlay.open").forEach(o => o.classList.remove("open"));
+  try{ await api("api/uitloggen", { method:"POST" }); }catch(e){}
+  ikBenHet = null;
+  try{ toonInlog(await api("api/start"), vertaal("schermslot.vergrendeld")); }
+  catch(e){ location.reload(); }
+}
+setInterval(() => {
+  const ms = schermslotMs();
+  if(!ms) return;
+  const stil = Date.now() - slotLaatst;
+  if(stil >= ms) return vergrendel();
+  const over = Math.ceil((ms - stil) / 1000);
+  if(stil >= ms - 60000){
+    $("#slotTekst").textContent = vertaal("schermslot.tekst", { seconden: over });
+    if(!slotGewaarschuwd){ slotGewaarschuwd = true; open_("#ovSchermslot"); focusStraks("#slotBlijf"); }
+  }
+}, 1000);
+$("#slotBlijf").addEventListener("click", slotActiviteit);
+$("#slotNu").addEventListener("click", vergrendel);
+$("#setSchermslotApparaat").addEventListener("change", e => {
+  try{
+    if(e.target.checked) localStorage.setItem("stakkxSchermslotUit", "1");
+    else localStorage.removeItem("stakkxSchermslotUit");
+  }catch(x){}
+  toast(vertaal(e.target.checked ? "schermslot.apparaatUit" : "schermslot.apparaatAan"), "ok");
+});
+
+/* =====================================================================
+   Telrondes (inventarisatie)
+   Blind tellen: wie telt ziet niet wat er zou moeten liggen. De beheerder
+   kan de verschillen tonen en rondt af; dan worden alle verschillen in één
+   keer als correctie geboekt (op de server, zie rondTelrondeAf).
+   ===================================================================== */
+let telLijst = [], telInBeeld = null, telBezig = false;
+
+async function haalTelrondes(){
+  if(telBezig) return;
+  telBezig = true;
+  try{
+    const r = await api("api/telrondes");
+    telLijst = r.telrondes || [];
+    tekenTelrondes();
+    if(telInBeeld) await openTelronde(telInBeeld.id, true);
+  }catch(e){ meldFout(e); }
+  finally{ telBezig = false; }
+}
+function telStatusPill(t){
+  const k = t.status === "open" ? "info" : t.status === "afgerond" ? "ok" : "archief";
+  return `<span class="pill ${k}">${esc(vertaal("telronde.status_" + t.status))}</span>`;
+}
+function tekenTelrondes(){
+  $("#tbodyTel").innerHTML = telLijst.length ? telLijst.map(t => `
+    <tr class="klikbaar" data-tel="${esc(t.id)}" tabindex="0" role="button">
+      <td class="mono">#${t.nr}</td>
+      <td><div style="font-weight:560">${esc(t.naam)}</div>
+        <div class="hint">${esc([t.magazijn, t.stelling].filter(Boolean).join("-") || vertaal("telronde.heleMagazijn"))}</div></td>
+      <td>${esc(vertaal("telronde.vanDe", { geteld: t.aantalGeteld, totaal: t.aantalRegels }))}</td>
+      <td>${telStatusPill(t)}</td>
+      <td style="color:var(--text-dim)">${datum(t.aangemaakt)} · ${esc(t.door)}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="5"><div class="empty">${ico("telling","ic-groot")}${esc(vertaal("telronde.nogGeen"))}</div></td></tr>`;
+  rijenKlikbaarData("#tbodyTel", "tel", openTelronde);
+}
+function rijenKlikbaarData(sel, attr, fn){
+  $$(sel + " tr[data-" + attr + "]").forEach(tr => {
+    tr.addEventListener("click", () => fn(tr.dataset[attr]));
+    tr.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fn(tr.dataset[attr]); } });
+  });
+}
+async function openTelronde(id, stil){
+  try{
+    const r = await api("api/telrondes/" + encodeURIComponent(id));
+    telInBeeld = r.telronde;
+  }catch(e){ if(!stil) meldFout(e); return; }
+  $("#telOverzicht").hidden = true;
+  $("#telDetail").hidden = false;
+  tekenTelronde();
+}
+function tekenTelronde(){
+  const t = telInBeeld;
+  if(!t) return;
+  const open = t.status === "open";
+  const kanVerschil = beheerder() && t.regels.length && t.regels[0].verwacht !== undefined;
+  $("#telVerschilVak").hidden = !kanVerschil;
+  const toon = kanVerschil && ($("#telToonVerschil").checked || !open);
+  $(".tel-tabel").classList.toggle("met-verschil", toon);
+  $("#telBlindUitleg").hidden = !open || toon;
+  $("#telBeheer").hidden = !(beheerder() && open);
+  const geteld = t.regels.filter(r => r.geteld !== null).length;
+  $("#telNaam").textContent = `#${t.nr} · ${t.naam}`;
+  $("#telInfo").textContent = vertaal("telronde.vanDe", { geteld, totaal: t.regels.length }) + " · " +
+    vertaal("telronde.status_" + t.status) + (t.afgerondTijd ? " · " + datum(t.afgerondTijd) + " (" + (t.afgerondDoor || "") + ")" : "");
+  $("#telBalk").style.width = (t.regels.length ? Math.round(geteld / t.regels.length * 100) : 0) + "%";
+  const q = $("#telZoek").value.trim().toLowerCase();
+  const alleenOpen = $("#telAlleenOpen").checked;
+  const lijst = t.regels.filter(r => (!q || [r.sku, r.naam, r.locatie].some(v => String(v||"").toLowerCase().includes(q))) &&
+                                     (!alleenOpen || r.geteld === null));
+  $("#tbodyTelRegels").innerHTML = lijst.length ? lijst.map(r => {
+    const v = r.verschil;
+    return `<tr class="${r.geteld !== null ? "geteld" : ""}" data-art="${esc(r.artikelId)}">
+      <td><span class="loc">${esc(r.locatie)}</span></td>
+      <td class="mono sku">${esc(r.sku)}</td>
+      <td>${esc(r.naam)}${r.door ? `<div class="hint">${esc(vertaal("telronde.getelDoor", { naam: r.door }))}</div>` : ""}</td>
+      <td class="num tel-verwacht">${r.verwacht === undefined ? "" : r.verwacht}</td>
+      <td class="num">${open
+        ? `<input class="field tel-in" type="number" min="0" step="1" inputmode="numeric" value="${r.geteld === null ? "" : r.geteld}"
+             aria-label="${esc(vertaal("telronde.geteldVoor", { naam: r.naam }))}">`
+        : (r.geteld === null ? "—" : r.geteld)} <span class="hint">${esc(r.eenheid || "")}</span></td>
+      <td class="num tel-verwacht ${v < 0 ? "verschil-min" : v > 0 ? "verschil-plus" : ""}">${v === null || v === undefined ? "" : (v > 0 ? "+" : "") + v}</td>
+    </tr>`; }).join("")
+    : `<tr><td colspan="6"><div class="empty">${esc(vertaal(q ? "zoeken.nietsGevondenVoor" : "telronde.allesGeteld", { term: q }))}</div></td></tr>`;
+  $$("#tbodyTelRegels .tel-in").forEach(inp => {
+    inp.addEventListener("change", () => bewaarTelling(inp));
+    inp.addEventListener("keydown", e => {
+      if(e.key !== "Enter") return;
+      e.preventDefault();
+      const alle = $$("#tbodyTelRegels .tel-in");
+      const i = alle.indexOf(inp);
+      inp.blur();
+      if(alle[i + 1]) alle[i + 1].focus();
+    });
+  });
+}
+async function bewaarTelling(inp){
+  const tr = inp.closest("tr");
+  const id = tr.dataset.art;
+  const ruw = inp.value.trim();
+  const n = ruw === "" ? null : Math.floor(Number(ruw));
+  if(ruw !== "" && (!Number.isFinite(n) || n < 0)){ inp.classList.add("fout"); return; }
+  inp.classList.remove("fout");
+  try{
+    naSchrijven(await api(`api/telrondes/${encodeURIComponent(telInBeeld.id)}/telling`,
+      { method: "PUT", body: { artikelId: id, geteld: n } }));
+    const r = telInBeeld.regels.find(x => x.artikelId === id);
+    if(r){ r.geteld = n; r.door = n === null ? "" : (ikBenHet ? ikBenHet.naam : ""); if(r.verwacht !== undefined) r.verschil = n === null ? null : n - r.verwacht; }
+    tr.classList.toggle("geteld", n !== null);
+    const geteld = telInBeeld.regels.filter(x => x.geteld !== null).length;
+    $("#telBalk").style.width = Math.round(geteld / telInBeeld.regels.length * 100) + "%";
+    $("#telInfo").textContent = vertaal("telronde.vanDe", { geteld, totaal: telInBeeld.regels.length }) + " · " +
+      vertaal("telronde.status_" + telInBeeld.status);
+    if($(".tel-tabel").classList.contains("met-verschil")) setTimeout(tekenTelronde, 0);
+  }catch(e){ meldFout(e); }
+}
+$("#btnTelTerug").addEventListener("click", () => { telInBeeld = null; $("#telDetail").hidden = true; $("#telOverzicht").hidden = false; haalTelrondes(); });
+$("#telZoek").addEventListener("input", tekenTelronde);
+$("#telAlleenOpen").addEventListener("change", tekenTelronde);
+$("#telToonVerschil").addEventListener("change", tekenTelronde);
+$("#btnTelAfronden").addEventListener("click", () => {
+  const t = telInBeeld; if(!t) return;
+  const verschillen = t.regels.filter(r => r.verschil);
+  const niet = t.regels.filter(r => r.geteld === null).length;
+  bevestig(vertaal("telronde.afrondenTitel"),
+    vertaal("telronde.afrondenVraag", { aantal: verschillen.length }),
+    async () => {
+      try{
+        const r = naSchrijven(await api(`api/telrondes/${encodeURIComponent(t.id)}/afronden`, { method: "POST" }));
+        telInBeeld = r.telronde;
+        (r.mutaties || []).forEach(zetMutatie);
+        await synchroniseer();
+        toast(vertaalAantal("telronde.afgerondCorrecties", r.mutaties.length), "ok", 5000);
+        tekenTelronde();
+      }catch(e){ meldFout(e); }
+    },
+    niet ? vertaalAantal("telronde.nietGeteldLetOp", niet) : "");
+});
+$("#btnTelAnnuleer").addEventListener("click", () => {
+  const t = telInBeeld; if(!t) return;
+  bevestig(vertaal("telronde.annulerenTitel"), vertaal("telronde.annulerenVraag"), async () => {
+    try{
+      const r = naSchrijven(await api(`api/telrondes/${encodeURIComponent(t.id)}/annuleren`, { method: "POST" }));
+      telInBeeld = r.telronde; tekenTelronde();
+    }catch(e){ meldFout(e); }
+  });
+});
+/* Nieuwe telronde: per magazijn en eventueel per stelling. */
+function telVulPlekken(){
+  const arts = actieveArtikelen().filter(a => !a.geenVoorraad);
+  const mags = [...new Set(arts.map(a => a.magazijn || "").filter(Boolean))].sort((a, b) => a.localeCompare(b, landInstelling(), { numeric: true }));
+  const mag = $("#tnMag").value;
+  $("#tnMag").innerHTML = `<option value="">${esc(vertaal("telronde.alleMagazijnen"))}</option>` +
+    mags.map(m => `<option value="${esc(m)}"${m === mag ? " selected" : ""}>${esc(m)}</option>`).join("");
+  const gekozen = $("#tnMag").value;
+  const stels = [...new Set(arts.filter(a => !gekozen || a.magazijn === gekozen).map(a => a.stelling || "").filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, landInstelling(), { numeric: true }));
+  const stel = $("#tnStel").value;
+  $("#tnStel").innerHTML = `<option value="">${esc(vertaal("telronde.alleStellingen"))}</option>` +
+    stels.map(m => `<option value="${esc(m)}"${m === stel ? " selected" : ""}>${esc(m)}</option>`).join("");
+  $("#tnStel").disabled = !gekozen;
+  if(!gekozen) $("#tnStel").value = "";
+  const n = arts.filter(a => (!gekozen || a.magazijn === gekozen) && (!$("#tnStel").value || a.stelling === $("#tnStel").value)).length;
+  $("#tnInfo").textContent = vertaalAantal("telronde.zoveelArtikelen", n);
+}
+$("#btnNieuweTelronde").addEventListener("click", () => {
+  $("#tnMagLbl").textContent = lbl("lbMagazijn"); $("#tnStelLbl").textContent = lbl("lbStelling");
+  $("#tnMag").value = ""; $("#tnStel").value = ""; $("#tnNaam").value = "";
+  $("#tnErr").classList.remove("show");
+  telVulPlekken();
+  open_("#ovTelNieuw");
+});
+$("#tnMag").addEventListener("change", () => { $("#tnStel").value = ""; telVulPlekken(); });
+$("#tnStel").addEventListener("change", telVulPlekken);
+$("#tnOk").addEventListener("click", async () => {
+  try{
+    const r = naSchrijven(await api("api/telrondes", { method: "POST",
+      body: { magazijn: $("#tnMag").value, stelling: $("#tnStel").value, naam: $("#tnNaam").value.trim() } }));
+    sluit("#ovTelNieuw");
+    telInBeeld = r.telronde;
+    $("#telToonVerschil").checked = false; $("#telZoek").value = ""; $("#telAlleenOpen").checked = false;
+    $("#telOverzicht").hidden = true; $("#telDetail").hidden = false;
+    tekenTelronde();
+    haalTelrondes();
+  }catch(e){ $("#tnErr").textContent = e.message; $("#tnErr").classList.add("show"); }
+});
+
+/* =====================================================================
+   Inkooporders
+   Concept → versturen (Besteld-tag op de artikelen, PDF en mail) →
+   ontvangen (per regel, deels kan) → klaar. Ontvangen boekt in.
+   ===================================================================== */
+let inkLijst = [], inkBezig = false, inkInBeeld = null, inkWerk = [], inkModus = "bekijk";
+let inkTreffers = [], inkSel = -1;
+const INK_PILL = { concept:"concept", besteld:"info", deels:"low", ontvangen:"ok", geannuleerd:"archief" };
+
+async function haalInkoop(){
+  if(inkBezig) return;
+  inkBezig = true;
+  try{
+    const r = await api("api/inkooporders");
+    inkLijst = r.inkooporders || [];
+    tekenInkoop();
+  }catch(e){ meldFout(e); }
+  finally{ inkBezig = false; }
+}
+function inkPill(o){
+  return `<span class="pill ${INK_PILL[o.status] || "concept"}">${esc(vertaal("inkoop.status_" + o.status))}</span>` +
+    (o.teLaat ? ` <span class="pill out">${esc(vertaal("inkoop.teLaat"))}</span>` : "");
+}
+function tekenInkoop(){
+  const filter = $("#inkFilter").value;
+  const lijst = inkLijst.filter(o => !filter || ["concept","besteld","deels"].includes(o.status));
+  const open = inkLijst.filter(o => ["besteld","deels"].includes(o.status)).length;
+  $("#navInkoopBadge").textContent = open || "";
+  $("#inkSub").textContent = vertaalAantal("inkoop.nOnderweg", open);
+  $("#tbodyInkoop").innerHTML = lijst.length ? lijst.map(o => `
+    <tr class="klikbaar" data-ink="${esc(o.id)}" tabindex="0" role="button">
+      <td class="mono">${esc(o.nr)}</td>
+      <td>${esc(o.leverancierNaam)}</td>
+      <td>${datumKort(o.datum)}</td>
+      <td${o.teLaat ? ' class="min"' : ""}>${o.verwacht ? datumKort(o.verwacht) : "—"}</td>
+      <td>${esc(vertaal("inkoop.regelsTekst", { regels: o.regels.length, open: o.regels.reduce((t, r) => t + r.open, 0) }))}</td>
+      <td>${inkPill(o)}</td>
+      <td class="num prijs-alleen">${o.totaal === null ? "" : euro(o.totaal)}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="7"><div class="empty">${ico("leveranciers","ic-groot")}${esc(vertaal("inkoop.nogGeen"))}</div></td></tr>`;
+  rijenKlikbaarData("#tbodyInkoop", "ink", openInkoop);
+}
+$("#inkFilter").addEventListener("change", tekenInkoop);
+
+function vulInkLev(gekozen){
+  $("#inkLev").innerHTML = `<option value="">${esc(vertaal("inkoop.kiesLeverancier"))}</option>` +
+    db.leveranciers.map(l => `<option value="${esc(l.id)}"${l.id === gekozen ? " selected" : ""}>${esc(l.naam)}</option>`).join("");
+}
+function openInkoop(id, modus){
+  const o = id ? inkLijst.find(x => x.id === id) : null;
+  if(id && !o) return;
+  inkInBeeld = o;
+  inkModus = modus || (o && o.status !== "concept" ? "bekijk" : "bewerk");
+  inkWerk = o ? o.regels.map(r => ({ id: r.id, artikelId: r.artikelId, sku: r.sku, naam: r.naam, eenheid: r.eenheid,
+                                    aantal: r.aantal, ontvangen: r.ontvangen, open: r.open, prijs: r.prijs, nu: r.open }))
+              : [];
+  $("#inkId").value = o ? o.id : "";
+  vulInkLev(o ? o.leverancierId : "");
+  $("#inkVerwacht").value = o ? (o.verwacht || "") : "";
+  $("#inkNotitie").value = o ? o.notitie : "";
+  $("#inkErr").classList.remove("show");
+  tekenInkoopVenster();
+  open_("#ovInkoop");
+}
+function tekenInkoopVenster(){
+  const o = inkInBeeld;
+  const bewerk = inkModus === "bewerk";
+  const ontvang = inkModus === "ontvang";
+  $("#inkTitel").textContent = o ? vertaal("inkoop.venstertitel", { nr: o.nr }) : vertaal("inkoop.nieuwTitel");
+  $("#inkStatusRegel").innerHTML = o ? `${inkPill(o)} · ${esc(vertaal("inkoop.aangemaakt", { datum: datumKort(o.datum), door: o.door }))}` : "";
+  ["#inkLev", "#inkVerwacht", "#inkNotitie"].forEach(x => { $(x).disabled = !bewerk; });
+  $("#inkZoekVak").hidden = !bewerk;
+  const tabel = $(".ink-tabel");
+  tabel.classList.toggle("met-ontvangst", !!o && o.status !== "concept");
+  tabel.classList.toggle("bij-ontvangen", ontvang);
+  $("#inkRegels").innerHTML = inkWerk.length ? inkWerk.map((r, i) => `<tr data-i="${i}">
+      <td><div class="nm">${esc(r.naam)}</div><div class="mt"><span class="mono">${esc(r.sku)}</span></div></td>
+      <td class="num">${bewerk ? `<input class="field ink-aantal" type="number" min="1" step="1" value="${r.aantal}">` : r.aantal} <span class="hint">${esc(r.eenheid || "")}</span></td>
+      <td class="num ink-ontv">${r.ontvangen || 0}</td>
+      <td class="num ink-nu">${ontvang ? `<input class="field ink-nu-in" type="number" min="0" step="1" value="${r.open}" ${r.open ? "" : "disabled"}>` : ""}</td>
+      <td class="num prijs-alleen">${bewerk ? `<input class="field ink-prijs" type="number" min="0" step="0.01" value="${r.prijs ?? ""}">` : (r.prijs === null ? "—" : euro(r.prijs))}</td>
+      <td>${bewerk ? `<button type="button" class="weg" aria-label="${esc(vertaal("boeken.pakbonRegelWeg", { naam: r.naam }))}">${ico("kruis","ic-s")}</button>` : ""}</td>
+    </tr>`).join("") : `<tr><td colspan="6"><div class="pb-leeg">${esc(vertaal("inkoop.nogLeeg"))}</div></td></tr>`;
+  $$("#inkRegels .ink-aantal").forEach(x => x.addEventListener("change", () => {
+    const i = Number(x.closest("tr").dataset.i); const n = Math.floor(Number(x.value)); if(n > 0) inkWerk[i].aantal = n; }));
+  $$("#inkRegels .ink-prijs").forEach(x => x.addEventListener("change", () => {
+    const i = Number(x.closest("tr").dataset.i); inkWerk[i].prijs = x.value === "" ? null : Number(x.value); }));
+  $$("#inkRegels .ink-nu-in").forEach(x => x.addEventListener("change", () => {
+    const i = Number(x.closest("tr").dataset.i); inkWerk[i].nu = Math.max(0, Math.floor(Number(x.value) || 0)); }));
+  $$("#inkRegels .weg").forEach(b => b.addEventListener("click", () => {
+    inkWerk.splice(Number(b.closest("tr").dataset.i), 1); setTimeout(tekenInkoopVenster, 0); }));
+
+  const k = [];
+  const schrijf = !alleenBoeken();
+  if(bewerk){
+    if(o && schrijf) k.push(`<button class="btn" data-ink-actie="weg">${esc(vertaal("algemeen.verwijderen"))}</button>`);
+    k.push(`<button class="btn" data-close>${esc(vertaal("algemeen.annuleren"))}</button>`);
+    k.push(`<button class="btn" data-ink-actie="opslaan">${esc(vertaal("algemeen.opslaan"))}</button>`);
+    k.push(`<button class="btn primary" data-ink-actie="versturen">${esc(vertaal("inkoop.versturen"))}</button>`);
+  }else if(ontvang){
+    k.push(`<button class="btn" data-ink-actie="bekijk">${esc(vertaal("algemeen.annuleren"))}</button>`);
+    k.push(`<button class="btn primary" data-ink-actie="ontvangOk">${esc(vertaal("inkoop.ontvangenBoeken"))}</button>`);
+  }else{
+    if(o && ["besteld","deels"].includes(o.status) && schrijf)
+      k.push(`<button class="btn" data-ink-actie="annuleer">${esc(vertaal("inkoop.annuleren"))}</button>`);
+    if(schrijf) k.push(`<button class="btn" data-ink-actie="pdf">${ico("afdrukken","ic-s")} PDF</button>`);
+    if(schrijf) k.push(`<button class="btn" data-ink-actie="mail">${ico("mail","ic-s")} ${esc(vertaal("inkoop.mailen"))}</button>`);
+    if(o && ["besteld","deels"].includes(o.status))
+      k.push(`<button class="btn primary" data-ink-actie="ontvang">${ico("omlaag","ic-s")} ${esc(vertaal("inkoop.ontvangen"))}</button>`);
+  }
+  $("#inkKnoppen").innerHTML = k.join("");
+  $$("#inkKnoppen [data-close]").forEach(b => b.addEventListener("click", () => sluit("#ovInkoop")));
+  $$("#inkKnoppen [data-ink-actie]").forEach(b => b.addEventListener("click", () => inkActie(b.dataset.inkActie)));
+}
+/* Na elke wijziging op de server: de regels opnieuw overnemen (ze krijgen
+   bij opslaan nieuwe id's, en ontvangen werkt met die id's). */
+function zetInkInBeeld(o){
+  inkInBeeld = o;
+  inkWerk = o.regels.map(r => ({ id: r.id, artikelId: r.artikelId, sku: r.sku, naam: r.naam, eenheid: r.eenheid,
+    aantal: r.aantal, ontvangen: r.ontvangen, open: r.open, prijs: r.prijs, nu: r.open }));
+  $("#inkId").value = o.id;
+}
+function inkFout(e){ $("#inkErr").textContent = e.message || String(e); $("#inkErr").classList.add("show"); }
+async function inkOpslaan(){
+  const body = { leverancierId: $("#inkLev").value, verwacht: $("#inkVerwacht").value, notitie: $("#inkNotitie").value.trim(),
+                 regels: inkWerk.map(r => ({ artikelId: r.artikelId, aantal: r.aantal, prijs: r.prijs })) };
+  const o = inkInBeeld;
+  const r = naSchrijven(await api(o ? "api/inkooporders/" + encodeURIComponent(o.id) : "api/inkooporders",
+    { method: o ? "PUT" : "POST", body }));
+  inkInBeeld = r.inkooporder;
+  const i = inkLijst.findIndex(x => x.id === r.inkooporder.id);
+  if(i >= 0) inkLijst[i] = r.inkooporder; else inkLijst.unshift(r.inkooporder);
+  return r.inkooporder;
+}
+async function inkActie(actie){
+  $("#inkErr").classList.remove("show");
+  const o = inkInBeeld;
+  try{
+    if(actie === "opslaan"){ zetInkInBeeld(await inkOpslaan()); toast(vertaal("inkoop.opgeslagen"), "ok"); tekenInkoop(); tekenInkoopVenster(); }
+    else if(actie === "versturen"){
+      const x = await inkOpslaan();
+      const r = naSchrijven(await api(`api/inkooporders/${encodeURIComponent(x.id)}/bestellen`, { method: "POST" }));
+      zetInkInBeeld(r.inkooporder); inkModus = "bekijk";
+      await synchroniseer(); haalInkoop();
+      toast(vertaal("inkoop.verstuurd", { nr: r.inkooporder.nr }), "ok", 6000);
+      tekenInkoopVenster();
+    }
+    else if(actie === "weg"){
+      bevestig(vertaal("inkoop.wegTitel"), vertaal("inkoop.wegVraag", { nr: o.nr }), async () => {
+        try{ naSchrijven(await api("api/inkooporders/" + encodeURIComponent(o.id), { method: "DELETE" }));
+             sluit("#ovInkoop"); haalInkoop(); }catch(e){ meldFout(e); }
+      });
+    }
+    else if(actie === "annuleer"){
+      bevestig(vertaal("inkoop.annulerenTitel"), vertaal("inkoop.annulerenVraag", { nr: o.nr }), async () => {
+        try{ const r = naSchrijven(await api(`api/inkooporders/${encodeURIComponent(o.id)}/annuleren`, { method: "POST" }));
+             zetInkInBeeld(r.inkooporder); await synchroniseer(); haalInkoop(); tekenInkoopVenster(); }catch(e){ meldFout(e); }
+      });
+    }
+    else if(actie === "ontvang"){ inkModus = "ontvang"; inkWerk.forEach(r => { r.nu = r.open; }); tekenInkoopVenster(); }
+    else if(actie === "bekijk"){ inkModus = "bekijk"; tekenInkoopVenster(); }
+    else if(actie === "ontvangOk"){
+      const regels = inkWerk.filter(r => r.nu > 0).map(r => ({ regelId: r.id, aantal: r.nu }));
+      const r = naSchrijven(await api(`api/inkooporders/${encodeURIComponent(o.id)}/ontvangen`, { method: "POST", body: { regels } }));
+      (r.mutaties || []).forEach(zetMutatie);
+      await synchroniseer();
+      zetInkInBeeld(r.inkooporder); inkModus = "bekijk";
+      haalInkoop(); tekenInkoopVenster();
+      toast(vertaal(r.inkooporder.status === "ontvangen" ? "inkoop.helemaalBinnen" : "inkoop.deelsBinnen",
+        { nr: r.inkooporder.nr, aantal: r.inkooporder.regels.reduce((t, x) => t + x.open, 0) }), "ok", 6000);
+    }
+    else if(actie === "pdf") await inkPdf(o);
+    else if(actie === "mail") inkMail(o);
+  }catch(e){ inkFout(e); }
+}
+/* Artikel zoeken in het inkoopvenster; bij voorkeur van de gekozen leverancier. */
+function tekenInkZoek(){
+  const box = $("#inkZoekLijst");
+  const q = $("#inkZoek").value.trim().toLowerCase();
+  if(!q){ box.classList.remove("open"); box.innerHTML = ""; inkTreffers = []; return; }
+  const lev = $("#inkLev").value;
+  inkTreffers = actieveArtikelen().filter(a => !a.geenVoorraad &&
+      [a.sku, a.naam, a.barcode].some(v => String(v||"").toLowerCase().includes(q)))
+    .sort((x, y) => ((y.leverancierId === lev) - (x.leverancierId === lev)) || x.naam.localeCompare(y.naam, landInstelling()))
+    .slice(0, 12);
+  box.innerHTML = inkTreffers.length ? inkTreffers.map((a, i) => `<button type="button" class="zk${i === inkSel ? " sel" : ""}" data-i="${i}">
+      <div class="nm">${esc(a.naam)}</div><div class="mt"><span class="mono">${esc(a.sku)}</span><span>·</span>
+      <span>${a.aantal} ${esc(a.eenheid || "")}</span>${a.leverancier ? `<span>·</span><span>${esc(a.leverancier)}</span>` : ""}</div></button>`).join("")
+    : `<div class="zk-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: q }))}</div>`;
+  box.classList.add("open");
+  box.querySelectorAll(".zk").forEach(b => b.addEventListener("click", () => inkVoegToe(inkTreffers[Number(b.dataset.i)])));
+}
+function inkVoegToe(a){
+  if(!a) return;
+  const b = inkWerk.find(r => r.artikelId === a.id);
+  const advies = bestelAdvies(a);
+  if(b) b.aantal += 1;
+  else inkWerk.push({ artikelId: a.id, sku: a.sku, naam: a.naam, eenheid: a.eenheid || "",
+                      aantal: (advies && advies.bestellen) || Number(a.bestelaantal) || 1,
+                      prijs: a.inkoop === "" || a.inkoop === null ? null : Number(a.inkoop) });
+  if(!$("#inkLev").value && a.leverancierId) $("#inkLev").value = a.leverancierId;
+  $("#inkZoek").value = ""; $("#inkZoekLijst").classList.remove("open");
+  tekenInkoopVenster(); $("#inkZoek").focus();
+}
+$("#inkZoek").addEventListener("input", () => { inkSel = -1; tekenInkZoek(); });
+$("#inkZoek").addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); if(inkTreffers.length) inkVoegToe(inkTreffers[inkSel >= 0 ? inkSel : 0]); }
+  else if(e.key === "ArrowDown" && inkTreffers.length){ e.preventDefault(); inkSel = (inkSel + 1) % inkTreffers.length; tekenInkZoek(); }
+  else if(e.key === "ArrowUp" && inkTreffers.length){ e.preventDefault(); inkSel = (inkSel - 1 + inkTreffers.length) % inkTreffers.length; tekenInkZoek(); }
+});
+$("#btnNieuweInkoop").addEventListener("click", () => openInkoop(null, "bewerk"));
+/* Vanaf de bestellijst: alles wat bij één leverancier besteld moet worden
+   in één keer op een nieuwe inkooporder. */
+async function inkoopUitBestellijst(levId){
+  const rijen = bestelLijst().filter(r => (r.a.leverancierId || "") === levId && !r.a.besteld && r.bestellen > 0);
+  if(!rijen.length) return toast(vertaal("bestellijst.mailNietsOpen"), "warn");
+  try{
+    const r = naSchrijven(await api("api/inkooporders", { method: "POST", body: { leverancierId: levId,
+      regels: rijen.map(x => ({ artikelId: x.a.id, aantal: x.bestellen })) } }));
+    await haalInkoop();
+    ga("inkoop");
+    openInkoop(r.inkooporder.id, "bewerk");
+  }catch(e){ meldFout(e); }
+}
+function inkMailTekst(o){
+  const i = db.inst || {};
+  const l = leverancierVan(o.leverancierId);
+  return [
+    vertaal("inkoop.mailAanhef", { naam: (l && l.contact) || o.leverancierNaam }), "",
+    vertaal("inkoop.mailIntro", { nr: o.nr }) + (l && l.klantnummer ? " " + vertaal("inkoop.mailKlantnr", { nr: l.klantnummer }) : ""), "",
+    ...o.regels.map(r => `- ${r.aantal} × ${r.naam}${r.sku ? " (" + r.sku + ")" : ""}`), "",
+    o.verwacht ? vertaal("inkoop.mailLevering", { datum: dagLang(o.verwacht) }) : "",
+    o.notitie || "", "",
+    vertaal("documenten.mail.groet"), ikBenHet ? ikBenHet.naam : "", i.bedrijf || ""
+  ].filter((r, n, a) => r !== "" || (n > 0 && a[n - 1] !== "")).join("\n");
+}
+function inkMail(o){
+  const l = leverancierVan(o.leverancierId);
+  const email = (l && l.email) || o.leverancierEmail;
+  const onderwerp = vertaal("inkoop.mailOnderwerp", { nr: o.nr, bedrijf: (db.inst || {}).bedrijf || "" });
+  window.location.href = `mailto:${encodeURIComponent(email || "")}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(inkMailTekst(o))}`;
+  toast(vertaal(email ? "inkoop.mailKlaar" : "bestellijst.mailGeenAdres", { leverancier: o.leverancierNaam }), email ? "ok" : "warn", 7000);
+}
+async function inkPdf(o){
+  const JsPdf = await laadJsPdf();
+  const i = db.inst || {};
+  const pdf = new JsPdf({ unit: "mm", format: "a4", compress: true });
+  const M = 16, R = 194;
+  const T = t => pdfTekst(t);
+  let y = 22;
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(18);
+  pdf.text(T(i.bedrijf || "Stakkx"), M, y);
+  pdf.text(T(vertaal("inkoop.pdfTitel")), R, y, { align: "right" });
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5); pdf.setTextColor(90, 90, 90);
+  y += 7;
+  [i.bedrijfAdres, i.bedrijfEmail, i.bedrijfTelefoon, i.bedrijfKvk ? "KvK " + i.bedrijfKvk : ""].filter(Boolean)
+    .join("\n").split("\n").forEach(r => { pdf.text(T(r), M, y); y += 4.5; });
+  let yr = 29;
+  [[vertaal("inkoop.nr"), o.nr], [vertaal("inkoop.datum"), dagLang(o.datum)],
+   [vertaal("inkoop.verwacht"), o.verwacht ? dagLang(o.verwacht) : "—"]].forEach(([k, v]) => {
+    pdf.text(T(k), 140, yr); pdf.setTextColor(20, 20, 20); pdf.text(T(v), R, yr, { align: "right" }); pdf.setTextColor(90, 90, 90); yr += 5; });
+  y = Math.max(y, yr) + 8;
+  const l = leverancierVan(o.leverancierId);
+  pdf.setTextColor(20, 20, 20); pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5);
+  pdf.text(T(o.leverancierNaam), M, y); y += 5;
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5);
+  [l && l.contact, l && l.email, l && l.klantnummer ? vertaal("inkoop.mailKlantnr", { nr: l.klantnummer }) : ""].filter(Boolean)
+    .forEach(r => { pdf.text(T(r), M, y); y += 4.5; });
+  y += 8;
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(9.5);
+  pdf.text("SKU", M, y); pdf.text(T(vertaal("tabel.artikel")), M + 34, y);
+  pdf.text(T(vertaal("tabel.aantal")), 150, y, { align: "right" }); pdf.text(T(vertaal("inkoop.prijs")), R, y, { align: "right" });
+  pdf.setDrawColor(200, 200, 200); pdf.line(M, y + 2, R, y + 2); y += 7;
+  pdf.setFont("helvetica", "normal");
+  for(const r of o.regels){
+    if(y > 270){ pdf.addPage(); y = 20; }
+    const naam = pdf.splitTextToSize(T(r.naam), 100);
+    pdf.text(T(r.sku), M, y); pdf.text(naam, M + 34, y);
+    pdf.text(`${r.aantal} ${T(r.eenheid || "")}`.trim(), 150, y, { align: "right" });
+    pdf.text(r.prijs === null ? "" : T(euro(r.prijs)), R, y, { align: "right" });
+    y += Math.max(1, naam.length) * 4.6 + 1.6;
+  }
+  if(o.notitie){ y += 6; pdf.setTextColor(90, 90, 90); pdf.text(pdf.splitTextToSize(T(o.notitie), R - M), M, y); }
+  const naam = [i.bedrijf || "Stakkx", vertaal("inkoop.pdfTitel"), o.nr].join(" ").replace(/[\\/:*?"<>|]+/g, "-") + ".pdf";
+  pdf.save(naam);
+}
+
+/* =====================================================================
+   Rapporten
+   ===================================================================== */
+let rapData = null;
+function rapBereik(){
+  const k = $("#rapPeriode").value;
+  const d = new Date(); const dag = x => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+  if(k === "eigen") return { van: $("#rapVan").value, tot: $("#rapTot").value };
+  if(k === "maand") return { van: dag(new Date(d.getFullYear(), d.getMonth(), 1)), tot: dag(d) };
+  if(k === "vorigeMaand") return { van: dag(new Date(d.getFullYear(), d.getMonth() - 1, 1)), tot: dag(new Date(d.getFullYear(), d.getMonth(), 0)) };
+  if(k === "kwartaal") return { van: dag(new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1)), tot: dag(d) };
+  if(k === "jaar") return { van: dag(new Date(d.getFullYear(), 0, 1)), tot: dag(d) };
+  const v = new Date(d); v.setDate(v.getDate() - 29);
+  return { van: dag(v), tot: dag(d) };
+}
+async function haalRapport(){
+  if(!magKassa()) return;
+  const b = rapBereik();
+  if(!b.van || !b.tot) return;
+  try{
+    rapData = await api(`api/rapporten?van=${b.van}&tot=${b.tot}&dagen=${$("#rapDagen").value}`);
+    tekenRapport();
+  }catch(e){ meldFout(e); }
+}
+function tekenRapport(){
+  const r = rapData; if(!r) return;
+  const pct = x => x === null || x === undefined ? "—" : String(x).replace(".", ",") + "%";
+  $("#rapSub").textContent = vertaal("rapport.periodeTekst", { van: dagLang(r.van), tot: dagLang(r.tot) });
+  $("#rapTotalen").innerHTML = `
+    <div class="stat"><div class="lbl">${esc(vertaal("rapport.omzet"))}</div><div class="val">${euro(r.totaal.omzet)}</div><div class="note">${esc(vertaal("rapport.exclBtw"))}</div></div>
+    <div class="stat"><div class="lbl">${esc(vertaal("rapport.kosten"))}</div><div class="val">${euro(r.totaal.kosten)}</div><div class="note">${esc(vertaal("rapport.kostenUitleg"))}</div></div>
+    <div class="stat g"><div class="lbl">${esc(vertaal("rapport.marge"))}</div><div class="val">${euro(r.totaal.marge)}</div><div class="note">${pct(r.totaal.margePct)}</div></div>
+    <div class="stat ${r.dodeVoorraad.length ? "w" : ""}"><div class="lbl">${esc(vertaal("rapport.dodeVoorraad"))}</div><div class="val">${euro(r.dodeWaarde)}</div>
+      <div class="note">${esc(vertaalAantal("rapport.nArtikelen", r.dodeVoorraad.length))}</div></div>`;
+  const leeg = n => `<tr><td colspan="${n}"><div class="empty">${esc(vertaal("rapport.geenGegevens"))}</div></td></tr>`;
+  $("#rapArtikel").innerHTML = r.perArtikel.slice(0, 100).map(x => `<tr${x.artikelId ? ` class="klikbaar" data-artikel="${esc(x.artikelId)}"` : ""}>
+      <td><div style="font-weight:560">${esc(x.naam)}</div><div class="mono sku" style="font-size:12px">${esc(x.sku)}</div></td>
+      <td class="num">${x.aantal}</td><td class="num">${euro(x.omzet)}</td>
+      <td class="num">${x.zonderInkoop ? "—" : euro(x.kosten)}</td>
+      <td class="num${x.marge < 0 ? " min" : ""}"><strong>${euro(x.marge)}</strong><div class="hint">${pct(x.margePct)}</div></td></tr>`).join("") || leeg(5);
+  $("#rapBest").innerHTML = r.bestverkopers.map((x, i) => `<tr${x.artikelId ? ` class="klikbaar" data-artikel="${esc(x.artikelId)}"` : ""}>
+      <td>${i + 1}</td><td>${esc(x.naam)}</td><td class="num"><strong>${x.aantal}</strong> <span class="hint">${esc(x.eenheid)}</span></td>
+      <td class="num">${euro(x.omzet)}</td></tr>`).join("") || leeg(4);
+  $("#rapKlant").innerHTML = r.perKlant.map(x => `<tr><td>${esc(x.klant || vertaal("rapport.losseKlant"))}</td>
+      <td class="num">${euro(x.omzet)}</td><td class="num${x.marge < 0 ? " min" : ""}">${euro(x.marge)}</td><td class="num">${pct(x.margePct)}</td></tr>`).join("") || leeg(4);
+  $("#rapDoodInfo").textContent = vertaal("rapport.dodeUitleg", { dagen: r.dagen });
+  $("#rapDood").innerHTML = r.dodeVoorraad.slice(0, 200).map(x => `<tr class="klikbaar" data-artikel="${esc(x.id)}">
+      <td><div style="font-weight:560">${esc(x.naam)}</div><div class="mono sku" style="font-size:12px">${esc(x.sku)}</div></td>
+      <td class="num">${x.aantal} <span class="hint">${esc(x.eenheid)}</span></td>
+      <td>${x.laatst ? datum(x.laatst) : "—"}</td><td class="num">${x.waarde === null ? "—" : euro(x.waarde)}</td></tr>`).join("") || leeg(4);
+  ["#rapArtikel", "#rapBest", "#rapDood"].forEach(s => rijenKlikbaar(s, openDetail));
+}
+$("#rapPeriode").addEventListener("change", () => {
+  const eigen = $("#rapPeriode").value === "eigen";
+  $("#rapVan").hidden = !eigen; $("#rapTot").hidden = !eigen;
+  if(eigen && !$("#rapVan").value){ const b = rapBereik(); const x = (() => { const d = new Date(); d.setDate(d.getDate() - 29); return d; })();
+    $("#rapVan").value = `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+    $("#rapTot").value = vandaagLokaal(); }
+  haalRapport();
+});
+["#rapVan", "#rapTot", "#rapDagen"].forEach(x => $(x).addEventListener("change", haalRapport));
+$$("#page-rapporten [data-csv]").forEach(b => b.addEventListener("click", () => {
+  const r = rapData; if(!r) return;
+  const k = b.dataset.csv;
+  const sets = {
+    perArtikel: [["SKU", vertaal("tabel.artikel"), vertaal("tabel.aantal"), vertaal("rapport.omzet"), vertaal("rapport.kosten"), vertaal("rapport.marge"), "%"],
+                 r.perArtikel.map(x => [x.sku, x.naam, x.aantal, csvGetal(x.omzet), csvGetal(x.kosten), csvGetal(x.marge), x.margePct ?? ""])],
+    bestverkopers: [["SKU", vertaal("tabel.artikel"), vertaal("rapport.verkocht"), vertaal("rapport.omzet")],
+                    r.bestverkopers.map(x => [x.sku, x.naam, x.aantal, csvGetal(x.omzet)])],
+    perKlant: [[vertaal("rapport.klant"), vertaal("rapport.omzet"), vertaal("rapport.kosten"), vertaal("rapport.marge"), "%"],
+               r.perKlant.map(x => [x.klant, csvGetal(x.omzet), csvGetal(x.kosten), csvGetal(x.marge), x.margePct ?? ""])],
+    dodeVoorraad: [["SKU", vertaal("tabel.artikel"), vertaal("tabel.aantal"), vertaal("rapport.laatstBewogen"), vertaal("rapport.waarde")],
+                   r.dodeVoorraad.map(x => [x.sku, x.naam, x.aantal, x.laatst ? x.laatst.slice(0, 10) : "", x.waarde === null ? "" : csvGetal(x.waarde)])]
+  };
+  const [kop, rijen] = sets[k];
+  download(`stakkx-${k}-${r.van}-${r.tot}.csv`, naarCsv(kop, rijen), "text/csv;charset=utf-8");
+}));
+function csvGetal(n){ return String(Number(n) || 0).replace(".", ","); }
+
+/* =====================================================================
+   Logboek van beheeracties (Instellingen › Logboek)
+   ===================================================================== */
+let logRegels = [], logTotaal = 0;
+async function haalLogboek(meer){
+  if(!beheerder()) return;
+  const actie = $("#logFilter").value;
+  try{
+    const r = await api(`api/logboek?limiet=100&offset=${meer ? logRegels.length : 0}${actie ? "&actie=" + encodeURIComponent(actie) : ""}`);
+    logRegels = meer ? logRegels.concat(r.regels) : r.regels;
+    logTotaal = r.totaal;
+    $("#tbodyLog").innerHTML = logRegels.length ? logRegels.map(x => `<tr>
+        <td style="white-space:nowrap">${datumTijd(x.tijd)}</td><td>${esc(x.door)}</td>
+        <td><span class="pill concept">${esc(vertaal("logboek.a_" + x.actie, null, x.actie))}</span></td>
+        <td>${esc(x.onderwerp)}</td><td style="color:var(--text-dim);overflow-wrap:anywhere">${esc(x.details)}</td></tr>`).join("")
+      : `<tr><td colspan="5"><div class="empty">${esc(vertaal("logboek.leeg"))}</div></td></tr>`;
+    $("#logInfo").textContent = vertaal("logboek.info", { getoond: logRegels.length, totaal: logTotaal });
+    $("#btnLogMeer").hidden = logRegels.length >= logTotaal;
+  }catch(e){ meldFout(e); }
+}
+$("#logFilter").addEventListener("change", () => haalLogboek(false));
+$("#btnLogMeer").addEventListener("click", () => haalLogboek(true));
+
+/* ---------------- App en verbinding ----------------
+   https met een eigen certificaat (zie certificaat.js op de server) en
+   Stakkx installeren als app. De service worker doet niets met de gegevens:
+   hij is er alleen omdat browsers hem vragen voor installeren. */
+let installVraag = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  installVraag = e;
+  if(instSectie === "verbinding") tekenVerbinding();
+});
+window.addEventListener("appinstalled", () => { installVraag = null; toast(vertaal("verbinding.appGeinstalleerd"), "ok"); });
+function appModus(){
+  try{ return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }catch(e){ return false; }
+}
+if("serviceWorker" in navigator && window.isSecureContext){
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+async function tekenVerbinding(){
+  const vak = $("#verbStatus");
+  if(!vak) return;
+  let r = null;
+  try{ r = await api("api/https"); }catch(e){}
+  const hier = location.protocol === "https:";
+  vak.classList.toggle("goed", hier);
+  let tekst;
+  if(hier) tekst = vertaal("verbinding.nuBeveiligd");
+  else if(r && r.aan) tekst = vertaal("verbinding.nuOnbeveiligdMaarKan", { adres: `https://${location.hostname}:${r.poort}` });
+  else tekst = vertaal("verbinding.httpsUit");
+  vak.innerHTML = `<span class="lamp"></span><span>${esc(tekst)}</span>`;
+  const knop = $("#verbHttpsKnop");
+  knop.hidden = hier || !(r && r.aan);
+  if(r && r.aan) knop.href = `https://${location.hostname}:${r.poort}${location.pathname}`;
+  $("#verbCaKnop").hidden = !(r && r.caVingerafdruk);
+  $("#verbVingerafdruk").textContent = r && r.caVingerafdruk
+    ? vertaal("verbinding.vingerafdruk", { naam: r.caNaam, vinger: r.caVingerafdruk,
+        tot: r.geldigTot ? new Date(r.geldigTot).toLocaleDateString(landInstelling()) : "—" }) : "";
+  const app = $("#verbApp");
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if(appModus()) app.innerHTML = `<div class="verb-status goed"><span class="lamp"></span><span>${esc(vertaal("verbinding.appDraait"))}</span></div>`;
+  else if(installVraag) app.innerHTML = `<button class="btn primary" id="btnAppInstalleer" type="button">${esc(vertaal("verbinding.appInstalleren"))}</button>`;
+  else if(!window.isSecureContext) app.innerHTML = `<div class="hint">${esc(vertaal("verbinding.appEerstHttps"))}</div>`;
+  else app.innerHTML = `<div class="hint">${esc(vertaal(ios ? "verbinding.appIos" : "verbinding.appMenu"))}</div>`;
+  const b = $("#btnAppInstalleer");
+  if(b) b.addEventListener("click", async () => {
+    const v = installVraag; installVraag = null;
+    try{ await v.prompt(); await v.userChoice; }catch(e){}
+    tekenVerbinding();
+  });
+}
+
+/* Het overzicht onder "?": wat kan er met het toetsenbord. */
+function openSneltoetsen(){
+  const toets = t => `<kbd>${esc(t)}</kbd>`;
+  const rijen = [
+    [formatteerSneltoets(zoekSneltoets) + " / /", "sneltoetsen.zoeken"],
+    ["B", "sneltoetsen.boeken"],
+    ["M", "sneltoetsen.pakbon"],
+    ...(alleenBoeken() ? [] : [["N", "sneltoetsen.nieuwArtikel"]]),
+    ["D", "sneltoetsen.dashboard"],
+    ["V", "sneltoetsen.voorraad"],
+    ["H", "sneltoetsen.historie"],
+    ["↑ ↓ · Enter", "sneltoetsen.kiezen"],
+    ["Esc", "sneltoetsen.sluiten"],
+    ["?", "sneltoetsen.ditOverzicht"]
+  ];
+  $("#sneltoetsLijst").innerHTML = rijen.map(([t, s]) => `<div class="st-rij">
+      <span class="st-toets">${t.split(" / ").map(x => x.split(" · ").map(toets).join(" · ")).join(" " + esc(vertaal("sneltoetsen.of")) + " ")}</span>
+      <span>${esc(vertaal(s))}</span></div>`).join("");
+  open_("#ovSneltoetsen");
+}
 
 /* ---------------- Modals ---------------- */
 /* Welke elementen in een venster kun je met Tab bereiken? */
@@ -5761,6 +7006,7 @@ function openArtikel(id){
   wisVeldFouten(ART_VAKKEN);
   wisFoutBijTypen(ART_VAKKEN);
   $("#artGeenVoorraad").checked = !!(a && a.geenVoorraad);
+  $("#artSerie").checked = !!(a && a.serienummerVerplicht);
   $("#artAantal").disabled = !!a;
   $("#artAantal").title = a ? vertaal("artikel.aantalVastTitel") : "";
   pasGeenVoorraadToe();
@@ -6054,6 +7300,7 @@ $("#btnArtOpslaan").addEventListener("click", async () => {
     vak:       $("#artVak").value.trim(),
     min:       Math.max(0, Math.floor(Number($("#artMin").value)||0)),
     geenVoorraad: $("#artGeenVoorraad").checked,
+    serienummerVerplicht: $("#artSerie").checked,
     eenheid:   $("#artEenheid").value.trim() || vertaal("artikel.eenheidStuks"),
     leverancierId: $("#artLev").value,
     bestelaantal: Math.max(0, Math.floor(Number($("#artBestel").value)||0)),
@@ -6133,6 +7380,58 @@ function verwijderArtikel(id){
 /* ---------------- Artikel-detailscherm ---------------- */
 let detailId = null;
 
+/* Extra foto's (hoogstens 8 naast de hoofdfoto). Ze worden in de browser
+   eerst verkleind, net als de hoofdfoto. */
+async function voegExtraFotosToe(id, inp){
+  const bestanden = Array.from(inp.files || []).slice(0, 8);
+  inp.value = "";
+  for(const f of bestanden){
+    try{
+      const data = await verkleinFoto(f);
+      const r = naSchrijven(await api(`api/artikelen/${encodeURIComponent(id)}/fotos`, { method: "POST", body: { foto: data } }));
+      zetArtikel(r.artikel);
+    }catch(e){ meldFout(e); break; }
+  }
+  if(detailId === id) openDetail(id);
+}
+async function verwijderExtraFoto(id, fotoId){
+  try{
+    const r = naSchrijven(await api(`api/artikelen/${encodeURIComponent(id)}/fotos/${encodeURIComponent(fotoId)}`, { method: "DELETE" }));
+    zetArtikel(r.artikel);
+    if(detailId === id) openDetail(id);
+  }catch(e){ meldFout(e); }
+}
+function toonExtraFoto(url){
+  $("#fotoGroot").src = url;
+  open_("#ovFoto");
+}
+async function tekenPrijsHistorie(id){
+  const vak = $("#dtPrijsHist");
+  if(!vak) return;
+  try{
+    const r = await api(`api/artikelen/${encodeURIComponent(id)}/prijshistorie`);
+    const h = r.historie || [];
+    vak.innerHTML = h.length ? `<table class="pb-tabel"><tbody>${h.map(x => `<tr>
+        <td>${datum(x.tijd)}</td><td class="num">${esc(vertaal("artikel.inkoopKort"))} ${x.inkoop === null ? "—" : euro(x.inkoop)}</td>
+        <td class="num">${esc(vertaal("artikel.verkoopKort"))} ${x.verkoop === null ? "—" : euro(x.verkoop)}</td>
+        <td style="color:var(--text-dim)">${esc(x.door)}</td></tr>`).join("")}</tbody></table>`
+      : esc(vertaal("artikel.geenPrijshistorie"));
+  }catch(e){ vak.textContent = e.message; }
+}
+async function tekenReserveringen(id){
+  const vak = $("#dtReserveringen");
+  if(!vak || !magKassa()) return;
+  try{
+    const r = await api(`api/artikelen/${encodeURIComponent(id)}/reserveringen`);
+    vak.innerHTML = (r.reserveringen || []).map(x =>
+      `<button class="veld-link" onclick="sluit('#ovDetail'); naarDocument('${esc(x.id)}')">${esc(vertaal("artikel.reserveringVoor", { aantal: x.aantal, nr: x.nr, klant: x.klant || "—" }))}</button>`).join("<br>");
+  }catch(e){}
+}
+async function naarDocument(id){
+  if(!docLijst.some(x => x.id === id)) await haalDocumenten();
+  openDocMetId(id);
+}
+
 async function openDetail(id){
   const a = db.artikelen.find(x => x.id === id);
   if(!a) return;
@@ -6157,10 +7456,18 @@ async function openDetail(id){
 
   $("#dtBody").innerHTML = `
     <div class="dt-top">
-      <div class="dt-foto">
+      <div class="dt-fotokolom"><div class="dt-foto">
         ${a.foto
           ? `<img src="${esc(a.foto)}" alt="${esc(a.naam)}" onclick="toonFoto('${esc(a.id)}')">`
           : `<div class="leeg">${ico("foto","ic-groot")}<span>${esc(vertaal("artikel.geenFoto"))}</span></div>`}
+        </div>
+        <div class="dt-fotos">
+          ${(a.fotos || []).map(f => `<span class="dt-mini"><img src="${esc(f.url)}" alt="" loading="lazy" onclick="toonExtraFoto('${esc(f.url)}')">
+            <button type="button" class="schrijf-alleen" title="${esc(vertaal("artikel.fotoWeg"))}" aria-label="${esc(vertaal("artikel.fotoWeg"))}"
+              onclick="verwijderExtraFoto('${esc(a.id)}','${esc(f.id)}')">${ico("kruis","ic-s")}</button></span>`).join("")}
+          ${(a.fotos || []).length < 8 ? `<label class="dt-mini plus schrijf-alleen" title="${esc(vertaal("artikel.fotoErbij"))}">
+            ${ico("plus","ic-s")}<input type="file" accept="image/*" multiple hidden onchange="voegExtraFotosToe('${esc(a.id)}', this)"></label>` : ""}
+        </div>
       </div>
       <div class="dt-kern">
         <div class="dt-groot">
@@ -6184,10 +7491,14 @@ async function openDetail(id){
           ${statPill(a)}
           <span class="loc">${esc(locatie(a))}</span>
           ${a.besteld ? `<span class="pill besteld">${ico("vink","ic-s")} ${esc(vertaal("bestellijst.besteld"))}</span>` : ""}
+          ${a.gereserveerd ? `<span class="pill low" title="${esc(vertaal("artikel.gereserveerdTitel"))}">${esc(vertaal("artikel.gereserveerd", { aantal: a.gereserveerd }))}</span>` : ""}
+          ${a.serienummerVerplicht ? `<span class="pill concept">${esc(vertaal("artikel.metSerienummer"))}</span>` : ""}
         </div>
+        ${a.gereserveerd ? `<div class="hint" id="dtReserveringen" style="margin-top:6px"></div>` : ""}
         ${a.besteld ? `<div class="dt-vak" style="margin-bottom:0">
           <h4>${esc(vertaal("bestellijst.besteld"))}</h4>
           <div style="font-size:13.5px">${esc(vertaal("bestellijst.besteldOpDoor", { wanneer: datum(a.besteld.tijd), door: a.besteld.door || "—" }))}</div>
+          ${a.besteld.aantal ? `<div style="font-size:13px;margin-top:3px">${esc(vertaal("bestellijst.nogOnderweg", { aantal: a.besteld.aantal }))}</div>` : ""}
           ${a.besteld.notitie ? `<div style="font-size:13px;color:var(--text-dim);margin-top:3px">${esc(a.besteld.notitie)}</div>` : ""}
           <button class="btn sm" style="margin-top:9px" onclick="zetBesteldUitDetail('${a.id}')">${esc(vertaal("bestellijst.markeringWeghalen"))}</button>
         </div>` : (status(a) !== "ok" ? `<button class="btn sm primary" onclick="zetBesteldUitDetail('${a.id}', true)">${esc(vertaal("bestellijst.markeerAlsBesteld"))}</button>` : "")}
@@ -6243,6 +7554,9 @@ async function openDetail(id){
           : "—")}
         ${veld(esc(vertaal("artikel.aangemaakt")), a.aangemaakt ? datum(a.aangemaakt) : "—")}
       </div>
+      <details class="dt-prijshist" ontoggle="if(this.open) tekenPrijsHistorie('${esc(a.id)}')">
+        <summary>${esc(vertaal("artikel.prijshistorie"))}</summary><div id="dtPrijsHist" class="hint">…</div>
+      </details>
     </div>` : ""}
 
     <div class="dt-vak">
@@ -6276,6 +7590,7 @@ async function openDetail(id){
 
   open_("#ovDetail");
   tekenVerbruik(a.id);
+  if(a.gereserveerd) tekenReserveringen(a.id);
 }
 
 /* Wat gaat er van dit artikel af, en welk minimum hoort daarbij? */
@@ -7080,7 +8395,11 @@ $("#btnBoek").addEventListener("click", async () => {
                         : t === "verplaatsing" ? "Verplaatst" : "Correctie"));
   toast(t === "verplaatsing"
     ? vertaal("boeken.verplaatstNaar", { naam: bij.naam, locatie: locatie(bij) })
-    : vertaal("boeken.geboekt", { naam: bij.naam, wat: woord, aantal: bij.aantal }), "ok");
+    : vertaal("boeken.geboekt", { naam: bij.naam, wat: woord, aantal: bij.aantal }), "ok", 10000,
+    { tekst: vertaal("boeken.ongedaanMaken"), doe: () => maakBoekingOngedaan(r.mutatie, voorStand) });
+  if(r.besteld) toast(r.besteld.rest > 0
+    ? vertaal("bestellijst.deelBinnen", { naam: bij.naam, aantal: r.besteld.rest })
+    : vertaal("bestellijst.allesBinnen", { naam: bij.naam }), "ok", 5000);
   if(status(bij) === "out")      toast(vertaal("boeken.letOpOp", { naam: bij.naam }), "err", 5000);
   else if(status(bij) === "low") toast(vertaal("boeken.letOpLaag", { naam: bij.naam, min: bij.min }), "warn", 5000);
 
@@ -7089,6 +8408,183 @@ $("#btnBoek").addEventListener("click", async () => {
   ["#boekNaarMag","#boekNaarStel","#boekNaarVakInp"].forEach(sel => { $(sel).value = ""; });
   alles(); vulBoekSelect(bij.id); tekenBoekPreview();
 });
+
+/* ---------------- Meerdere regels tegelijk (pakbon) ----------------
+   Alles van een pakbon na elkaar scannen of zoeken, de aantallen nakijken
+   en dan in één keer boeken. De server boekt alles of niets
+   (api/boekingen/meerdere), dus een halve pakbon bestaat niet. */
+let pbLijst = [];                       // [{ id, aantal }]
+let pbTreffers = [], pbSel = -1;
+
+function pbType(){ return (document.querySelector('input[name="pbtype"]:checked') || {}).value || "in"; }
+
+function zetBoekModus(modus){
+  $("#boekKaart").classList.toggle("pakbon-modus", modus === "pakbon");
+  const r = document.querySelector(`input[name="boekmodus"][value="${modus}"]`);
+  if(r) r.checked = true;
+  if(modus === "pakbon"){ tekenPakbon(); focusStraks("#pbZoek"); }
+}
+$$('input[name="boekmodus"]').forEach(r => r.addEventListener("change", () => zetBoekModus(r.value)));
+$$('input[name="pbtype"]').forEach(r => r.addEventListener("change", tekenPakbon));
+
+function pbVoegToe(id, aantal){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  if(a.geenVoorraad) return toast(vertaal("boeken.pakbonGeenVoorraad", { naam: a.naam }), "warn");
+  if(a.gearchiveerd) return toast(vertaal("boeken.pakbonGearchiveerd", { naam: a.naam }), "warn");
+  const bestaand = pbLijst.find(r => r.id === id);
+  if(bestaand) bestaand.aantal += aantal || 1;
+  else pbLijst.push({ id, aantal: aantal || (pbType() === "in" && a.besteld && a.besteld.aantal) || 1 });
+  $("#pbZoek").value = "";
+  pbSluitZoek();
+  tekenPakbon();
+  $("#pbZoek").focus();
+}
+
+function pbZoekTreffers(q){
+  const t = q.trim().toLowerCase();
+  if(!t) return [];
+  return actieveArtikelen().filter(a => !a.geenVoorraad &&
+    [a.sku, a.naam, a.barcode, locatie(a), a.leverancier].some(v => String(v||"").toLowerCase().includes(t)))
+    .sort((x, y) => x.naam.localeCompare(y.naam, landInstelling())).slice(0, 12);
+}
+function pbSluitZoek(){ $("#pbZoekLijst").classList.remove("open"); $("#pbZoekLijst").innerHTML = ""; pbTreffers = []; pbSel = -1; }
+function tekenPbZoek(){
+  const box = $("#pbZoekLijst");
+  const q = $("#pbZoek").value.trim();
+  if(!q){ pbSluitZoek(); return; }
+  pbTreffers = pbZoekTreffers(q);
+  if(!pbTreffers.length){
+    box.innerHTML = `<div class="zk-leeg">${esc(vertaal("zoeken.nietsGevondenVoor", { term: q }))}</div>`;
+    box.classList.add("open"); return;
+  }
+  box.innerHTML = pbTreffers.map((a, i) => `<button type="button" class="zk${i===pbSel?" sel":""}" data-i="${i}">
+      <div class="nm">${esc(a.naam)}</div>
+      <div class="mt"><span class="dot2 ${status(a)}"></span><span class="mono">${esc(a.sku)}</span>
+        <span>·</span><span>${a.aantal} ${esc(a.eenheid||"")}</span></div></button>`).join("");
+  box.classList.add("open");
+  box.querySelectorAll(".zk").forEach(b => b.addEventListener("click", () => pbVoegToe(pbTreffers[Number(b.dataset.i)].id)));
+}
+$("#pbZoek").addEventListener("input", () => { pbSel = -1; tekenPbZoek(); });
+$("#pbZoek").addEventListener("keydown", e => {
+  if(e.key === "Enter"){
+    e.preventDefault();
+    const q = $("#pbZoek").value.trim();
+    if(!q) return;
+    /* Een handscanner typt de code en drukt Enter: precies dezelfde barcode
+       of SKU? Dan meteen op de lijst. */
+    const exact = actieveArtikelen().find(a => String(a.barcode||"").trim() === q) ||
+                  actieveArtikelen().find(a => String(a.sku||"").toLowerCase() === q.toLowerCase());
+    if(exact) return pbVoegToe(exact.id);
+    if(pbTreffers.length) return pbVoegToe(pbTreffers[pbSel >= 0 ? pbSel : 0].id);
+  }else if(e.key === "ArrowDown" && pbTreffers.length){
+    e.preventDefault(); pbSel = (pbSel + 1) % pbTreffers.length; tekenPbZoek();
+  }else if(e.key === "ArrowUp" && pbTreffers.length){
+    e.preventDefault(); pbSel = (pbSel - 1 + pbTreffers.length) % pbTreffers.length; tekenPbZoek();
+  }else if(e.key === "Escape"){ $("#pbZoek").value = ""; pbSluitZoek(); }
+});
+document.addEventListener("mousedown", e => { if(!e.target.closest("#pakbonVak .boek-zoekwrap")) $("#pbZoekLijst").classList.remove("open"); });
+$("#btnScanPakbon").addEventListener("click", () => {
+  startScan(vertaal("scannen.titelBoeken"), code => {
+    const a = actieveArtikelen().find(x => String(x.barcode||"").trim() === code);
+    if(a){ pbVoegToe(a.id); toast(vertaal("boeken.pakbonErbij", { naam: a.naam }), "ok", 2000); }
+    else toast(vertaal("boeken.pakbonOnbekend", { code }), "warn", 5000);
+  });
+});
+
+function tekenPakbon(foutId){
+  pbLijst = pbLijst.filter(r => db.artikelen.some(a => a.id === r.id));
+  const uit = pbType() === "uit";
+  $("#pbRegels").innerHTML = pbLijst.length
+    ? `<table class="pb-tabel"><tbody>${pbLijst.map((r, i) => {
+        const a = db.artikelen.find(x => x.id === r.id);
+        const teVeel = uit && r.aantal > a.aantal;
+        const na = uit ? a.aantal - r.aantal : a.aantal + r.aantal;
+        return `<tr data-i="${i}" class="${teVeel || foutId === a.id ? "fout" : ""}">
+          <td><div class="nm">${esc(a.naam)}</div>
+            <div class="mt"><span class="mono">${esc(a.sku)}</span> · ${a.aantal} → <strong>${na}</strong> ${esc(a.eenheid||"")}${
+              teVeel ? ` · ${esc(vertaal("boeken.pakbonTeVeel"))}` : ""}</div></td>
+          <td style="width:84px"><input class="field pb-aantal" type="number" min="1" step="1" inputmode="numeric"
+              value="${r.aantal}" aria-label="${esc(vertaal("tabel.aantal") + " " + a.naam)}"></td>
+          <td style="width:30px"><button type="button" class="weg" aria-label="${esc(vertaal("boeken.pakbonRegelWeg", { naam: a.naam }))}">${ico("kruis","ic-s")}</button></td>
+        </tr>`; }).join("")}</tbody></table>`
+    : `<div class="pb-leeg">${esc(vertaal("boeken.pakbonNogLeeg"))}</div>`;
+  $$("#pbRegels .pb-aantal").forEach(inp => inp.addEventListener("change", () => {
+    const i = Number(inp.closest("tr").dataset.i);
+    const n = Math.floor(Number(inp.value));
+    if(Number.isFinite(n) && n > 0) pbLijst[i].aantal = n;
+    /* Niet meteen opnieuw tekenen: change komt vaak tijdens een blur, en dan
+       mag het veld nog niet uit de pagina verdwijnen. */
+    setTimeout(() => tekenPakbon(), 0);
+  }));
+  $$("#pbRegels .weg").forEach(b => b.addEventListener("click", () => {
+    pbLijst.splice(Number(b.closest("tr").dataset.i), 1); tekenPakbon();
+  }));
+  const stuks = pbLijst.reduce((n, r) => n + r.aantal, 0);
+  const knop = $("#btnPbBoek");
+  knop.disabled = !pbLijst.length;
+  knop.textContent = pbLijst.length
+    ? vertaal(uit ? "boeken.pakbonUitboeken" : "boeken.pakbonInboeken",
+              { regels: pbLijst.length, stuks: getalLos(stuks) })
+    : vertaal("boeken.pakbonBoeken");
+}
+
+$("#btnPbLeeg").addEventListener("click", () => { pbLijst = []; $("#pbErr").classList.remove("show"); tekenPakbon(); });
+$("#btnPbBoek").addEventListener("click", async () => {
+  const err = $("#pbErr");
+  err.classList.remove("show");
+  if(!pbLijst.length) return;
+  const knop = $("#btnPbBoek");
+  knop.disabled = true;
+  const voor = new Map(pbLijst.map(r => [r.id, db.artikelen.find(a => a.id === r.id)]));
+  try{
+    const r = naSchrijven(await api("api/boekingen/meerdere", { method:"POST", body: {
+      type: pbType(), notitie: $("#pbNotitie").value.trim(),
+      regels: pbLijst.map(x => ({ artikelId: x.id, aantal: x.aantal })) } }));
+    for(const b of r.boekingen){ zetArtikel(b.artikel); zetMutatie(b.mutatie); misschienMelden(voor.get(b.artikel.id), b.artikel); }
+    const n = r.boekingen.length;
+    const muts = r.boekingen.map(b => b.mutatie);
+    toast(vertaalAantal(pbType() === "uit" ? "boeken.pakbonUitGeboekt" : "boeken.pakbonInGeboekt", n), "ok", 10000,
+      { tekst: vertaal("boeken.ongedaanMaken"), doe: async () => {
+          for(const mu of muts) await maakBoekingOngedaan(mu, voor.get(mu.artikelId));
+        } });
+    const klaar = r.boekingen.filter(b => b.besteld && b.besteld.rest === 0).length;
+    if(klaar) toast(vertaalAantal("boeken.pakbonBesteldKlaar", klaar), "ok", 5000);
+    pbLijst = []; $("#pbNotitie").value = "";
+    alles(); tekenPakbon();
+  }catch(e){
+    synchroniseer();
+    err.textContent = e.message; err.classList.add("show");
+    const m = /^Regel (\d+)/.exec(e.message);
+    tekenPakbon(m && pbLijst[Number(m[1]) - 1] ? pbLijst[Number(m[1]) - 1].id : null);
+  }finally{ knop.disabled = !pbLijst.length; }
+});
+
+/* "Ongedaan maken" in de melding na een boeking: dezelfde terugdraaiing als
+   bij Historie, zodat de historie blijft kloppen. Haalde de boeking de
+   Besteld-tag weg (of verlaagde hij het aantal), dan zetten we die terug. */
+async function maakBoekingOngedaan(mut, voorStand){
+  try{
+    const r = naSchrijven(await api("api/mutaties/" + encodeURIComponent(mut.id) + "/terugdraaien",
+      { method:"POST", body:{ notitie: vertaal("boeken.ongedaanNotitie") } }));
+    zetArtikel(r.artikel);
+    zetMutatie(r.mutatie);
+    const i = db.mutaties.findIndex(x => x.id === mut.id);
+    if(i >= 0) db.mutaties[i] = r.origineel;
+    const b = voorStand && voorStand.besteld;
+    const nu = r.artikel.besteld;
+    if(b && (!nu || nu.aantal !== b.aantal)){
+      try{
+        const t = naSchrijven(await api("api/artikelen/" + encodeURIComponent(r.artikel.id) + "/besteld",
+          { method:"POST", body:{ notitie: b.notitie || "", aantal: b.aantal } }));
+        zetArtikel(t.artikel);
+      }catch(e){}
+    }
+    alles();
+    if($("#page-boeken").classList.contains("active")) { vulBoekSelect(r.artikel.id); tekenBoekPreview(); }
+    toast(vertaal("boeken.ongedaanGelukt", { naam: r.artikel.naam, aantal: r.artikel.aantal }), "ok", 4000);
+  }catch(e){ meldFout(e); }
+}
 
 /* Boekingen die via de AI-assistent zijn voorgesteld en bevestigd, krijgen
    op de server een vast voorvoegsel in de notitie mee (zie AI_MERK in
@@ -7407,6 +8903,84 @@ function tekenDash(){
 
   tekenBadge();
   tekenTrend();
+  tekenDashGeld();
+}
+
+/* ---- Dashboard: de geldkant (beheerder en medewerker) ----
+   Omzet vandaag, openstaande en te late facturen en offertes die binnen
+   een week verlopen. Komt van de server (api/dashboard/geld); de boeker
+   ziet dit blok niet en de server geeft het hem ook niet. */
+let dashGeld = null, dashGeldTijd = 0, dashGeldBezig = false;
+function vandaagLokaal(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+async function haalDashGeld(dwing){
+  if(!magKassa() || dashGeldBezig) return;
+  const actief = $("#page-dashboard").classList.contains("active");
+  if(!dwing && Date.now() - dashGeldTijd < (actief ? 5000 : 60000)) return;
+  dashGeldBezig = true;
+  try{
+    const begin = new Date(); begin.setHours(0,0,0,0);
+    const eind = new Date(begin); eind.setDate(eind.getDate() + 1);
+    dashGeld = await api(`api/dashboard/geld?van=${encodeURIComponent(begin.toISOString())}` +
+      `&tot=${encodeURIComponent(eind.toISOString())}&dag=${vandaagLokaal()}`);
+    dashGeldTijd = Date.now();
+    tekenDashGeld(true);
+  }catch(e){}
+  finally{ dashGeldBezig = false; }
+}
+function tekenDashGeld(vers){
+  const vak = $("#dashGeld"), lijst = $("#dashGeldLijst");
+  if(!vak) return;
+  if(!magKassa()){ vak.hidden = true; lijst.hidden = true; return; }
+  if(!vers) haalDashGeld();
+  if(!dashGeld){ vak.hidden = true; lijst.hidden = true; return; }
+  const g = dashGeld, t = g.documenten;
+  const omzet = g.kassa.omzet + g.gefactureerd.bedrag;
+  vak.hidden = false;
+  vak.innerHTML = `
+    <button type="button" class="stat g" data-goto="verkopen"><div class="lbl">${esc(vertaal("dashboard.omzetVandaag"))}</div>
+      <div class="val">${euro(omzet)}</div>
+      <div class="note">${esc(vertaal("dashboard.omzetUitleg", { kassa: euro(g.kassa.omzet), bonnen: g.kassa.bonnen, facturen: euro(g.gefactureerd.bedrag) }))}</div></button>
+    <button type="button" class="stat" data-goto="facturen"><div class="lbl">${esc(vertaal("dashboard.openstaand"))}</div>
+      <div class="val">${euro(t.openstaand)}</div>
+      <div class="note">${esc(vertaalAantal("dashboard.nFacturenOpen", t.nOpen))}</div></button>
+    <button type="button" class="stat ${t.nTeLaat ? "d" : ""}" data-goto="facturen"><div class="lbl">${esc(vertaal("dashboard.teLaat"))}</div>
+      <div class="val">${euro(t.teLaat)}</div>
+      <div class="note">${esc(t.nTeLaat ? vertaalAantal("dashboard.nFacturenTeLaat", t.nTeLaat) : vertaal("dashboard.nietsTeLaat"))}</div></button>
+    <button type="button" class="stat ${g.offertesBijnaVerlopen.length ? "w" : ""}" data-goto="offertes"><div class="lbl">${esc(vertaal("dashboard.offertesBijnaVerlopen"))}</div>
+      <div class="val">${g.offertesBijnaVerlopen.length}</div>
+      <div class="note">${esc(vertaalAantal("dashboard.nOffertesOpen", t.nOffertes))}</div></button>`;
+  vak.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => ga(b.dataset.goto)));
+
+  const rij = (d, extra) => `<div class="dash-rij"><span class="mono">${esc(d.nr)}</span>
+      <span class="nm">${esc(d.klant || "—")}</span><span class="bd">${euro(d.totaal)}</span>
+      <span style="color:var(--text-dim);font-size:12px">${esc(extra)}</span>
+      <button class="btn sm" type="button" data-doc="${esc(d.id)}">${esc(vertaal("dashboard.openen"))}</button></div>`;
+  const delen = [];
+  if(g.facturenTeLaat.length) delen.push(`<div><h4>${esc(vertaal("dashboard.teLaatKop"))}</h4>${
+    g.facturenTeLaat.slice(0, 6).map(d => rij(d, vertaal("dashboard.vervaldOp", { datum: datumKort(d.vervaldatum) }))
+      .replace(`<button class="btn sm" type="button" data-doc="${esc(d.id)}">`,
+               `<button class="btn sm" type="button" data-herinner="${esc(d.id)}">${esc(vertaal("herinnering.kort"))}</button><button class="btn sm" type="button" data-doc="${esc(d.id)}">`)).join("")}</div>`);
+  if(g.offertesBijnaVerlopen.length) delen.push(`<div><h4>${esc(vertaal("dashboard.offertesKop"))}</h4>${
+    g.offertesBijnaVerlopen.slice(0, 6).map(d => rij(d, vertaal("dashboard.geldigTot", { datum: datumKort(d.vervaldatum) }))).join("")}</div>`);
+  lijst.hidden = !delen.length;
+  lijst.innerHTML = delen.length ? `<div class="dash-lijst">${delen.join("")}</div>` : "";
+  lijst.querySelectorAll("[data-herinner]").forEach(b => b.addEventListener("click", async () => {
+    if(!docLijst.some(x => x.id === b.dataset.herinner)) await haalDocumenten();
+    const d = docLijst.find(x => x.id === b.dataset.herinner);
+    if(d) stuurHerinnering(d);
+  }));
+  lijst.querySelectorAll("[data-doc]").forEach(b => b.addEventListener("click", async () => {
+    if(!docLijst.some(x => x.id === b.dataset.doc)) await haalDocumenten();
+    openDocMetId(b.dataset.doc);
+  }));
+}
+function datumKort(dag){
+  if(!dag) return "—";
+  const d = new Date(dag + "T12:00:00");
+  return d.toLocaleDateString(landInstelling(), { day:"numeric", month:"short" });
 }
 
 /* Wat laten we zien als er nog geen lijn te tekenen valt? Dat hangt ervan af
@@ -7525,8 +9099,11 @@ function bestelAdvies(a){
 }
 
 function bestelLijst(){
+  /* Een artikel met de Besteld-tag blijft op de lijst tot alles binnen is,
+     ook als een deellevering het al boven het minimum bracht: anders is de
+     knop Ontvangen voor de rest nergens meer te vinden. */
   return actieveArtikelen()
-    .filter(a => status(a) !== "ok")
+    .filter(a => !a.geenVoorraad && (status(a) !== "ok" || a.besteld))
     .map(a => {
       const advies = bestelAdvies(a);
       return { a, bestellen: advies.bestellen, advies,
@@ -7634,7 +9211,8 @@ function tekenBestel(){
           dagen !== null ? `<div style="font-size:11.5px;color:var(--text-dim);margin-top:3px">${esc(vertaalAantal("bestellijst.dagenVooruit", dagen))}</div>` : ""}</td>
         <td><div class="row-actions">
           ${a.besteld
-            ? `<button class="btn sm schrijf-alleen" onclick="zetBesteld('${a.id}', false)" title="${esc(vertaal("bestellijst.markeringWeghalenTitel"))}">${esc(vertaal("bestellijst.besteldOngedaan"))}</button>`
+            ? `<button class="btn sm primary" onclick="ontvangBestelling('${a.id}')" title="${esc(vertaal("bestellijst.ontvangenTitel"))}">${ico("omlaag","ic-s")} ${esc(vertaal("bestellijst.ontvangen"))}</button>
+               <button class="btn sm schrijf-alleen" onclick="zetBesteld('${a.id}', false)" title="${esc(vertaal("bestellijst.markeringWeghalenTitel"))}">${esc(vertaal("bestellijst.besteldOngedaan"))}</button>`
             : `<button class="btn sm primary schrijf-alleen" onclick="zetBesteld('${a.id}', true)" title="${esc(vertaal("bestellijst.markeerTitel"))}">${esc(vertaal("bestellijst.markeerAlsBesteld"))}</button>`}
         </div></td></tr>`;
 
@@ -7651,6 +9229,8 @@ function tekenBestel(){
               ${esc(vertaal("bestellijst.groepTeBestellen", { aantal: getalLos(stuks) }))}${
                 l && l.levertijd ? ` · ${esc(vertaal("leverancier.levertijdDagen", { dagen: l.levertijd }))}` : ""}${
                 l && l.klantnummer ? ` · ${esc(vertaal("leverancier.klantnrKort", { nummer: l.klantnummer }))}` : ""}</span>
+            ${l ? `<button class="btn sm bestelinkoop schrijf-alleen" data-id="${esc(l.id)}"
+                     title="${esc(vertaal("inkoop.uitBestellijstTitel"))}">${ico("plus","ic-s")} ${esc(vertaal("inkoop.uitBestellijst"))}</button>` : ""}
             <button class="btn sm bestelcsv schrijf-alleen" data-id="${esc(sleutel || "geen")}"
                     title="${esc(vertaal("bestellijst.csvGroepTitel"))}">${ico("omlaag","ic-s")} CSV</button>
             ${l ? `<button class="btn sm primary bestelmail schrijf-alleen" data-id="${esc(l.id)}"
@@ -7665,6 +9245,8 @@ function tekenBestel(){
 
   $$("#tbodyBestel .bestelmail").forEach(b =>
     b.addEventListener("click", () => maakBestelmail(b.dataset.id)));
+  $$("#tbodyBestel .bestelinkoop").forEach(b =>
+    b.addEventListener("click", e => { e.stopPropagation(); inkoopUitBestellijst(b.dataset.id); }));
   $$("#tbodyBestel .bestelcsv").forEach(b =>
     b.addEventListener("click", () => bestelCsv(b.dataset.id === "geen" ? "geen" : b.dataset.id)));
 
@@ -7676,13 +9258,31 @@ function tekenBestel(){
     : vertaal("bestellijst.allesOpVoorraad");
 }
 
+/* De bestelling is binnen: het boekscherm staat klaar met Inboeken en het
+   bestelde aantal. Na het boeken verdwijnt de tag vanzelf (zie boek() op de
+   server), of blijft hij staan met wat er nog moet komen. */
+function ontvangBestelling(id){
+  const a = db.artikelen.find(x => x.id === id);
+  if(!a) return;
+  snelBoek(id);
+  const r = document.querySelector('input[name="mtype"][value="in"]');
+  if(r){ r.checked = true; r.dispatchEvent(new Event("change", { bubbles:true })); }
+  const los = document.querySelector('input[name="boekeenheid"][value="los"]');
+  if(los){ los.checked = true; los.dispatchEvent(new Event("change", { bubbles:true })); }
+  const n = (a.besteld && a.besteld.aantal) || (bestelAdvies(a) || {}).bestellen || 1;
+  $("#boekAantal").value = n;
+  if(!$("#boekNotitie").value) $("#boekNotitie").value = vertaal("bestellijst.ontvangenNotitie");
+  tekenBoekPreview();
+  $("#boekAantal").focus(); $("#boekAantal").select();
+}
+
 /* Tagje "Besteld" met datum en notitie — puur informatief voor collega's. */
 function bestelTag(a){
   if(!a.besteld) return "";
   const b = a.besteld;
   return `<div class="besteld-tag" title="${esc(vertaal("bestellijst.besteldDoor", { door: b.door || "—" }))}">
     <span class="pill besteld">${ico("vink","ic-s")} ${esc(vertaal("bestellijst.besteld"))}</span>
-    <span class="bt-meta">${datum(b.tijd)}${b.door ? " · " + esc(b.door) : ""}${
+    <span class="bt-meta">${b.aantal ? esc(vertaal("bestellijst.nogOnderweg", { aantal: b.aantal })) + " · " : ""}${datum(b.tijd)}${b.door ? " · " + esc(b.door) : ""}${
       b.notitie ? " · " + esc(b.notitie) : ""}</span>
   </div>`;
 }
@@ -7703,6 +9303,9 @@ async function zetBesteld(id, aan){
   $("#btTitel").textContent = vertaal("bestellijst.markerenAlsBesteld");
   $("#btId").value = id;
   $("#btNotitie").value = "";
+  /* Voorstel: wat de bestellijst adviseert, anders het vaste bestelaantal. */
+  const advies = a.geenVoorraad ? null : bestelAdvies(a);
+  $("#btAantal").value = (advies && advies.bestellen) || Number(a.bestelaantal) || "";
   $("#btPreview").innerHTML = `<div class="preview">
     <div class="nm">${esc(a.naam)}</div>
     <div class="meta">${esc(a.sku)} · ${esc(vertaal("bestellijst.nuOpVoorraad", { aantal: a.aantal, eenheid: a.eenheid || "" }))} · ${esc(vertaal("boeken.minKort", { min: a.min || 0 }))}${
@@ -7716,10 +9319,10 @@ $("#btOk").addEventListener("click", async () => {
   if(!a) return sluit("#ovBesteldTag");
   try{
     const r = naSchrijven(await api("api/artikelen/" + encodeURIComponent(a.id) + "/besteld",
-      { method:"POST", body: { notitie: $("#btNotitie").value.trim() } }));
+      { method:"POST", body: { notitie: $("#btNotitie").value.trim(), aantal: $("#btAantal").value.trim() } }));
     zetArtikel(r.artikel);
     sluit("#ovBesteldTag"); alles();
-    toast(`${a.naam} gemarkeerd als besteld`, "ok");
+    toast(vertaal("bestellijst.gemarkeerd", { naam: a.naam }), "ok");
   }catch(e){ meldFout(e); }
 });
 
@@ -8515,7 +10118,43 @@ $("#afGegeven").addEventListener("keydown", e => {
   if(e.key === "Enter"){ e.preventDefault(); $("#btnAfBevestig").click(); }
 });
 
-$("#btnAfBevestig").addEventListener("click", async () => {
+$("#btnAfBevestig").addEventListener("click", () => rekenAf({}));
+
+/* Serienummers: artikelen met "serienummer verplicht" krijgen er één per
+   stuk. Ontbreken ze nog, dan eerst het venster om ze te scannen of te typen. */
+function bonZonderSerie(){
+  return bon.filter(x => {
+    const a = db.artikelen.find(y => y.id === x.artikelId);
+    return a && a.serienummerVerplicht && (x.serienummers || []).length !== x.aantal;
+  });
+}
+function vraagSerienummers(){
+  const lijst = bon.filter(x => { const a = db.artikelen.find(y => y.id === x.artikelId); return a && a.serienummerVerplicht; });
+  $("#serieVakken").innerHTML = lijst.map(x => {
+    const a = db.artikelen.find(y => y.id === x.artikelId);
+    return `<div class="inp"><label for="serie_${esc(x.artikelId)}">${esc(a.naam)} · ${esc(vertaalAantal("serie.nodig", x.aantal))}</label>
+      <textarea class="field mono serie-in" id="serie_${esc(x.artikelId)}" data-id="${esc(x.artikelId)}" rows="${Math.min(6, Math.max(2, x.aantal))}"
+        spellcheck="false" autocomplete="off">${esc((x.serienummers || []).join("\n"))}</textarea></div>`;
+  }).join("");
+  $("#serieErr").classList.remove("show");
+  open_("#ovSerie");
+  focusStraks(".serie-in");
+}
+$("#serieOk").addEventListener("click", () => {
+  const fout = m => { $("#serieErr").textContent = m; $("#serieErr").classList.add("show"); };
+  for(const t of $$("#serieVakken .serie-in")){
+    const x = bon.find(y => y.artikelId === t.dataset.id);
+    const lijst = t.value.split(/[\n,;]+/).map(v => v.trim()).filter(Boolean);
+    const a = db.artikelen.find(y => y.id === t.dataset.id);
+    if(lijst.length !== x.aantal) return fout(vertaal("serie.aantalKlopt", { naam: a.naam, aantal: x.aantal, ingevuld: lijst.length }));
+    if(new Set(lijst.map(v => v.toLowerCase())).size !== lijst.length) return fout(vertaal("serie.dubbel", { naam: a.naam }));
+    x.serienummers = lijst;
+  }
+  sluit("#ovSerie");
+  rekenAf({});
+});
+
+async function rekenAf(extra){
   const err = $("#afErr");
   const misluk = m => { err.textContent = m; err.classList.add("show"); };
   err.classList.remove("show");
@@ -8529,18 +10168,19 @@ $("#btnAfBevestig").addEventListener("click", async () => {
     return misluk(vertaal("kassa.teWeinigOntvangen"));
   if(betaalwijze === "op_rekening" && !$("#afBedrijf").value)
     return misluk(vertaal("kassa.bedrijfVerplicht"));
+  if(bonZonderSerie().length) return vraagSerienummers();
 
   const knop = $("#btnAfBevestig");
   knop.disabled = true;
   try{
-    const r = naSchrijven(await api("api/verkopen", { method: "POST", body: {
-      regels: bon.map(x => ({ artikelId: x.artikelId, aantal: x.aantal })),
+    const r = naSchrijven(await api("api/verkopen", { method: "POST", body: Object.assign({
+      regels: bon.map(x => ({ artikelId: x.artikelId, aantal: x.aantal, serienummers: x.serienummers || [] })),
       betaalwijze,
       korting: $("#afKorting").value.trim(),
       gegeven: contant ? gegeven : "",
       bedrijfId: $("#afBedrijf").value,
       notitie: $("#afNotitie").value.trim()
-    }}));
+    }, extra)}));
     bon = [];
     sluit("#ovAfrekenen");
     await synchroniseer();
@@ -8548,12 +10188,20 @@ $("#btnAfBevestig").addEventListener("click", async () => {
     toast(vertaal("kassa.verkoopGelukt",
       { nr: r.verkoop.nr, bedrag: euro(r.verkoop.totaal) }), "ok", 5000);
   }catch(e){
+    /* Gereserveerd voor een offerte: een beheerder mag bewust doorzetten. */
+    if(e.veld === "reservering" && beheerder() && !extra.reserveringNegeren){
+      knop.disabled = false;
+      return bevestig(vertaal("kassa.gereserveerdTitel"), e.message,
+        () => rekenAf(Object.assign({}, extra, { reserveringNegeren: true })),
+        vertaal("kassa.gereserveerdLetOp"));
+    }
+    if(e.veld === "serienummers"){ knop.disabled = false; misluk(e.message); return; }
     misluk(e.message || vertaal("algemeen.fout"));
     synchroniseer();              // de voorraad kan intussen veranderd zijn
   }finally{
     knop.disabled = false;
   }
-});
+}
 
 /* ---- de bon zoals hij op papier komt ---- */
 
@@ -8586,7 +10234,8 @@ function bonHtml(v){
        het bedrag, dus in "2 × € 14,12" hoort het niet nog een keer. */
     return `<div class="rg">
       <span>${esc(r.naam)}<div class="om">${Math.abs(r.aantal)} × ${esc(euro(stukIncl))}
-        · ${esc(typeof L.btw === "function" ? L.btw(tarief) : L.btw.replace(/{tarief}/g, tarief))}</div></span>
+        · ${esc(typeof L.btw === "function" ? L.btw(tarief) : L.btw.replace(/{tarief}/g, tarief))}</div>${
+        (r.serienummers || []).length ? `<div class="om">${esc(vertaal("serie.sn"))} ${esc(r.serienummers.join(", "))}</div>` : ""}</span>
       <span class="bd">${esc(euro(uitCent(inclC)))}</span></div>`;
   }).join("");
 
@@ -9393,7 +11042,8 @@ async function snelBoekEen(id, type){
   zetMutatie(r.mutatie);
   const bij = r.artikel;
   misschienMelden(voorStand, bij);
-  toast(`${bij.naam}: ${r.mutatie.van} → ${bij.aantal}`, "ok");
+  toast(`${bij.naam}: ${r.mutatie.van} → ${bij.aantal}`, "ok", 10000,
+    { tekst: vertaal("boeken.ongedaanMaken"), doe: () => maakBoekingOngedaan(r.mutatie, voorStand) });
   if(status(bij) === "out")      toast(vertaal("boeken.nuOp", { naam: bij.naam }), "err", 5000);
   else if(status(bij) === "low") toast(vertaal("boeken.nuOnderMinimum", { naam: bij.naam, min: bij.min }), "warn", 5000);
   alles();
@@ -9779,7 +11429,7 @@ function importMapTekenPreview(){
       vertaal("importMap.voorbeeldTitel", { getoond: tonen.length, aantal: bruikbaar.length });
   const locatieVan = r => [r.magazijn, r.stelling, r.vak].filter(Boolean).join("-");
   $("#importMapPreview").innerHTML = !tonen.length ? "" :
-    `<thead><tr>${IMPORT_PREVIEW_KOLOMMEN.map(k => `<th>${esc(vertaal(k[0]))}</th>`).join("")}</tr></thead>
+    `<thead><tr>${IMPORT_PREVIEW_KOLOMMEN.map(k => `<th scope="col">${esc(vertaal(k[0]))}</th>`).join("")}</tr></thead>
      <tbody>${tonen.map(r => `<tr>${IMPORT_PREVIEW_KOLOMMEN.map(k =>
        `<td>${esc(k[1] === "_locatie" ? locatieVan(r) : r[k[1]])}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
@@ -10071,7 +11721,7 @@ async function naInloggen(){
    je eigen account en je eigen weergave (taal, thema, menu) mag iedereen;
    de rest gaat over het hele bedrijf en is voor beheerders. Klanten en
    leveranciers staan niet meer bij de instellingen maar bij Relaties. */
-const INST_VOOR_IEDEREEN = ["overzicht", "account", "weergave"];
+const INST_VOOR_IEDEREEN = ["overzicht", "account", "weergave", "verbinding"];
 function magInstSectie(naam){
   if(beheerder()) return true;
   return INST_VOOR_IEDEREEN.includes(naam);
@@ -11500,6 +13150,14 @@ const CHAT_WIJZIG_VELD = {
 };
 
 function chatVoorstelRegels(actie){
+  if(actie.soort === "offerte"){
+    const tot = actie.regels.reduce((t, r) => t + r.aantal * r.prijs, 0);
+    return actie.regels.map(r => `${esc(getalLos(r.aantal))} × ${esc(r.omschrijving)} — ${esc(euro(r.prijs))}`).join("<br>") +
+      `<br><strong>${esc(vertaal("chat.offerteTotaal", { bedrag: euro(tot) }))}</strong>` +
+      (actie.referentie ? `<br>${esc(vertaal("documenten.a4.referentie"))}: ${esc(actie.referentie)}` : "");
+  }
+  if(actie.soort === "betaald")
+    return esc(vertaal("chat.betaaldRegel", { klant: actie.klant || "—", bedrag: euro(actie.totaal) }));
   if(actie.soort === "artikelwijziging"){
     return Object.keys(actie.wijziging || {})
       .filter(k => CHAT_WIJZIG_VELD[k])
@@ -11516,7 +13174,9 @@ function chatVoorstelRegels(actie){
 function chatVoegVoorstel(actie){
   const wrap = document.createElement("div");
   wrap.className = "chat-voorstel";
-  const kopTekst = actie.soort === "artikelwijziging" ? vertaal("chat.voorstelWijziging") : vertaal("chat.voorstelBoeking");
+  const kopTekst = actie.soort === "artikelwijziging" ? vertaal("chat.voorstelWijziging")
+    : actie.soort === "offerte" ? vertaal("chat.voorstelOfferte")
+    : actie.soort === "betaald" ? vertaal("chat.voorstelBetaald") : vertaal("chat.voorstelBoeking");
   wrap.innerHTML = `
     <div class="kop">${esc(actie.skuOfId)} — ${esc(kopTekst)}</div>
     <div>${chatVoorstelRegels(actie)}</div>
@@ -11601,6 +13261,24 @@ async function chatBevestigActie(actie, wrapEl){
         role:"tool", tool_call_id: actie.tool_call_id,
         content: JSON.stringify({ ok:true, artikel: r.artikel })
       }]);
+      return;
+    }
+    if(actie.soort === "offerte" || actie.soort === "betaald"){
+      const r = naSchrijven(await api(actie.soort === "offerte" ? "api/chat/offerte" : "api/chat/betaald",
+        { method:"POST", body: actie }));
+      wrapEl.remove();
+      const d = r.document;
+      chatVoegBericht("systeem", vertaal(actie.soort === "offerte" ? "chat.offerteGemaakt" : "chat.betaaldGezet",
+        { nr: d.nr || vertaal("documenten.status_concept"), klant: d.bedrijfNaam || "" }));
+      chatBerichten = chatBerichten.concat([{ role:"tool", tool_call_id: actie.tool_call_id,
+        content: JSON.stringify({ ok: true, document: { id: d.id, nummer: d.nr, status: d.status, totaal: d.totaal } }) }]);
+      haalDocumenten();
+      if(actie.soort === "offerte"){
+        const knop = document.createElement("button");
+        knop.className = "btn sm"; knop.type = "button"; knop.textContent = vertaal("chat.openOfferte");
+        knop.addEventListener("click", () => { ga("offertes"); setTimeout(() => openDocEditor("offerte", d), 50); });
+        $("#chatBerichten").lastElementChild.appendChild(knop);
+      }
       return;
     }
     const r = await api("api/chat/boeken", { method:"POST", body: actie });
@@ -11761,6 +13439,9 @@ function vulInstFormulier(){
   $("#setLbVak").value   = i.lbVak === STD_INST.lbVak ? "" : (i.lbVak||"");
   $$('input[name="thema"]').forEach(r => r.checked = (r.value === (i.thema||"donker")));
   $("#setSessie").value = String(i.sessieUren || STD_INST.sessieUren);
+  $("#setSchermslot").value = String(i.schermslotMinuten ?? STD_INST.schermslotMinuten);
+  if(!$("#setSchermslot").value) $("#setSchermslot").value = "10";
+  $("#setSchermslotApparaat").checked = schermslotUitHier();
   $$('input[name="bestelExport"]').forEach(r => r.checked = (r.value === (i.bestelExport ? "aan" : "uit")));
   $("#setBestelTijd").value = i.bestelExportTijd || STD_INST.bestelExportTijd;
   $("#setWebhook").value    = i.webhook || "";
@@ -11988,6 +13669,7 @@ function bouwInstUit(){
     lbStelling: $("#setLbStel").value.trim() || STD_INST.lbStelling,
     lbVak:      $("#setLbVak").value.trim()  || STD_INST.lbVak,
     sessieUren: Number($("#setSessie").value) || STD_INST.sessieUren,
+    schermslotMinuten: Number($("#setSchermslot").value),
     bestelExport: !!db.inst.bestelExport,
     bestelExportTijd: db.inst.bestelExportTijd || STD_INST.bestelExportTijd,
     bonKop:     $("#setBonKop").value.trim() || STD_INST.bonKop,
@@ -12088,7 +13770,7 @@ const INST_AUTO_INPUT_VELDEN = [
   "#setFactuurVoet","#setOfferteVoet"
 ];
 const INST_AUTO_CHANGE_VELDEN = [
-  "#setSessie","#setBonLettergrootte","#setBonBreedte","#setPdfDelen","#setPcppPlakken","#setBtwKor","#setLogoZwarteBalk",
+  "#setSessie","#setSchermslot","#setBonLettergrootte","#setBonBreedte","#setPdfDelen","#setPcppPlakken","#setBtwKor","#setLogoZwarteBalk",
   "#setBonToonNummer","#setBonToonAangeslagen","#setBonToonBtw"
 ];
 /* ---- Productinfo via barcode: aan/uit en welke velden standaard aangevinkt ---- */
@@ -12346,6 +14028,7 @@ function docStatusPill(d){
 
 async function haalDocumenten(){
   if(!magKassa() || docBezig) return;
+  if(!window.ZXing) laadZxing().catch(() => {});     // voor de QR-betaalcode op facturen
   docBezig = true;
   try{
     const r = await api("api/documenten");
@@ -12727,6 +14410,9 @@ function tekenDocRegels(){
         ${r.artikelId ? `<div class="sku-tag">${ico("voorraad", "ic-s")}${esc(r.sku || "")}
           <button type="button" data-ontkoppel title="${esc(vertaal("documenten.ontkoppel"))}"
                   aria-label="${esc(vertaal("documenten.ontkoppel"))}">×</button></div>` : ""}
+        ${docRegelSerie(r) ? `<input class="field mono doc-serie" data-v="serienummers" maxlength="4000"
+            value="${esc(Array.isArray(r.serienummers) ? r.serienummers.join(", ") : (r.serienummers || ""))}"
+            placeholder="${esc(vertaal("serie.docPlaceholder"))}" aria-label="${esc(vertaal("serie.titel"))}">` : ""}
       </td>
       <td class="c-aantal" data-label="${esc(vertaal("documenten.aantal"))}"><input class="field num" data-v="aantal" inputmode="decimal" value="${esc(invoerGetal(r.aantal))}"
           aria-label="${esc(vertaal("documenten.aantal"))}"></td>
@@ -12742,6 +14428,14 @@ function tekenDocRegels(){
                   aria-label="${esc(vertaal("documenten.regelWeg"))}"><svg class="ic-s" aria-hidden="true"><use href="#i-kruis"/></svg></button></td>
     </tr>`).join("");
   tekenDocSommen();
+}
+
+/* Serienummers: een regel met een artikel waarbij dat verplicht is (of waar
+   al serienummers op staan) krijgt een vak eronder. Op een factuur moet het
+   aantal kloppen voordat hij definitief wordt; dat controleert de server. */
+function docRegelSerie(r){
+  const a = r.artikelId ? db.artikelen.find(x => x.id === r.artikelId) : null;
+  return (a && a.serienummerVerplicht) || (Array.isArray(r.serienummers) ? r.serienummers.length : String(r.serienummers || "").trim());
 }
 
 /* Kiest iemand een artikel uit de lijst onder het omschrijvingsvak, dan
@@ -12825,7 +14519,8 @@ function bouwDocUit(){
       .filter(r => String(r.omschrijving || "").trim() || r.artikelId || String(r.prijs || "").trim())
       .map(r => ({
         artikelId: r.artikelId || null, omschrijving: String(r.omschrijving || "").trim(),
-        aantal: r.aantal, eenheid: r.eenheid || "", prijs: r.prijs, korting: r.korting || 0, btw: btwVan(r)
+        aantal: r.aantal, eenheid: r.eenheid || "", prijs: r.prijs, korting: r.korting || 0, btw: btwVan(r),
+        serienummers: r.serienummers || []
       }))
   };
 }
@@ -12912,6 +14607,7 @@ function toonDocument(d){
       acties.push(knop("weg", "documenten.verwijderen", "danger"));
     }else{
       if(d.status === "open")    acties.push(knop("betaald", "documenten.markeerBetaald", "primary"));
+      if(d.status === "open" && d.teLaat) acties.push(knop("herinnering", "herinnering.knop"));
       if(d.status === "betaald") acties.push(knop("onbetaald", "documenten.markeerOnbetaald"));
       if(d.status !== "gecrediteerd") acties.push(knop("crediteer", "documenten.crediteren", "danger"));
       const credit = docLijst.find(x => x.creditVan === d.id);
@@ -12933,6 +14629,33 @@ function toonDocument(d){
   $("#dbPdf").title = concept ? vertaal("documenten.eerstDefinitief") : "";
   $("#dbTip").textContent = concept ? vertaal("documenten.tipConcept") : vertaal("documenten.tipPdf");
   if(!$("#ovDocBekijk").classList.contains("open")) open_("#ovDocBekijk");
+}
+
+/* Betaalherinnering: een mail met de factuurgegevens en (als het IBAN er
+   is) de betaalgegevens, klaar in het mailprogramma. Stakkx telt mee hoe
+   vaak er een herinnering is gestuurd; de tweede en latere zijn strenger. */
+async function stuurHerinnering(d){
+  const i = db.inst || {};
+  const n = (d.herinneringen || 0) + 1;
+  const dagen = Math.max(1, Math.round((Date.now() - new Date(d.vervaldatum + "T12:00:00")) / 86400000));
+  const tekst = [
+    vertaal("documenten.mail.aanhef", { naam: d.bedrijfContact || d.bedrijfNaam || "" }), "",
+    vertaal(n > 1 ? "herinnering.tekstOpnieuw" : "herinnering.tekst",
+      { nr: d.nr, datum: dagLang(d.datum), bedrag: euro(d.totaal), verval: dagLang(d.vervaldatum), dagen }), "",
+    i.bedrijfIban ? vertaal("herinnering.betaalMetIban", { bedrag: euro(d.totaal), iban: i.bedrijfIban, naam: i.bedrijf || "", nr: d.nr })
+                  : vertaal("herinnering.betaalZonderIban", { nr: d.nr }),
+    vertaal("herinnering.alBetaald"), "",
+    vertaal("documenten.mail.groet"), ikBenHet ? ikBenHet.naam : "", i.bedrijf || ""
+  ].filter((r, k, a) => r !== "" || (k > 0 && a[k - 1] !== "")).join("\n");
+  const onderwerp = vertaal(n > 1 ? "herinnering.onderwerpOpnieuw" : "herinnering.onderwerp", { nr: d.nr, bedrijf: i.bedrijf || "" });
+  window.location.href = `mailto:${encodeURIComponent(d.bedrijfEmail || "")}?subject=${encodeURIComponent(onderwerp)}&body=${encodeURIComponent(tekst)}`;
+  try{
+    const r = naSchrijven(await api(`api/documenten/${encodeURIComponent(d.id)}/herinnering`, { method: "POST" }));
+    await haalDocumenten();
+    if(docInBeeld && docInBeeld.id === d.id) toonDocument(r.document);
+    dashGeldTijd = 0;
+    toast(vertaal(d.bedrijfEmail ? "herinnering.klaar" : "herinnering.geenAdres", { nr: d.nr, aantal: n }), d.bedrijfEmail ? "ok" : "warn", 7000);
+  }catch(e){ meldFout(e); }
 }
 
 async function docActie(pad, body, methode){
@@ -12996,6 +14719,7 @@ $("#dbActies").addEventListener("click", async e => {
         }catch(err){ meldFout(err); }
       }, letOp);
     }
+    if(actie === "herinnering") return stuurHerinnering(d);
     if(actie === "betaald" || actie === "onbetaald"){
       const r = await docActie("betaald", undefined, actie === "betaald" ? "POST" : "DELETE");
       toonDocument(r.document);
@@ -13018,6 +14742,47 @@ $("#dbActies").addEventListener("click", async e => {
 });
 
 /* ---------------- Het A4-vel ---------------- */
+
+/* ---- QR-betaalcode (EPC/SEPA) ----
+   De QR-code van de European Payments Council: de bank-app leest naam, IBAN,
+   bedrag en omschrijving. zxing (die we al hebben voor de scanner) maakt de
+   matrix; laadZxing() wordt bij Offertes en facturen alvast opgehaald. */
+function epcTekst(d){
+  const i = db.inst || {};
+  const iban = String(i.bedrijfIban || "").replace(/\s+/g, "").toUpperCase();
+  if(d.soort !== "factuur" || d.status !== "open" || !/^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/.test(iban)) return "";
+  if(!(d.totaal >= 0.01 && d.totaal <= 999999999.99)) return "";
+  return ["BCD", "002", "1", "SCT", "", String(i.bedrijf || "").slice(0, 70) || "Stakkx", iban,
+          "EUR" + Number(d.totaal).toFixed(2), "", "", String(d.nr || "").slice(0, 140)].join("\n");
+}
+const qrCache = new Map();
+function epcQrMatrix(d){
+  const tekst = epcTekst(d);
+  if(!tekst || !window.ZXing) return null;
+  if(qrCache.has(tekst)) return qrCache.get(tekst);
+  try{
+    const Z = window.ZXing;
+    const hints = new Map();
+    hints.set(Z.EncodeHintType.CHARACTER_SET, "UTF-8");
+    const m = Z.QRCodeEncoder.encode(tekst, Z.QRCodeDecoderErrorCorrectionLevel.M, hints).getMatrix();
+    const rijen = [];
+    for(let y = 0; y < m.getHeight(); y++){
+      const r = [];
+      for(let x = 0; x < m.getWidth(); x++) r.push(m.get(x, y) === 1);
+      rijen.push(r);
+    }
+    qrCache.set(tekst, rijen);
+    return rijen;
+  }catch(e){ return null; }
+}
+function epcQrSvg(d){
+  const m = epcQrMatrix(d);
+  if(!m) return "";
+  const n = m.length;
+  let pad = "";
+  m.forEach((r, y) => r.forEach((aan, x) => { if(aan) pad += `M${x} ${y}h1v1h-1z`; }));
+  return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="${esc(vertaal("documenten.a4.scanOmTeBetalen"))}"><path d="${pad}" fill="#000"/></svg>`;
+}
 
 function docHtml(d){
   const i = db.inst || {};
@@ -13042,7 +14807,8 @@ function docHtml(d){
   ].filter(Boolean);
 
   const regels = d.regels.map(r => `<tr>
-      <td>${esc(r.omschrijving)}${r.sku ? `<div class="sku">${esc(r.sku)}</div>` : ""}</td>
+      <td>${esc(r.omschrijving)}${r.sku ? `<div class="sku">${esc(r.sku)}</div>` : ""}${
+        (r.serienummers || []).length ? `<div class="sku">${esc(vertaal("serie.sn"))} ${esc(r.serienummers.join(", "))}</div>` : ""}</td>
       <td class="num">${esc(getalLos(r.aantal))}${r.eenheid ? " " + esc(r.eenheid) : ""}</td>
       <td class="num">${esc(inbegrepen(r) ? L("inbegrepen") : euro(r.prijs))}</td>
       ${metKorting ? `<td class="num">${Number(r.korting) ? esc(getalLos(r.korting)) + "%" : ""}</td>` : ""}
@@ -13117,7 +14883,8 @@ function docHtml(d){
     <div class="d-sommen">${sommen}</div>
     ${d.opmerking ? `<div class="d-tekst">${esc(d.opmerking)}</div>` : ""}
     ${kor && factuurAchtig ? `<div class="d-kor">${esc(vertaal("documenten.korTekst"))}</div>` : ""}
-    ${betaal ? `<div class="d-betaal">${esc(betaal)}</div>` : ""}
+    ${betaal ? `<div class="d-betaal${epcQrSvg(d) ? " met-qr" : ""}"><span>${esc(betaal)}</span>${epcQrSvg(d)
+      ? `<div class="d-qr">${epcQrSvg(d)}<div>${esc(vertaal("documenten.a4.scanOmTeBetalen"))}</div></div>` : ""}</div>` : ""}
     ${voet ? `<div class="d-tekst d-dim">${esc(voet)}</div>` : ""}
     <div class="d-voet">${onderregel}</div>
   </div>`;
@@ -13316,7 +15083,8 @@ async function maakDocPdf(d){
   kopRegels();
   for(const r of d.regels){
     letter(9.5, false);
-    const stukken = pdf.splitTextToSize(T(r.omschrijving), omsBreed);
+    const sn = (r.serienummers || []).length ? "\n" + vertaal("serie.sn") + " " + r.serienummers.join(", ") : "";
+    const stukken = pdf.splitTextToSize(T(r.omschrijving + sn), omsBreed);
     const hoog = stukken.length * regel(9.5) + 1.2;
     if(y + hoog > H - 30) nieuweBladzijde();
     letter(9.5, false); kleur(donker);
@@ -13386,7 +15154,35 @@ async function maakDocPdf(d){
   }else if(d.soort === "offerte"){
     betaal = vertaal("documenten.a4.offerteGeldig", { datum: dagLang(d.vervaldatum) });
   }
-  blok(betaal, { kader: true });
+  /* EPC-QR (SEPA): de klant scant hem met de bank-app en bedrag, IBAN en
+     factuurnummer staan al ingevuld. Alleen bij een openstaande factuur. */
+  const qr = epcQrMatrix(d);
+  if(qr && betaal){
+    const maat = 28, kantlijn = 3.5;
+    letter(9.5, false);
+    const stukken = pdf.splitTextToSize(T(betaal), R - M - 2 * kantlijn - maat - 6);
+    const hoog = Math.max(maat + 2 * kantlijn + 4, 2 * kantlijn + 2.6 + (stukken.length - 1) * regel(9.5) + 0.9);
+    if(y + hoog > H - 22){ pdf.addPage(); y = 20; }
+    pdf.setFillColor(244, 246, 248); pdf.roundedRect(M, y, R - M, hoog, 2, 2, "F");
+    kleur(donker); pdf.text(stukken, M + kantlijn, y + kantlijn + 2.6);
+    const x0 = R - kantlijn - maat, y0 = y + kantlijn;
+    pdf.setFillColor(255, 255, 255); pdf.rect(x0 - 1, y0 - 1, maat + 2, maat + 2, "F");
+    const n = qr.length, mod = maat / n;
+    pdf.setFillColor(0, 0, 0);
+    for(let yy = 0; yy < n; yy++){
+      let start = -1;
+      for(let xx = 0; xx <= n; xx++){
+        const aan = xx < n && qr[yy][xx];
+        if(aan && start < 0) start = xx;
+        if(!aan && start >= 0){ pdf.rect(x0 + start * mod, y0 + yy * mod, (xx - start) * mod + 0.02, mod + 0.02, "F"); start = -1; }
+      }
+    }
+    letter(6.5, false); kleur(grijs);
+    pdf.text(T(vertaal("documenten.a4.scanOmTeBetalen")), x0 + maat / 2, y0 + maat + 3, { align: "center" });
+    y += hoog + 5;
+  }else{
+    blok(betaal, { kader: true });
+  }
   blok(d.soort === "offerte" ? i.offerteVoet : i.factuurVoet, { kleurTekst: grijs });
 
   /* Voetregel op elke bladzijde. */
@@ -13494,6 +15290,8 @@ function alles(){
   if(p === "page-verkopen")     haalVerkopen();
   if(p === "page-documenten")   haalDocumenten();
   if(p === "page-relaties")     toonRelatieTab(relatieTab);
+  if(p === "page-telrondes")    haalTelrondes();
+  if(p === "page-inkoop")       haalInkoop();
   if(p === "page-instellingen"){ tekenWisSub(); if(instSectie === "overzicht") tekenInstOverzicht(); }
 }
 

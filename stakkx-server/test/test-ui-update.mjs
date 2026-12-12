@@ -64,6 +64,25 @@ await new Promise(res => s.once("listening", res));
 const adres = "http://127.0.0.1:" + s.address().port + "/";
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+
+/* Automatische artikelnummering is een keuze per browser en staat standaard
+   uit. Deze tests rekenen erop dat hij aan staat, behalve waar een test hem
+   zelf uitzet. Het schermslot staat in de tests uit. */
+{
+  const nieuwContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const c = await nieuwContext(...a);
+    await c.addInitScript(() => {
+      try{ if(localStorage.getItem("autoNummeringAan") === null)
+             localStorage.setItem("autoNummeringAan", "true");
+           /* Het schermslot (standaard na 10 minuten) hoort niet midden in
+              een lange testreeks toe te slaan; de schermslottest zet hem zelf aan. */
+           if(localStorage.getItem("stakkxSchermslotUit") === null)
+             localStorage.setItem("stakkxSchermslotUit", "1"); }catch(e){}
+    });
+    return c;
+  };
+}
 const p = await browser.newPage();
 await p.goto(adres);
 
@@ -92,7 +111,8 @@ await test("controleren toont de nieuwe versie met wat er nieuw is", async () =>
   await p.waitForFunction(() => /99\.0\.0/.test(document.querySelector("#updStatus").textContent));
   eis(await p.locator("#btnUpdInstalleer").isVisible(), "installeerknop zichtbaar");
   eis(/Bijwerken naar 99\.0\.0/.test(await p.textContent("#btnUpdInstalleer")));
-  eis(/Mooie nieuwe dingen/.test(await p.textContent("#updNotities")));
+  /* geen hele changelog meer in het blok, wel een link naar de releases */
+  eis(await p.locator("#updNotities a[href*='github.com']").count() === 1, "link naar wat er nieuw is");
 });
 
 await test("een mislukte download wordt gemeld en er verandert niets", async () => {
@@ -115,7 +135,7 @@ await test("in het Engels", async () => {
   await p.click("#btnUpdControleer");
   await p.waitForFunction(() => /available/.test(document.querySelector("#updStatus").textContent));
   eis(/Update to 99\.0\.0/.test(await p.textContent("#btnUpdInstalleer")));
-  eis(/Nice new things/.test(await p.textContent("#updNotities")));
+  eis(await p.locator("#updNotities a[href*='github.com']").count() === 1, "link naar wat er nieuw is");
   await p.evaluate(async () => { await fetch("api/taal", { method:"POST",
     headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ taal:"nl" }) }); });
 });

@@ -541,6 +541,173 @@ const MIGRATIES = [
          Leeg = nog niets gekozen; dan geldt wat het bedrijf heeft ingesteld. */
       kolomErbij(db, "gebruikers", "voorkeuren", "voorkeuren TEXT NOT NULL DEFAULT ''");
     }
+  },
+  {
+    v: 21,
+    naam: "besteld aantal bij de Besteld-tag",
+    doe(db){
+      /* besteld_aantal: hoeveel er besteld is toen de tag gezet werd. Bij
+         inboeken gaat het binnengekomen aantal eraf; is alles binnen, dan
+         verdwijnt de tag vanzelf. 0 = onbekend: dan haalt de eerste
+         inboeking de tag weg. */
+      kolomErbij(db, "artikelen", "besteld_aantal", "besteld_aantal INTEGER NOT NULL DEFAULT 0");
+    }
+  },
+  {
+    v: 22,
+    naam: "logboek van beheeracties",
+    doe(db){
+      /* Wie heeft een pincode gereset, een rol gewijzigd, een prijs aangepast
+         of een instelling veranderd? Alleen-lezen voor de beheerder. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS beheerlog (
+          id        TEXT PRIMARY KEY,
+          tijd      TEXT NOT NULL DEFAULT '',
+          door      TEXT NOT NULL DEFAULT '',
+          actie     TEXT NOT NULL DEFAULT '',
+          onderwerp TEXT NOT NULL DEFAULT '',
+          details   TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS ix_beheerlog_tijd ON beheerlog(tijd DESC);
+      `);
+    }
+  },
+  {
+    v: 23,
+    naam: "telrondes (inventarisatie)",
+    doe(db){
+      /* Een telronde: per locatie tellen. verwacht is wat er volgens Stakkx
+         lag toen de ronde begon; die zien alleen beheerders. Bij afronden
+         wordt het verschil als correctie geboekt, met de boekingen tijdens
+         het tellen meegerekend. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS telrondes (
+          id             TEXT PRIMARY KEY,
+          nr             INTEGER NOT NULL DEFAULT 0,
+          naam           TEXT NOT NULL DEFAULT '',
+          magazijn       TEXT NOT NULL DEFAULT '',
+          stelling       TEXT NOT NULL DEFAULT '',
+          status         TEXT NOT NULL DEFAULT 'open',
+          aangemaakt     TEXT NOT NULL DEFAULT '',
+          door           TEXT NOT NULL DEFAULT '',
+          afgerond_tijd  TEXT,
+          afgerond_door  TEXT
+        );
+        CREATE TABLE IF NOT EXISTS telregels (
+          id          TEXT PRIMARY KEY,
+          telronde_id TEXT NOT NULL REFERENCES telrondes(id) ON DELETE CASCADE,
+          artikel_id  TEXT NOT NULL,
+          verwacht    INTEGER NOT NULL DEFAULT 0,
+          geteld      INTEGER,
+          door        TEXT NOT NULL DEFAULT '',
+          tijd        TEXT
+        );
+        CREATE INDEX IF NOT EXISTS ix_telregel_ronde ON telregels(telronde_id);
+      `);
+    }
+  },
+  {
+    v: 24,
+    naam: "inkooporders",
+    doe(db){
+      /* Een echte bestelling bij een leverancier: nummer, verwachte
+         leverdatum en per regel hoeveel er al binnen is. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS inkooporders (
+          id               TEXT PRIMARY KEY,
+          nr               TEXT NOT NULL DEFAULT '',
+          leverancier_id   TEXT,
+          leverancier_naam TEXT NOT NULL DEFAULT '',
+          leverancier_email TEXT NOT NULL DEFAULT '',
+          status           TEXT NOT NULL DEFAULT 'concept',
+          datum            TEXT NOT NULL DEFAULT '',
+          verwacht         TEXT NOT NULL DEFAULT '',
+          notitie          TEXT NOT NULL DEFAULT '',
+          aangemaakt       TEXT NOT NULL DEFAULT '',
+          door             TEXT NOT NULL DEFAULT '',
+          besteld_tijd     TEXT,
+          ontvangen_tijd   TEXT
+        );
+        CREATE TABLE IF NOT EXISTS inkoopregels (
+          id         TEXT PRIMARY KEY,
+          order_id   TEXT NOT NULL REFERENCES inkooporders(id) ON DELETE CASCADE,
+          positie    INTEGER NOT NULL DEFAULT 0,
+          artikel_id TEXT,
+          sku        TEXT NOT NULL DEFAULT '',
+          naam       TEXT NOT NULL DEFAULT '',
+          eenheid    TEXT NOT NULL DEFAULT '',
+          aantal     INTEGER NOT NULL DEFAULT 0,
+          ontvangen  INTEGER NOT NULL DEFAULT 0,
+          prijs      DOUBLE PRECISION
+        );
+        CREATE INDEX IF NOT EXISTS ix_inkoopregel_order ON inkoopregels(order_id);
+      `);
+    }
+  },
+  {
+    v: 25,
+    naam: "serienummers",
+    doe(db){
+      /* serienummer_verplicht: bij verkoop en op de factuur moet per stuk een
+         serienummer ingevuld worden (handig voor garantie op onderdelen).
+         De serienummers zelf staan als tekst bij de regel, één per regel. */
+      kolomErbij(db, "artikelen", "serienummer_verplicht", "serienummer_verplicht INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "verkoopregels", "serienummers", "serienummers TEXT NOT NULL DEFAULT ''");
+      kolomErbij(db, "documentregels", "serienummers", "serienummers TEXT NOT NULL DEFAULT ''");
+    }
+  },
+  {
+    v: 26,
+    naam: "prijshistorie",
+    doe(db){
+      /* Elke keer dat de inkoop- of verkoopprijs verandert een regel erbij.
+         De waardegrafiek rekent daarmee met de prijs van toen, en de marge
+         op een verkoop met de inkoopprijs van dat moment. De huidige prijzen
+         gaan er meteen in als beginstand. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS prijshistorie (
+          id         TEXT PRIMARY KEY,
+          artikel_id TEXT NOT NULL,
+          tijd       TEXT NOT NULL DEFAULT '',
+          inkoop     DOUBLE PRECISION,
+          verkoop    DOUBLE PRECISION,
+          door       TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS ix_prijs_art ON prijshistorie(artikel_id, tijd);
+      `);
+      const rijen = db.prepare("SELECT id, inkoop, verkoop, aangemaakt FROM artikelen").all();
+      const inP = db.prepare("INSERT INTO prijshistorie(id,artikel_id,tijd,inkoop,verkoop,door) VALUES(?,?,?,?,?,?)");
+      for(const r of rijen) inP.run(uid(), r.id, r.aangemaakt || new Date().toISOString(), r.inkoop, r.verkoop, "—");
+    }
+  },
+  {
+    v: 27,
+    naam: "meerdere foto's per artikel",
+    doe(db){
+      /* De eerste foto blijft in "fotos" staan (de hoofdfoto, zoals altijd).
+         Extra foto's komen hier, met een volgorde. */
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS extrafotos (
+          id         TEXT PRIMARY KEY,
+          artikel_id TEXT NOT NULL REFERENCES artikelen(id) ON DELETE CASCADE,
+          positie    INTEGER NOT NULL DEFAULT 0,
+          mime       TEXT NOT NULL DEFAULT 'image/jpeg',
+          data       BYTEA NOT NULL,
+          tijd       TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS ix_extrafoto_art ON extrafotos(artikel_id, positie);
+      `);
+    }
+  },
+  {
+    v: 28,
+    naam: "betaalherinneringen",
+    doe(db){
+      /* Hoe vaak en wanneer er een herinnering is gestuurd voor een factuur
+         die over de vervaldatum is. */
+      kolomErbij(db, "documenten", "herinneringen", "herinneringen INTEGER NOT NULL DEFAULT 0");
+      kolomErbij(db, "documenten", "herinnering_tijd", "herinnering_tijd TEXT");
+    }
   }
 ];
 

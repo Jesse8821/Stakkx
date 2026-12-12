@@ -207,11 +207,7 @@ kunt kijken of er niets scheef staat.
 
 ## Nog te doen
 
-- **https**, nodig zodra het buiten het eigen netwerk gebruikt wordt (en het
-  maakt de camerascanner overal bruikbaar)
 - Node meeleveren als één `.exe`, zodat er niets geïnstalleerd hoeft te worden
-- Prijshistorie bewaren, zodat de waardegrafiek met de prijzen van toen rekent
-- Periodieke telrondes (inventarisatie)
 
 ## Licentie
 
