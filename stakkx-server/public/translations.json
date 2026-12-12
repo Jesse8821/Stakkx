@@ -130,7 +130,7 @@
       "opVoorraad": "Op voorraad",
       "laag": "Laag",
       "nietOpVoorraad": "Niet op voorraad",
-      "geenVoorraad": "Geen voorraad"
+      "geenVoorraad": "Geen melding"
     },
     "rollen": {
       "beheerder": "Beheerder",
@@ -445,8 +445,8 @@
       "fotoTeGroot": "Die foto is erg groot (max 12 MB). Maak er een kleinere van.",
       "fotoNietGelezen": "Deze foto kon niet worden ingelezen.",
       "aantalVastTitel": "Wijzig de voorraad via het scherm Boeken, zodat het in de historie komt",
-      "geenVoorraad": "Geen voorraad bijhouden (bv. dienst of arbeid)",
-      "geenVoorraadHint": "Dit artikel is altijd te verkopen, wordt nooit afgeboekt en komt niet op de bestellijst.",
+      "geenVoorraad": "Niet waarschuwen (hoeft niet op voorraad, bv. dienst of arbeid)",
+      "geenVoorraadHint": "Geen melding als het bijna op of op is, en niet op de bestellijst. Je voorraad wordt wel geteld, en ook bij 0 kun je het verkopen.",
       "vulSkuIn": "Vul een SKU / artikelnummer in.",
       "vulOmschrijvingIn": "Vul een omschrijving in.",
       "skuBestaatAl": "Er bestaat al een artikel met SKU {sku}. Kies een ander artikelnummer.",
@@ -2055,7 +2055,7 @@
       "opVoorraad": "In stock",
       "laag": "Low",
       "nietOpVoorraad": "Out of stock",
-      "geenVoorraad": "No stock tracked"
+      "geenVoorraad": "No alert"
     },
     "rollen": {
       "beheerder": "Administrator",
@@ -2370,8 +2370,8 @@
       "fotoTeGroot": "That photo is very large (max 12 MB). Please use a smaller one.",
       "fotoNietGelezen": "This photo could not be read.",
       "aantalVastTitel": "Change the stock level on the Movements screen, so it appears in the history",
-      "geenVoorraad": "Don't track stock (e.g. a service or labour)",
-      "geenVoorraadHint": "This item can always be sold, is never deducted and never appears on the order list.",
+      "geenVoorraad": "No warnings (need not be in stock, e.g. a service or labour)",
+      "geenVoorraadHint": "No alert when it is low or gone, and not on the order list. Stock is still counted, and you can sell it at 0.",
       "vulSkuIn": "Enter an SKU / item number.",
       "vulOmschrijvingIn": "Enter a description.",
       "skuBestaatAl": "An item with SKU {sku} already exists. Choose a different item number.",

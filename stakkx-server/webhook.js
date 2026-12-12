@@ -101,7 +101,7 @@ function locatieVan(a){
    daarna zakken, dan hoor je het niet elke keer opnieuw. */
 
 function zaktErDoorheen(mutatie, artikel){
-  if(!mutatie || !artikel) return false;
+  if(!mutatie || !artikel || artikel.geenVoorraad) return false;
   const van = Number(mutatie.van), naar = Number(mutatie.naar);
   if(!(naar < van)) return false;                 // er ging niets af
   const min = Number(artikel.min) || 0;

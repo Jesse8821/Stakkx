@@ -388,7 +388,8 @@ function rijNaarArtikel(r){
     notitie: r.notitie || "",
     /* Een webadres bij het artikel, bv. de productpagina bij de leverancier. */
     link: r.link || "",
-    /* Geen voorraad bijhouden (diensten, arbeid): altijd te verkopen. */
+    /* Hoeft niet op voorraad te zijn (ook diensten, arbeid): geen melding,
+       niet op de bestellijst en ook bij 0 te verkopen. */
     geenVoorraad: !!r.geen_voorraad,
     leverancier: r.leverancier, leverancierId: r.leverancier_id || "", bestelaantal: r.bestelaantal,
     inkoop:  r.inkoop  === null ? "" : r.inkoop,
@@ -560,7 +561,7 @@ async function nieuwArtikel(v, door){
     const w = velden(v, true);
     controleer(w, null);
     const id = uid();
-    const aantal = w.geenVoorraad ? 0 : geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
+    const aantal = geheelStrikt(v.aantal, "aantal", "De beginvoorraad");
     const lev = bepaalLeverancier(v);
     db.prepare(`INSERT INTO artikelen
       (id,sku,naam,barcode,magazijn,stelling,vak,aantal,"min",eenheid,leverancier,leverancier_id,
@@ -932,8 +933,6 @@ async function boek({ artikelId, type, aantal, verpakkingen, door, notitie, naar
     if(!r) throw new Fout("Dit artikel bestaat niet meer — iemand anders heeft het verwijderd.", 404);
     if(r.gearchiveerd)
       throw new Fout(`"${r.naam}" is gearchiveerd. Zet het artikel eerst weer op actief als je erop wilt boeken.`, 409);
-    if(r.geen_voorraad && t !== "verplaatsing")
-      throw new Fout(`Van "${r.naam}" wordt geen voorraad bijgehouden; daar valt niets op te boeken.`, 409);
 
     /* --- verplaatsen: het aantal blijft gelijk, alleen de plek verandert --- */
     if(t === "verplaatsing"){
@@ -1647,10 +1646,21 @@ async function verkoopTotalen({ van, tot } = {}){
 /* Een bonregel boeken. Draait binnen de transactie van de bon: alle regels
    samen lukken, of er verandert niets. Daarom niet via boek() — die opent
    zijn eigen transactie. */
-function boekVoorBon(artikelRij, type, aantal, door, notitie){
-  /* Van een artikel zonder voorraad (dienst, arbeid) houden we niets bij. */
+function boekVoorBon(artikelRij, type, aantal, door, notitie, bron){
+  /* Een artikel dat niet op voorraad hoeft te zijn gaat niet onder nul: er
+     wordt afgeboekt wat er ligt. Bij een retour of creditnota komt alleen
+     terug wat er bij de verkoop echt af ging (`bron`). */
   const gv = db.prepare("SELECT geen_voorraad FROM artikelen WHERE id = ?").get(artikelRij.id);
-  if(gv && gv.geen_voorraad) return null;
+  if(gv && gv.geen_voorraad){
+    if(type === "uit") aantal = Math.min(aantal, Math.max(0, artikelRij.aantal));
+    else if(bron){
+      const som = (soort, wat) => Number(db.prepare(
+        "SELECT sum(aantal) s FROM mutaties WHERE artikel_id = ? AND type = ? AND notitie = ?")
+        .get(artikelRij.id, soort, wat).s) || 0;
+      aantal = Math.min(aantal, Math.max(0, som("uit", bron) - som("in", notitie)));
+    }
+    if(aantal <= 0) return null;
+  }
   const van = artikelRij.aantal;
   const naar = type === "uit" ? van - aantal : van + aantal;
   db.prepare("UPDATE artikelen SET aantal = ? WHERE id = ?").run(naar, artikelRij.id);
@@ -1831,7 +1841,7 @@ async function retourneerVerkoop(id, { door, notitie } = {}){
       const a = r.artikel_id
         ? db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(r.artikel_id)
         : null;
-      if(a) boekVoorBon(a, "in", r.aantal, wie, `Kassa — retour bon ${bron.nr}`);
+      if(a) boekVoorBon(a, "in", r.aantal, wie, `Kassa — retour bon ${bron.nr}`, `Kassa — bon ${bron.nr}`);
     }
     bumpVersie();
     return { verkoop: await verkoop(id2), origineel: await verkoop(bron.id) };
@@ -2247,7 +2257,7 @@ async function nieuweTelronde({ naam, magazijn, stelling } = {}, door){
   return transactie(async () => {
     const open = db.prepare("SELECT nr FROM telrondes WHERE status = 'open' AND magazijn = ? AND stelling = ?").get(mag, stel);
     if(open) throw new Fout(`Voor deze plek loopt al telronde #${open.nr}. Rond die eerst af.`, 409);
-    const waar = ["gearchiveerd = 0", "geen_voorraad = 0"], w = [];
+    const waar = ["gearchiveerd = 0", "(geen_voorraad = 0 OR aantal > 0)"], w = [];
     if(mag){ waar.push("magazijn = ?"); w.push(mag); }
     if(stel){ waar.push("stelling = ?"); w.push(stel); }
     const arts = db.prepare(`SELECT id, aantal FROM artikelen WHERE ${waar.join(" AND ")}`).all(...w);
@@ -2606,7 +2616,7 @@ async function rapport({ van, tot, dagen } = {}){
   const dood = db.prepare(
     `SELECT a.id, a.sku, a.naam, a.aantal, a.inkoop, a.eenheid, a.aangemaakt,
             (SELECT max(m.tijd) FROM mutaties m WHERE m.artikel_id = a.id AND m.type <> 'verplaatsing') laatst
-     FROM artikelen a WHERE a.gearchiveerd = 0 AND a.geen_voorraad = 0 AND a.aantal > 0`).all()
+     FROM artikelen a WHERE a.gearchiveerd = 0 AND a.aantal > 0`).all()
     .filter(r => (r.laatst || r.aangemaakt || "") < grens)
     .map(r => ({ id: r.id, sku: r.sku, naam: r.naam, aantal: r.aantal, eenheid: r.eenheid || "",
                  laatst: r.laatst || r.aangemaakt || null,
@@ -2852,9 +2862,13 @@ async function maakDefinitief(id, door){
       const nodig = new Map();
       for(const r of regels){
         if(!r.artikel_id) continue;
-        if(!Number.isInteger(Number(r.aantal)))
-          throw new Fout(`"${r.omschrijving}" heeft een aantal met een komma. Voorraad gaat in hele stuks — ` +
+        if(!Number.isInteger(Number(r.aantal))){
+          /* Arbeid of een dienst mag 1,5 uur zijn: daar valt niets af te boeken. */
+          const vrij = db.prepare("SELECT geen_voorraad FROM artikelen WHERE id = ?").get(r.artikel_id);
+          if(!(vrij && vrij.geen_voorraad))
+            throw new Fout(`"${r.omschrijving}" heeft een aantal met een komma. Voorraad gaat in hele stuks — ` +
                          `pas het aantal aan of zet "voorraad afboeken" uit.`, 400, "regels");
+        }
         nodig.set(r.artikel_id, (nodig.get(r.artikel_id) || 0) + Number(r.aantal));
       }
       for(const [artId, n] of nodig){
@@ -2869,6 +2883,7 @@ async function maakDefinitief(id, door){
       }
       for(const [artId, n] of nodig){
         const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
+        if(!Number.isInteger(n)) continue;     // alleen mogelijk bij "niet waarschuwen"
         voegMutatieToe(mutaties, boekVoorBon(a, "uit", n, wie, `Factuur ${nr}`));
       }
     }
@@ -3044,7 +3059,7 @@ async function crediteer(id, { door, opmerking } = {}){
         /* Het artikel kan inmiddels weg zijn; de creditnota klopt dan nog
            steeds, er valt alleen niets op terug te boeken. */
         const a = db.prepare("SELECT id, sku, naam, aantal FROM artikelen WHERE id = ?").get(artId);
-        if(a) voegMutatieToe(mutaties, boekVoorBon(a, "in", n, wie, `Creditnota ${nr} (factuur ${f.nr})`));
+        if(a) voegMutatieToe(mutaties, boekVoorBon(a, "in", n, wie, `Creditnota ${nr} (factuur ${f.nr})`, `Factuur ${f.nr}`));
       }
     }
     db.prepare(`INSERT INTO documenten

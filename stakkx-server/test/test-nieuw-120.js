@@ -230,6 +230,34 @@ async function draai(){
     eis(b.fout, "boeker geweigerd");
   });
 
+  /* ---------- Niet waarschuwen (hoeft niet op voorraad) ---------- */
+  await test("niet waarschuwen: telt voorraad, verkoopt door tot 0 en retour geeft alleen terug wat eraf ging", async () => {
+    const a = (await db.nieuwArtikel(basis({ sku:"NW-1", naam:"Kabel", aantal:3, min:5, geenVoorraad:true, verkoop:1 }))).artikel;
+    eisGelijk([a.aantal, a.min], [3, 0]);
+    const nu = async () => (await db.artikel(a.id)).aantal;
+    await db.boek({ artikelId: a.id, type:"in", aantal: 1, door:"Jesse" });
+    eisGelijk(await nu(), 4);
+    const bon = await db.nieuweVerkoop({ regels:[{ artikelId:a.id, aantal:3 }, { artikelId:a.id, aantal:3 }],
+                                         betaalwijze:"pin", door:"Jesse" });
+    eisGelijk(await nu(), 0);
+    await db.nieuweVerkoop({ regels:[{ artikelId:a.id, aantal:2 }], betaalwijze:"pin", door:"Jesse" });
+    eisGelijk(await nu(), 0);
+    await db.retourneerVerkoop((bon.verkoop || bon.bon).id, { door:"Jesse" });
+    eisGelijk(await nu(), 4);
+    eis(!(await db.bestellijst()).some(r => r.sku === "NW-1"), "niet op de bestellijst");
+  });
+
+  await test("factuur met 1,5 uur arbeid en voorraad afboeken lukt; gewone artikelen blijven hele stuks", async () => {
+    const uur = (await db.nieuwArtikel(basis({ sku:"NW-2", naam:"Arbeid", geenVoorraad:true }))).artikel;
+    const gewoon = (await db.nieuwArtikel(basis({ sku:"NW-3", naam:"Lijm", aantal:5 }))).artikel;
+    const klant = await db.nieuwBedrijf({ naam:"Komma BV" });
+    const maak = art => db.nieuwDocument({ soort:"factuur", bedrijfId: klant.id, voorraadAfboeken:true,
+      regels:[{ artikelId: art.id, omschrijving: art.naam, aantal:1.5, prijs:10 }] });
+    await db.maakDefinitief((await maak(uur)).id, "Jesse");
+    await eisFout(async () => db.maakDefinitief((await maak(gewoon)).id, "Jesse"), "komma");
+    eisGelijk((await db.artikel(gewoon.id)).aantal, 5);
+  });
+
   const goed = await rapport("Nieuw in 1.2.0");
   await db.sluit();
   fs.rmSync(map, { recursive:true, force:true });

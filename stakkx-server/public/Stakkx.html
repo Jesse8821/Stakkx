@@ -3401,10 +3401,10 @@ tbody td{padding:13px 12px}
       </div>
       <label class="vinkje" style="margin:0 0 6px">
         <input type="checkbox" id="artGeenVoorraad">
-        <span data-i18n="artikel.geenVoorraad">Geen voorraad bijhouden (bv. dienst of arbeid)</span>
+        <span data-i18n="artikel.geenVoorraad">Niet waarschuwen (hoeft niet op voorraad, bv. dienst of arbeid)</span>
       </label>
       <div class="hint" id="artGeenVoorraadHint" style="margin:0 0 10px;display:none" data-i18n="artikel.geenVoorraadHint">
-        Dit artikel is altijd te verkopen, wordt nooit afgeboekt en komt niet op de bestellijst.
+        Geen melding als het bijna op of op is, en niet op de bestellijst. Je voorraad wordt wel geteld, en ook bij 0 kun je het verkopen.
       </div>
       <label class="vinkje prijs-alleen" style="margin:0 0 10px">
         <input type="checkbox" id="artSerie">
@@ -4534,7 +4534,7 @@ function locatie(a){
   return [a.magazijn, a.stelling, a.vak].filter(x => String(x||"").trim() !== "").join("-") || "—";
 }
 function status(a){
-  if(a.geenVoorraad) return "ok";          // dienst/arbeid: nooit op of laag
+  if(a.geenVoorraad) return "ok";          // hoeft niet op voorraad: nooit op of laag
   const n = Number(a.aantal)||0, m = Number(a.min)||0;
   if(n <= 0) return "out";
   if(m > 0 && n <= m) return "low";
@@ -4552,7 +4552,7 @@ function statLabel(s){
   return vertaal("status." + ({ ok:"opVoorraad", low:"laag", out:"nietOpVoorraad" }[s] || s));
 }
 function statPill(a){
-  if(a.geenVoorraad) return `<span class="pill">${esc(vertaal("status.geenVoorraad"))}</span>`;
+  if(a.geenVoorraad && !(a.aantal > 0)) return `<span class="pill">${esc(vertaal("status.geenVoorraad"))}</span>`;
   const s = status(a);
   return `<span class="pill ${s}">${esc(statLabel(s))}</span>`;
 }
@@ -5953,7 +5953,7 @@ $("#btnTelAnnuleer").addEventListener("click", () => {
 });
 /* Nieuwe telronde: per magazijn en eventueel per stelling. */
 function telVulPlekken(){
-  const arts = actieveArtikelen().filter(a => !a.geenVoorraad);
+  const arts = actieveArtikelen().filter(a => !a.geenVoorraad || a.aantal > 0);
   const mags = [...new Set(arts.map(a => a.magazijn || "").filter(Boolean))].sort((a, b) => a.localeCompare(b, landInstelling(), { numeric: true }));
   const mag = $("#tnMag").value;
   $("#tnMag").innerHTML = `<option value="">${esc(vertaal("telronde.alleMagazijnen"))}</option>` +
@@ -6172,7 +6172,7 @@ function tekenInkZoek(){
   const q = $("#inkZoek").value.trim().toLowerCase();
   if(!q){ box.classList.remove("open"); box.innerHTML = ""; inkTreffers = []; return; }
   const lev = $("#inkLev").value;
-  inkTreffers = actieveArtikelen().filter(a => !a.geenVoorraad &&
+  inkTreffers = actieveArtikelen().filter(a =>
       [a.sku, a.naam, a.barcode].some(v => String(v||"").toLowerCase().includes(q)))
     .sort((x, y) => ((y.leverancierId === lev) - (x.leverancierId === lev)) || x.naam.localeCompare(y.naam, landInstelling()))
     .slice(0, 12);
@@ -7016,13 +7016,13 @@ function openArtikel(id){
   focusStraks("#artNaam");
 }
 
-/* Geen voorraad bijhouden: aantal en minimum doen dan niet mee. */
+/* Niet waarschuwen: een minimum doet dan niet mee. */
 function pasGeenVoorraadToe(){
   const uit = $("#artGeenVoorraad").checked;
   const bestaand = !!$("#artId").value;
-  $("#artAantal").disabled = uit || bestaand;
+  $("#artAantal").disabled = bestaand;
   $("#artMin").disabled = uit;
-  if(uit){ $("#artAantal").value = ""; $("#artMin").value = ""; }
+  if(uit) $("#artMin").value = "";
   $("#artGeenVoorraadHint").style.display = uit ? "" : "none";
 }
 $("#artGeenVoorraad").addEventListener("change", pasGeenVoorraadToe);
@@ -7471,14 +7471,14 @@ async function openDetail(id){
       </div>
       <div class="dt-kern">
         <div class="dt-groot">
-          ${a.geenVoorraad ? `<span class="e">${esc(vertaal("status.geenVoorraad"))}</span>` : `<span class="n">${a.aantal}</span>
+          <span class="n">${a.aantal}</span>
           <span class="e">${esc(vertaal("artikel.opVoorraadEenheid", { eenheid: a.eenheid || "" }))}</span>
-          <span style="margin-left:auto;display:flex;gap:6px">`}${a.geenVoorraad ? "" : `
+          <span style="margin-left:auto;display:flex;gap:6px">
             <button class="btn sm" title="${esc(vertaal("artikel.eenErbij"))}" aria-label="${esc(vertaal("artikel.eenErbijLabel", { eenheid: a.eenheid || vertaal("artikel.stukKort") }))}"
               onclick="snelBoekEen('${esc(a.id)}','in')">+1</button>
             <button class="btn sm" title="${esc(vertaal("artikel.eenEraf"))}" aria-label="${esc(vertaal("artikel.eenErafLabel", { eenheid: a.eenheid || vertaal("artikel.stukKort") }))}"
               onclick="snelBoekEen('${esc(a.id)}','uit')"${a.aantal <= 0 ? " disabled" : ""}>−1</button>
-          </span>`}
+          </span>
         </div>
         <div class="dt-onder">
           ${esc(vertaal("artikel.minimumIs", { min: a.min || 0 }))}${a.min
@@ -7856,7 +7856,7 @@ function tekenVoorraad(){
         </div>
       </td>
       <td><span class="loc">${esc(locatie(a))}</span></td>
-      <td class="num">${a.geenVoorraad ? `<span style="color:var(--text-dim)">—</span>` : `<strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span>`}</td>
+      <td class="num">${a.geenVoorraad && !(a.aantal > 0) ? `<span style="color:var(--text-dim)">—</span>` : `<strong>${a.aantal}</strong> <span style="color:var(--text-dim);font-size:12px">${esc(a.eenheid||"")}</span>`}</td>
       <td class="num" style="color:var(--text-dim)">${a.min || "—"}</td>
       <td class="num prijs-alleen">${a.inkoop !== "" && a.inkoop != null ? euro(a.inkoop) : "<span style='color:var(--text-dim)'>—</span>"}</td>
       <td class="num prijs-alleen">${waardeVan(a) > 0 ? euro(waardeVan(a)) : "<span style='color:var(--text-dim)'>—</span>"}</td>
@@ -8118,7 +8118,7 @@ function vulBoekSelect(behoud){
   const huidig = behoud || sel.value;
   const q = $("#boekZoek").value.trim().toLowerCase();
 
-  let lijst = actieveArtikelen().filter(a => !a.geenVoorraad)
+  let lijst = actieveArtikelen()
     .sort((a,b) => a.naam.localeCompare(b.naam, landInstelling()));
   if(q){
     lijst = lijst.filter(a =>
@@ -8430,7 +8430,6 @@ $$('input[name="pbtype"]').forEach(r => r.addEventListener("change", tekenPakbon
 function pbVoegToe(id, aantal){
   const a = db.artikelen.find(x => x.id === id);
   if(!a) return;
-  if(a.geenVoorraad) return toast(vertaal("boeken.pakbonGeenVoorraad", { naam: a.naam }), "warn");
   if(a.gearchiveerd) return toast(vertaal("boeken.pakbonGearchiveerd", { naam: a.naam }), "warn");
   const bestaand = pbLijst.find(r => r.id === id);
   if(bestaand) bestaand.aantal += aantal || 1;
@@ -8444,7 +8443,7 @@ function pbVoegToe(id, aantal){
 function pbZoekTreffers(q){
   const t = q.trim().toLowerCase();
   if(!t) return [];
-  return actieveArtikelen().filter(a => !a.geenVoorraad &&
+  return actieveArtikelen().filter(a =>
     [a.sku, a.naam, a.barcode, locatie(a), a.leverancier].some(v => String(v||"").toLowerCase().includes(t)))
     .sort((x, y) => x.naam.localeCompare(y.naam, landInstelling())).slice(0, 12);
 }
@@ -8653,7 +8652,7 @@ function snelArtikelen(){
     if(!m.artikelId || gezien.has(m.artikelId)) continue;
     gezien.add(m.artikelId);
     const a = db.artikelen.find(x => x.id === m.artikelId);
-    if(!a || a.gearchiveerd || a.geenVoorraad) continue;      // gearchiveerd / zonder voorraad kun je niet boeken
+    if(!a || a.gearchiveerd) continue;                        // gearchiveerd kun je niet boeken
     uit.push(a);
     if(uit.length >= SNEL_MAX) break;
   }
@@ -9103,7 +9102,7 @@ function bestelLijst(){
      ook als een deellevering het al boven het minimum bracht: anders is de
      knop Ontvangen voor de rest nergens meer te vinden. */
   return actieveArtikelen()
-    .filter(a => !a.geenVoorraad && (status(a) !== "ok" || a.besteld))
+    .filter(a => status(a) !== "ok" || a.besteld)
     .map(a => {
       const advies = bestelAdvies(a);
       return { a, bestellen: advies.bestellen, advies,
@@ -9831,7 +9830,7 @@ function kasVoorraad(a){
   return a.geenVoorraad ? Infinity : Math.max(0, Number(a.aantal) || 0);
 }
 function kasVoorraadTekst(a){
-  return a.geenVoorraad ? vertaal("status.geenVoorraad")
+  return a.geenVoorraad && !(a.aantal > 0) ? vertaal("status.geenVoorraad")
     : vertaal("kassa.opVoorraad", { aantal: getalLos(a.aantal), eenheid: kasEenheid(a) });
 }
 function kasTegelHtml(a){
@@ -11024,7 +11023,7 @@ $("#btnScanBoek").addEventListener("click", () => {
 
 async function snelBoekEen(id, type){
   const a = db.artikelen.find(x => x.id === id);
-  if(!a || a.geenVoorraad) return;
+  if(!a) return;
   if(type === "uit" && a.aantal <= 0) return toast(vertaal("boeken.voorraadAlNul"), "err");
 
   let r;
@@ -12609,7 +12608,7 @@ function openLevDetail(id){
         <td><span class="sku">${esc(a.sku)}</span></td>
         <td>${esc(a.naam)}</td>
         <td><span class="loc">${esc(locatie(a))}</span></td>
-        <td class="num">${a.geenVoorraad ? "—" : esc(getal(a.aantal))}</td>
+        <td class="num">${a.geenVoorraad && !(a.aantal > 0) ? "—" : esc(getal(a.aantal))}</td>
         <td>${statPill(a)}</td>
       </tr>`).join("")}</tbody></table></div>`
       : `<div class="rel-leeg">${esc(vertaal("relaties.geenArtikelen"))}</div>`}`;
